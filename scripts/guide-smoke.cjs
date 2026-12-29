@@ -43,7 +43,7 @@ async function check() {
       docs[0].click();
       return result;
     });
-    assert.equal(examples.images, 23);
+    assert.equal(examples.images, 24);
     assert.ok(examples.code >= 10 && examples.links >= 4);
     assert.equal(examples.commands, 0);
     assert.deepEqual(examples.errors, []);

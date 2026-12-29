@@ -321,6 +321,114 @@ fn preview_moves_like_the_score_even_while_the_host_is_stopped() {
 }
 
 #[test]
+fn five_notes_go_to_the_selected_synth_with_sample_accurate_bends() {
+    let mut p = project(vec![]);
+    let mut second = p.tracks[0].clone();
+    second.id = 2;
+    p.tracks.push(second);
+    p.next_track = 3;
+    p.validate().unwrap();
+    let (preview, ticks) = crate::desktop::scale::preview(
+        &p,
+        &serde_json::json!({"track":2,"scale":[0,7,10,14,20],"tonic":0}),
+    )
+    .unwrap();
+    let (mut ed, mut e) = pair(
+        p,
+        Options {
+            routing: Routing::Tracks,
+            first: 3,
+            ..Default::default()
+        },
+    );
+    ed.scale(&preview, ticks, 1).unwrap();
+    // Blocks deliberately straddle every onset and the host tempo differs.
+    let mut events = Vec::new();
+    for i in 0..250 {
+        events.extend(
+            block(&mut e, 0., 257, false, 143., &[])
+                .into_iter()
+                .map(|(f, s, a, b)| (f + 257 * i, s, a, b)),
+        );
+    }
+    let ons = messages(&events, 0x90);
+    let offs = messages(&events, 0x80);
+    assert_eq!(ons.len(), 6);
+    assert_eq!(offs.len(), 6);
+    for (i, cents) in [0., 350., 500., 700., 1000., 1200.].into_iter().enumerate() {
+        let (frame, ch, k) = ons[i];
+        assert_eq!((frame, ch), (i * 10250, 3));
+        assert_eq!(offs[i], (frame + 9225, ch, k));
+        let (_, _, lsb, msb) = *events.iter().find(|m| m.0 == frame && m.1 == 0xe3).unwrap();
+        let bend = (f64::from(msb) * 128. + f64::from(lsb) - 8192.) / 8192.;
+        let actual = (f64::from(k) - 69. + 2. * bend) * 100.;
+        assert!((actual - cents).abs() < 0.013);
+    }
+    assert!(e.scale.is_none());
+    assert!(!e.running());
+}
+
+#[test]
+fn scala_audition_keeps_the_file_intervals_above_an_unequal_root() {
+    let mut p = project(vec![]);
+    p.edo = 12;
+    p.temperament = Some(Temperament::Meantone);
+    p.reference_hz = 432.;
+    p.validate().unwrap();
+    let request = serde_json::json!({
+        "track":1, "tonic":9, "scale":[0,3,7],
+        "scl":"Intervals\n3\n7/6\n701.125\n2/1\n"
+    });
+    let (preview, ticks) = crate::desktop::scale::preview(&p, &request).unwrap();
+    let root = 1200. * (432_f64 / 440.).log2() + p.cents(-3);
+    let (mut ed, mut e) = pair(p, Options::default());
+    ed.scale(&preview, ticks, 0).unwrap();
+    let events = block(&mut e, 0., 43000, false, 85., &[]);
+    let ons = messages(&events, 0x90);
+    assert_eq!(ons.len(), 4);
+    assert_eq!(messages(&events, 0x80).len(), 4);
+    let targets = [0., 1200. * (7_f64 / 6.).log2(), 701.125, 1200.];
+    for ((frame, channel, key), interval) in ons.into_iter().zip(targets) {
+        let (_, _, lsb, msb) = *events
+            .iter()
+            .find(|m| m.0 == frame && m.1 == 0xe0 | channel)
+            .unwrap();
+        let bend = (f64::from(msb) * 128. + f64::from(lsb) - 8192.) / 8192.;
+        let actual = (f64::from(key) - 69. + 2. * bend) * 100.;
+        assert!((actual - root - interval).abs() < 0.013);
+    }
+}
+
+#[test]
+fn scale_replacement_stop_and_panic_cancel_scheduled_notes() {
+    let p = project(vec![]);
+    let (preview, ticks) = crate::desktop::scale::preview(
+        &p,
+        &serde_json::json!({"track":1,"scale":[],"tonic":0,"edo":600}),
+    )
+    .unwrap();
+    let (mut ed, mut e) = pair(p, Options::default());
+    for _ in 0..4 {
+        for _ in 0..PREVIEWS {
+            ed.scale(&preview, ticks, 0).unwrap();
+        }
+        assert!(ed.scale(&preview, ticks, 0).is_err());
+        let bursts = block(&mut e, 0., 5000, false, 96., &[]);
+        assert_eq!(messages(&bursts, 0x90).len(), 2);
+        ed.command(Command::Off(SCALE_TOKEN)).unwrap();
+        let stop = block(&mut e, 0., 32768, false, 96., &[]);
+        assert!(messages(&stop, 0x90).is_empty());
+        assert_eq!(messages(&stop, 0x80).len(), 1);
+        ed.scale(&preview, ticks, 0).unwrap();
+        ed.status.panic.store(true, Release);
+        let muted = block(&mut e, 0., 32768, false, 96., &[]);
+        assert!(messages(&muted, 0x90).is_empty());
+        ed.command(Command::Stop(0)).unwrap();
+        assert_eq!(ed.in_flight, 0);
+    }
+}
+
+#[test]
 fn ordinary_edits_do_not_interrupt_a_held_external_key() {
     let mut p = project(vec![]);
     let (mut editor, mut e) = pair(p.clone(), Options::default());

@@ -30,6 +30,7 @@ function loadPiano(data, reset = true) {
     keyCache.clear();
   }
   if (reset) {
+    fiveGuide = null;
     pianoPrefs = data?.layout || pianoPreset(p.edo);
     fold = pianoPrefs.folded;
     rowHeight = pianoPrefs.row_height;
@@ -102,6 +103,7 @@ function heightBy(delta) {
 }
 function pianoView() {
   return {
+    five_notes: fiveGuide,
     labels: keyboardMode,
     row_height: rowHeight,
     expanded: localStep,
@@ -110,6 +112,7 @@ function pianoView() {
   };
 }
 function expandRows(step) {
+  if (fiveGuide) leaveFive();
   if (!fold && step !== null) {
     fold = true;
     rememberPiano({ folded: true });

@@ -300,6 +300,7 @@ async function check() {
     await page.waitForSelector('#asCommit:enabled');
     await shot('assembly');
     await close();
+    await require('./qa-five.cjs')(page);
     await page.evaluate(async () => {
       await settings({ title: 'Дорожка' }, 'Rename');
       await queue;

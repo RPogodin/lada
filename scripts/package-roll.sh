@@ -24,7 +24,10 @@ ditto "$bundle" "$out/Lada Roll.vst3"
 cp "$build/fixtures/Lada Roll.fst" "$out/"
 cp "$build/fixtures/reference.flp" "$out/Lada 24 EDO.flp"
 cp "$build/fixtures/reference.lada" "$out/Lada 24 EDO.lada"
-cp LICENSE docs/FL-STUDIO.md docs/NOTICE.txt "$out/"
+cp LICENSE CHANGELOG.md docs/NOTICE.txt docs/tunings.md docs/edo-counts.csv "$out/"
+sed 's|(../plugin/BUILD.md)|(https://github.com/RPogodin/lada/blob/main/plugin/BUILD.md)|g' docs/FL-STUDIO.md > "$out/FL-STUDIO.md"
+mkdir -p "$out/ru"
+cp docs/ru/FL-STUDIO.md docs/ru/tunings.md "$out/ru/"
 if [ -f docs/ROLL-QA.md ]; then cp docs/ROLL-QA.md "$out/"; fi
 mkdir -p "$out/figures"
 for img in roll routing; do

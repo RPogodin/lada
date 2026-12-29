@@ -26,7 +26,7 @@ function ladaReader(host, books, api) {
       } else if (entry) {
         // GitHub displays the linked PNG. The reader loads its bundled
         // counterpart on demand and never requests a Markdown image URL.
-        if (!fence && /^!\[.*\]\(figures\/.+\.png\)$/.test(line)) continue;
+        if (!fence && /^!\[.*\]\((?:\.\.\/)?figures\/.+\.png\)$/.test(line)) continue;
         entry.lines.push(line);
       }
     }
@@ -36,6 +36,7 @@ function ladaReader(host, books, api) {
         'Lada Roll for FL Studio on Mac': [null, null, 'roll', 'plugin vst3 fl studio'],
         'Connect Omnisphere': [null, null, 'routing', 'synth routing AU pitch bend'],
         'Make your first melody': ['help', 'Keyboard shortcuts', 'editor', 'start notes song draw'],
+        'Start with five notes': ['fiveNotes', 'Five notes', 'five', 'guide pentatonic neutral third'],
         'Choose a tuning': ['tuning', 'Choose tuning', 'tuning', 'pelog slendro 24 edo'],
         'Compare tunings by ear': ['listen', 'Compare A/B', 'listening', 'abx blind test'],
         'Explore the studies': ['etudes', 'Open études', 'etudes', 'examples 20 tunings'],
@@ -89,6 +90,7 @@ function ladaReader(host, books, api) {
         'Как правильно настроить Omnisphere': [null, null, 'routing', 'маршрутизация'],
         'Неравномерные строи': [null, null, 'tuning', 'слендро пелог'],
         'Сыграть первую фразу': ['help', 'Клавиши', 'editor', 'первая мелодия начало рисовать курсор'],
+        'Начать с пяти нот': ['fiveNotes', 'Пять нот', 'five-ru', 'пентатоника пять нот нейтральная терция'],
         'Услышать разницу': ['etudes', 'Этюды для 20 строев', 'etudes', 'слух примеры сравнение A/B'],
         'Сравнить строи на слух': [
           'listen',

@@ -18,6 +18,7 @@ The [offline listening edition](https://github.com/RPogodin/lada/releases/latest
 
 | If you want to… | Start here |
 | --- | --- |
+| Try a five-note scale by ear in the development build | [Five notes](docs/EDITOR.md#start-with-five-notes) · [Research and listening notes](docs/RESEARCH.md) |
 | Write, record and export a melody | [Standalone editor guide](docs/EDITOR.md) |
 | Use Omnisphere or another AU or VST3 in FL Studio | [Lada Roll setup and routing](docs/FL-STUDIO.md) |
 | Explore 19, 24 or 31 EDO, just intonation, Slendro or Pelog | [Tuning tables and sources](docs/tunings.md) |
@@ -50,7 +51,7 @@ The standalone app includes a local [Model Context Protocol server](docs/MCP.md)
 
 The score engine, synthesizer, exports and MCP server are written in **Rust**. The app uses AppKit and WebKit. The VST3 wrapper adds Objective-C++ and the Steinberg SDK.
 
-[Build the app](docs/BUILD.md) · [Build the plug-in](plugin/BUILD.md) · [Report an issue](https://github.com/RPogodin/lada/issues) · [Руководство на русском](docs/ru/README.md)
+[Build the app](docs/BUILD.md) · [Build the plug-in](plugin/BUILD.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/RPogodin/lada/issues) · [Руководство на русском](docs/ru/README.md)
 
 Lada is available under the [MIT license](LICENSE). The acoustic recordings use [CC0](assets/acoustic/CC0.txt). See [third-party notices](docs/NOTICE.txt) for dependencies.
 

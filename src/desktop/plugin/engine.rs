@@ -1,5 +1,6 @@
 //! The audio side owns one immutable score at a time. Publication is latest-wins.
 //! The editor reclaims all retired scores, including when a DAW suspends audio.
+use crate::desktop::scale::TOKEN as SCALE_TOKEN;
 use crate::{Result, automation::Lane, music::*, temperament::Grid};
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
@@ -185,6 +186,23 @@ pub struct Gesture {
     modulation: crate::modulation::Modulation,
 }
 #[derive(Debug)]
+pub struct ScaleRun {
+    pitches: Vec<f64>,
+    track: u8,
+    interval: f64,
+    duration: f64,
+    velocity: u8,
+    origin: u64,
+    index: usize,
+}
+
+// Each owned allocation reserves one recycling slot before being posted.
+// Only the editor frees memory, including on panic, replacement and bypass.
+enum Finished {
+    Tap(Gesture),
+    Scale(Vec<f64>),
+}
+#[derive(Debug)]
 pub enum Command {
     Start(u32),
     Seek(u32),
@@ -197,12 +215,13 @@ pub enum Command {
         track: u8,
         gesture: Option<Gesture>,
     },
+    Scale(ScaleRun),
     Off(u32),
 }
 pub struct Editor {
     send: Producer<Command>,
     retired: Consumer<Box<Plan>>,
-    finished: Consumer<Gesture>,
+    finished: Consumer<Finished>,
     in_flight: usize,
     pub status: Arc<Status>,
     pub clipped: usize,
@@ -246,10 +265,47 @@ impl Editor {
         }
     }
     pub fn command(&mut self, c: Command) -> Result<()> {
+        let owned = matches!(
+            &c,
+            Command::Scale(_)
+                | Command::Tap {
+                    gesture: Some(_),
+                    ..
+                }
+        );
+        while let Ok(done) = self.finished.pop() {
+            match done {
+                Finished::Tap(g) => drop(g),
+                Finished::Scale(pitches) => drop(pitches),
+            }
+            self.in_flight -= 1;
+        }
+        if owned && self.in_flight == PREVIEWS {
+            return Err("Дождитесь окончания прослушивания".into());
+        }
         self.send.push(c).map_err(|_| {
             self.status.panic.store(true, Release);
-            "FL приостановила обработку. Запустите транспорт или отключите Smart disable".into()
-        })
+            "FL приостановила обработку. Запустите транспорт или отключите Smart disable"
+        })?;
+        self.in_flight += usize::from(owned);
+        Ok(())
+    }
+    pub fn scale(&mut self, p: &Project, ticks: u32, track: u8) -> Result<()> {
+        let notes = &p.tracks[0].notes;
+        let first = notes.first().ok_or("Проверьте лад и тонику")?;
+        let per_tick = 60. / (p.bpm * PPQ as f64);
+        self.command(Command::Scale(ScaleRun {
+            pitches: notes
+                .iter()
+                .map(|n| midi(p.grid(), p.reference_hz, n.step, n.fine))
+                .collect(),
+            track,
+            interval: ticks as f64 * per_tick / notes.len() as f64,
+            duration: first.duration as f64 * per_tick,
+            velocity: first.velocity,
+            origin: 0,
+            index: 0,
+        }))
     }
     pub fn tap(
         &mut self,
@@ -274,13 +330,7 @@ impl Editor {
             return Err("Проверьте кривую высоты".into());
         }
         n.modulation.validate()?;
-        while self.finished.pop().is_ok() {
-            self.in_flight -= 1;
-        }
         let moving = !n.bend.is_empty() || !n.modulation.is_empty();
-        if moving && self.in_flight == PREVIEWS {
-            return Err("Дождитесь окончания прослушивания".into());
-        }
         let gesture = moving.then_some(Gesture {
             pitch,
             start: 0,
@@ -294,9 +344,7 @@ impl Editor {
             token,
             seconds: n.seconds.unwrap_or(0.39).clamp(0.02, 30.),
             track,
-        })?;
-        self.in_flight += usize::from(moving);
-        Ok(())
+        })
     }
 }
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -369,7 +417,9 @@ pub struct Engine {
     status: Arc<Status>,
     voices: [Voice; 32],
     gestures: [Option<Gesture>; 32],
-    recycle: Producer<Gesture>,
+    recycle: Producer<Finished>,
+    scale: Option<ScaleRun>,
+    scale_at: u64,
     serial: u64,
     frame: u64,
     next: usize,
@@ -409,6 +459,8 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             voices: [Voice::default(); 32],
             gestures: std::array::from_fn(|_| None),
             recycle,
+            scale: None,
+            scale_at: u64::MAX,
             serial: 0,
             frame: 0,
             next: 0,
@@ -447,7 +499,7 @@ impl Engine {
         v.source = Source::Idle;
         v.moving = false;
         if let Some(gesture) = self.gestures[i].take() {
-            let _ = self.recycle.push(gesture);
+            let _ = self.recycle.push(Finished::Tap(gesture));
         }
         if !self
             .voices
@@ -463,6 +515,9 @@ impl Engine {
         }
     }
     fn silence(&mut self, port: &mut Port, all: bool) {
+        if all {
+            self.cancel_scale();
+        }
         let mut used = 0u32;
         for i in 0..self.voices.len() {
             let v = self.voices[i];
@@ -750,6 +805,36 @@ impl Engine {
         self.limit = u32::MAX;
         self.next = 0;
     }
+    fn cancel_scale(&mut self) {
+        self.scale_at = u64::MAX;
+        if let Some(run) = self.scale.take() {
+            let _ = self.recycle.push(Finished::Scale(run.pitches));
+        }
+    }
+    fn next_scale_note(&mut self, port: &mut Port) {
+        let Some(run) = self.scale.as_mut() else {
+            return;
+        };
+        let pitch = run.pitches[run.index];
+        let attack = Attack {
+            src: Source::Preview(SCALE_TOKEN),
+            track: run.track,
+            pitch,
+            key: key(pitch, &[], self.plan.options.bend).0,
+            vel: run.velocity,
+            until: self.frame + (port.rate * run.duration).round() as u64,
+        };
+        run.index += 1;
+        if run.index == run.pitches.len() {
+            self.cancel_scale();
+        } else {
+            // Round each absolute onset once. Long scales cannot accumulate
+            // one rounding error per note at 44.1 kHz.
+            self.scale_at =
+                run.origin + (port.rate * run.interval * run.index as f64).round() as u64;
+        }
+        self.start(port, attack, None);
+    }
     fn command(&mut self, c: Command, port: &mut Port) {
         if matches!(c, Command::Start(_) | Command::Stop(_) | Command::Seek(_)) {
             self.leave_excerpt(port);
@@ -775,7 +860,19 @@ impl Engine {
                     self.locate(at as f64, port)
                 }
             }
-            Command::Off(token) => self.release_by(Source::Preview(token), port),
+            Command::Scale(mut run) => {
+                self.cancel_scale();
+                self.release_by(Source::Preview(SCALE_TOKEN), port);
+                run.origin = self.frame;
+                self.scale_at = self.frame;
+                self.scale = Some(run);
+            }
+            Command::Off(token) => {
+                if token == SCALE_TOKEN {
+                    self.cancel_scale();
+                }
+                self.release_by(Source::Preview(token), port);
+            }
             Command::Tap {
                 pitch,
                 velocity,
@@ -875,11 +972,15 @@ impl Engine {
         while let Ok(c) = self.recv.pop() {
             if !panic && !self.bypassed {
                 self.command(c, port)
-            } else if let Command::Tap {
-                gesture: Some(g), ..
-            } = c
-            {
-                let _ = self.recycle.push(g);
+            } else {
+                let owned = match c {
+                    Command::Tap {
+                        gesture: Some(g), ..
+                    } => Finished::Tap(g),
+                    Command::Scale(run) => Finished::Scale(run.pitches),
+                    _ => continue,
+                };
+                let _ = self.recycle.push(owned);
             }
         }
         if panic {
@@ -961,6 +1062,9 @@ impl Engine {
                         }
                     }
                 }
+            }
+            if self.frame >= self.scale_at {
+                self.next_scale_note(&mut port);
             }
             if self.running() {
                 let p = &self.plan.p;

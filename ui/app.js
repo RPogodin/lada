@@ -160,6 +160,7 @@ window.ladaReply = ({ id, value, error }, hostMicros) => {
     }
     if (dialog.open) dialog.close();
     drag = null;
+    fiveGuide = null;
     interruptTake();
     generation++;
     selected.clear();
@@ -257,6 +258,7 @@ window.ladaMenu = (name) => {
     listen: listeningPanel,
     piano: pianoPanel,
     scale: scalePanel,
+    fiveNotes: fivePanel,
     instruments: instrumentPanel,
     presets: presetPanel,
     timbre: timbrePanel,
@@ -370,6 +372,8 @@ function applyState(doc, externalChange = false) {
   }
   const centerCents = old && stepCents(centerStep);
   p = doc.p;
+  if (fiveGuide && (!old || old.edo !== p.edo || old.temperament !== p.temperament ||
+      old.tonic !== p.tonic || old.scale.join() !== p.scale.join())) fiveGuide = null;
   revision = doc.revision;
   tune = doc.tuning;
   lastDoc = doc;
@@ -393,13 +397,6 @@ function applyState(doc, externalChange = false) {
   on('#tempoMap', !!p.tempo?.length);
   $('#meter').textContent = p.beats_per_bar + '/4';
   $('#tuning b').textContent = gridName();
-  const scale = tune.scales.find((s) => s.steps.join() == p.scale.join());
-  $('#scale span').textContent = !p.scale.length
-    ? uiText('Все ступени')
-    : (doc.piano?.spelling?.names[p.tonic] || pitch(p.tonic).name).replace(/-?\d+/, '') +
-      ' · ' +
-      (scale?.name || uiText('Свой лад'));
-  $('#scale').title = uiText('Лад и тоника · ') + $('#scale span').textContent;
   $('#stepSize').textContent = tune.preset
     ? p.edo + uiText(' ст. · 2/1')
     : uiText('1 шаг = ') + fmt(tune.step_cents, 2) + ' ¢';
@@ -488,6 +485,7 @@ function selectionInfo() {
     n = ns[0],
     x = $('#noteInfo');
   x.disabled = !n;
+  showFiveButton();
   x.title =
     (n
       ? uiText('Номера нот для MCP · ') +
@@ -628,7 +626,7 @@ async function poll() {
       step_entry: stepEntry,
       keyboard: keysOpen ? (keyMap?.layout ?? null) : null,
       grid: grid(),
-      folded: fold,
+      folded: fold || !!fiveGuide,
       piano: pianoView(),
       intervals: intervalView(),
       lane: lowerLane,
@@ -696,6 +694,10 @@ function setTool(t) {
   paint();
 }
 function toggleFold() {
+  if (fiveGuide) {
+    leaveFive();
+    return;
+  }
   fold = !fold;
   localStep = null;
   rememberPiano({ folded: fold });
@@ -769,7 +771,8 @@ function bindApp() {
     sound: soundPanel,
     mcp: mcpPanel,
     tuning: tuningPanel,
-    scale: scalePanel,
+    scale: () => (fiveGuide ? fivePanel() : scalePanel()),
+    fiveNotes: fivePanel,
     noteInfo: notePanel,
     playPick: togglePicked,
     bend: bendPanel,
@@ -805,6 +808,7 @@ function bindApp() {
     'mcp',
     'tuning',
     'scale',
+    'fiveNotes',
     'noteInfo',
     'harmony',
     'bend',

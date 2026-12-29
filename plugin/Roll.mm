@@ -751,5 +751,5 @@ IPlugView *PLUGIN_API Roll::createView(FIDString name) {
 } // namespace Lada
 BEGIN_FACTORY_DEF("Mar Zinger", "https://github.com/RPogodin/lada", "")
 DEF_CLASS2(INLINE_UID_FROM_FUID(Lada::classId), PClassInfo::kManyInstances, kVstAudioEffectClass, "Lada Roll",
-           0, PlugType::kInstrumentSynth, "1.2.0", kVstVersionString, Lada::Roll::create)
+           0, PlugType::kInstrumentSynth, LADA_VERSION, kVstVersionString, Lada::Roll::create)
 END_FACTORY

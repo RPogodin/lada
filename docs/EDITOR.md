@@ -13,6 +13,20 @@ Lada opens **Warm Current**, an eight-bar piece in 19 EDO. Press **Space** and s
 
 Lada follows your Mac’s preferred language on first launch. Choose **EN** or **RU** at the bottom right to change the interface and guide. Existing project titles, track names and markers stay as written. Finish a recording, audio transfer or export before switching languages.
 
+## Start with five notes
+
+On an empty track, click **Five notes** at the bottom of the window. In an existing piece, click the scale name beside **EDO** and choose **Five notes**, or search for it with **⌘K**.
+
+![Three five-note choices in 24 EDO with the changed intervals marked in white](figures/five.png)
+
+Try **24 EDO** with root **A4**. Click **Base** and **Higher** in turn. Listen to the second sound. It rises from 300 to 350 cents above the root while the other four notes stay still. **Lower** moves two pitches, to 250 and 950 cents. The numbers are distances from the root. The last mark at 1,200 repeats the root one octave up.
+
+Click **Draw**. Play **Z X C V B** from left to right and **N** to return to the root an octave higher. Repeat a rhythm and change just one note on the second pass. Use **D** to enter notes one step at a time.
+
+- New pencil strokes snap to the five rows in each octave. Occupied rows stay visible. You can still select, drag and resize those notes.
+- Press **F** to restore your usual grid. The scale and root stay in the score. **⌘Z** undoes a change to the scale. The drawing aid lasts for this session and leaves your saved keyboard layout intact.
+- **All scales** opens the selected set for editing. On coarse grids, choices that land on the same rows appear once. Below five rows per octave, use the regular scale menu.
+
 ## Choose a tuning
 
 An EDO divides the octave into equal steps. There are 24 preset buttons, a custom field for any integer from 2 to 600 and five unequal grids. Click a candidate, listen to the preview and check **Existing notes** before applying. Nearest step moves each pitch to the new grid. Keeping pitch uses cent offsets where the ±100 cent limit permits it.

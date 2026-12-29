@@ -628,6 +628,87 @@ output {
 #tuning i:last-child {
   color: var(--muted);
 }
+#scale.on {
+  color: var(--green);
+}
+#tryFive,
+#fiveOff {
+  margin-right: auto;
+}
+.fiveHead select {
+  min-width: 180px;
+}
+#fiveChoices {
+  display: grid;
+  gap: 4px;
+}
+#fiveChoices button {
+  display: grid;
+  grid-template-columns: 16px 76px 1fr 16px;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--dim);
+  border: 1px solid var(--line);
+}
+#fiveChoices button[aria-pressed='true'] {
+  background: #243932;
+  color: var(--green);
+  border-color: #53947c;
+}
+.fiveLine {
+  position: relative;
+  margin: 0 16px 0 4px;
+  height: 36px;
+  font: 11px var(--mono);
+}
+.fiveLine::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.32;
+}
+.fiveLine span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.fiveLine span::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 12px;
+  margin: 0 auto 4px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.fiveLine .different {
+  color: var(--text);
+}
+.fiveLine .different::before {
+  width: 8px;
+}
+.fiveLine span:last-child {
+  color: var(--muted);
+}
+@media (max-height: 560px) {
+  #dialogBody:has(#fiveChoices) {
+    padding-block: 12px;
+  }
+  #dialogBody .stack:has(#fiveChoices) {
+    gap: 8px;
+  }
+  #fiveChoices button {
+    padding-block: 4px;
+    min-height: 48px;
+  }
+}
 #canvasArea {
   position: relative;
   overflow: hidden;

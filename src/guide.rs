@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 
 const FIGURES: &[(&str, &[u8])] = &[
     ("editor", include_bytes!("../docs/figures/editor.png")),
+    ("five", include_bytes!("../docs/figures/five.png")),
+    ("five-ru", include_bytes!("../docs/figures/five-ru.png")),
     ("tuning", include_bytes!("../docs/figures/tuning.png")),
     ("roll", include_bytes!("../docs/figures/roll.png")),
     ("routing", include_bytes!("../docs/figures/routing.png")),

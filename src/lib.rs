@@ -20,6 +20,7 @@ mod drafts;
 pub mod edit;
 pub mod etudes;
 pub mod export;
+pub mod five;
 pub mod glide;
 pub mod guide;
 pub mod intonation;

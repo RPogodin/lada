@@ -1249,10 +1249,11 @@ async function run() {
     assert.equal(score().revision, monitorRev);
     await click('#record');
     await page.waitForSelector('.readout.counting');
-    await keys('z');
-    await shot('count-in');
-    const monitorState = await callLive('studio');
-    assert.ok(monitorState.editor.view.counting_in && monitorState.editor.view.metronome);
+    // Sample the live count-in immediately. Encoding a screenshot on a busy
+    // machine can take longer than the remaining beats.
+    const [monitorState] = await Promise.all([callLive('studio'), keys('z'), shot('count-in')]);
+    assert.ok(monitorState.editor.view.counting_in && monitorState.editor.view.metronome,
+      JSON.stringify(monitorState.editor.view));
     assert.equal(await page.evaluate(() => recorded.length), 0);
     await page.waitForFunction(() => armed && playing && !counting());
     await page.evaluate(() => {
@@ -3282,6 +3283,7 @@ async function run() {
       }
       console.log('50k notes · 600 EDO · 20 visible-range draws mean ' + ms.toFixed(2) + ' ms');
     }
+    await require('./qa-five.cjs')(page);
     assert.deepEqual(errors, []);
     console.log(
       'OK: WebKit and Rust, editing, keyboard maps vs MCP, automation, sections, sampled bank, bending, counterline, harmony, MOS, recording, studio, A/B feedback, Sound handoff, save, background stems/WAV, MIDI import',

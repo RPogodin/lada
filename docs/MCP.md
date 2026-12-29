@@ -61,6 +61,14 @@ Use `tuning` to get the preset cents array. For negative steps use floor divisio
 
 A transaction contains 1–256 ordered operations. Always read the current revision before editing. A dry run returns a draft for comparison without changing the score. A stale revision means another edit won the race. Read the updated score and reconsider the change. To submit a proposal, also read the current `review_id` from `collaboration`.
 
+## Use the same five notes as the editor
+
+Call `tuning` with `{"five_notes":true}` for the current grid and root, or with `{"edo":24,"tonic":0,"five_notes":true}` to explore a different grid without editing. In another grid the default root is row 0. An explicit `tonic` must be a row from 0 to `edo - 1`. It also sets the root for optional piano and keyboard maps.
+
+Read `five_notes.choices`. Each item has a stable `id`, ascending relative `steps` and actual `cents` from the chosen root. The choices correspond to **Base** (`minor`), **Higher** (`lift`) and **Lower** (`low`). Duplicates disappear on coarse grids. Grids below five rows return an empty array.
+
+In 24 EDO, `lift` gives `[0,7,10,14,20]`. Add the root and an octave offset to get signed project steps. Check that the project uses the intended tuning before drafting. In review mode, propose a take with the original rhythm and the second pitch raised by one row. The drawing aid itself remains under the musician’s control.
+
 ## Worked example
 
 These eight objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.

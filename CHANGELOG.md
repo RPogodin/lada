@@ -1,0 +1,32 @@
+# Changelog
+
+Changes for musicians, plug-in hosts and agent clients are grouped by release following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Lada uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- **Five notes** lets you compare small pitch sets on the current instrument. Choose one to guide new pencil strokes and computer-keyboard notes in the editor or Lada Roll. Existing notes keep their pitches and expression. Press **F** to restore your usual grid.
+- MCP clients can request `tuning({five_notes: true})` for the same choices, with actual intervals from the chosen root. The optional `tonic` argument also works with keyboard and piano layouts.
+- A [release command](docs/BUILD.md#assemble-a-release-from-a-commit) builds versioned archives from a Git commit and verifies them before distribution.
+
+### Changed
+
+- Lada Roll now sends scale previews, including Scala imports, to the selected synth or MIDI output. Closing the picker cancels scheduled notes.
+
+### Fixed
+
+- In unequal tunings, the interval tooltips in the scale picker now follow changes to the root before you apply them.
+- In **Channel per track** mode, Lada Roll warns when a preview would address a channel above 16. This prevents a different synth part on channel 16 from sounding by mistake.
+
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- First public release of Lada for macOS and the Lada Roll VST3 generator, with English and Russian interfaces and offline manuals.
+- The piano roll supports 2–600 equal divisions, five unequal tunings, pitch curves and MIDI, MPE, Scala and WAV export.
+- The local MCP server includes review mode for auditioning edits before applying them.
+- [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
+
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/RPogodin/lada/releases/tag/v1.2.0

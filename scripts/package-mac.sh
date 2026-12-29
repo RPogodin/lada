@@ -13,7 +13,8 @@ mkdir -p "$contents/MacOS" "$contents/Resources" "$build/Lada.iconset"
 cargo build --locked --release --target x86_64-apple-darwin --target aarch64-apple-darwin
 lipo -create target/x86_64-apple-darwin/release/edo target/aarch64-apple-darwin/release/edo -output "$contents/MacOS/edo"
 lipo "$contents/MacOS/edo" -verify_arch x86_64 arm64
-cp native/Info.plist "$contents/Info.plist"
+version=$(lada_version)
+sed "s/@LADA_VERSION@/$version/g" native/Info.plist > "$contents/Info.plist"
 plutil -lint "$contents/Info.plist"
 if [ "${REBUILD_ICON:-0}" = "1" ] || [ ! -f native/Lada.icns ]; then
     clang -fobjc-arc -framework Cocoa native/icon.m -o "$build/draw-icon"
@@ -21,12 +22,12 @@ if [ "${REBUILD_ICON:-0}" = "1" ] || [ ! -f native/Lada.icns ]; then
     iconutil -c icns "$build/Lada.iconset" -o native/Lada.icns
 fi
 cp native/Lada.icns LICENSE "$contents/Resources/"
-if [ -f README.md ]; then cp README.md "$contents/Resources/"; fi
+cp README.md CHANGELOG.md "$contents/Resources/"
 cp -R docs "$contents/Resources/"
 mkdir -p "$contents/Resources/scripts"
 cp scripts/sound-duplex.py "$contents/Resources/scripts/"
-mkdir -p "$contents/Resources/assets"
-cp -R assets/acoustic "$contents/Resources/assets/"
+mkdir -p "$contents/Resources/assets/acoustic"
+cp assets/acoustic/{bank.pcm,CC0.txt,sources.json,catalog.json,SHA256SUMS} "$contents/Resources/assets/acoustic/"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$contents/MacOS/edo" --version

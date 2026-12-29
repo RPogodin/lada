@@ -9,6 +9,7 @@ pub mod plugin;
 mod presets;
 mod registers;
 mod repeats;
+mod scale;
 mod shift;
 mod typing;
 use crate::{
@@ -51,6 +52,7 @@ pub fn html() -> String {
                 include_str!("../ui/glide.js"),
                 include_str!("../ui/modulation.js"),
                 include_str!("../ui/piano.js"),
+                include_str!("../ui/five.js"),
                 include_str!("../ui/typing.js"),
                 include_str!("../ui/contour.js"),
                 include_str!("../ui/panels.js"),
@@ -797,78 +799,14 @@ impl Desktop {
                 }
                 Ok(report)
             }
+            "fiveNotes" => {
+                self.doc.check(rev()?)?;
+                let p = &self.doc.project;
+                Ok(json!(crate::five::choices(p.grid(), parse(&a["tonic"])?)?))
+            }
             "scalePreview" => {
                 self.doc.check(rev()?)?;
-                let src = &self.doc.project;
-                let mut p = Project::blank();
-                p.edo = parse::<Option<i32>>(&a["edo"])?.unwrap_or(src.edo);
-                if a["edo"].is_null() {
-                    p.temperament = src.temperament;
-                }
-                p.reference_hz = src.reference_hz;
-                p.scale = parse(&a["scale"])?;
-                p.tonic = parse(&a["tonic"])?;
-                p.validate()?;
-                let mut steps = if p.scale.is_empty() {
-                    (0..p.edo).collect()
-                } else {
-                    p.scale.clone()
-                };
-                steps.push(p.edo);
-                let base = if p.tonic > p.edo / 2 {
-                    p.tonic - p.edo
-                } else {
-                    p.tonic
-                };
-                let original = if let Some(text) = a["scl"].as_str() {
-                    let mut values = crate::scala::Scale::parse(text.as_bytes())?.cents;
-                    values.push(1200.);
-                    let tonic = p.cents(base);
-                    // Use a dense temporary grid and residual fine cents so
-                    // an arbitrary octave scale is audible before projection.
-                    p.edo = 600;
-                    p.temperament = None;
-                    p.scale.clear();
-                    p.tonic = 0;
-                    steps = (0..values.len() as i32).collect();
-                    Some((values, tonic))
-                } else {
-                    None
-                };
-                let unit = if steps.len() > 32 { 180 } else { 410 };
-                p.bpm = 120.;
-                p.loop_on = false;
-                p.echo = 0.;
-                p.space = 0.1;
-                let len = steps.len() as u32 * unit;
-                p.bars = len.div_ceil(PPQ * 4);
-                p.loop_end = p.length();
-                let mut t = src.track(track()?)?.clone();
-                t.id = 1;
-                t.automation = Default::default();
-                t.mute = false;
-                t.solo = false;
-                t.notes.clear();
-                for (i, s) in steps.into_iter().enumerate() {
-                    let (step, fine) = if let Some((cents, tonic)) = &original {
-                        let pitch = cents[i] + tonic;
-                        let step = (pitch / 2.).round() as i32;
-                        (step, pitch - 2. * step as f64)
-                    } else {
-                        (base + s, 0.)
-                    };
-                    t.notes.push(Note {
-                        modulation: Default::default(),
-                        step,
-                        id: p.fresh_id()?,
-                        start: i as u32 * unit,
-                        duration: unit * 9 / 10,
-                        velocity: 98,
-                        fine,
-                        bend: vec![],
-                    });
-                }
-                p.tracks[0] = t;
+                let (p, len) = scale::preview(&self.doc.project, a)?;
                 let r = Render::new(
                     &p,
                     Region {
@@ -878,8 +816,8 @@ impl Desktop {
                     &mut self.cache,
                     &|s| w.audio(s),
                 )?;
-                self.player.off(9802)?;
-                self.player.preview(r, 9802)?;
+                self.player.off(scale::TOKEN)?;
+                self.player.preview(r, scale::TOKEN)?;
                 Ok(Value::Null)
             }
             "glidePlan" | "glidePlay" => self.glide(method, a),

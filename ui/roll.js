@@ -8,6 +8,7 @@ let W = 0,
   VEL = 88,
   END = 0;
 let rows = [],
+  inputRows = [],
   indexes = new Map(),
   topIndex = 0,
   centerStep = 0,
@@ -226,15 +227,21 @@ function rebuild() {
   rows = [];
   for (let s = -5 * p.edo; s <= 4 * p.edo; s++) {
     if (
-      !fold ||
+      (!fold && !fiveGuide) ||
       keep.has(s) ||
-      pianoAnchors.has(mod(s - p.tonic, p.edo)) ||
-      (localStep !== null && Math.abs(localStep - s) <= pianoPrefs.radius)
+      (fiveGuide ? inScale(s) : pianoAnchors.has(mod(s - p.tonic, p.edo))) ||
+      (!fiveGuide && localStep !== null && Math.abs(localStep - s) <= pianoPrefs.radius)
     )
       rows.push(s);
   }
   indexes = new Map(rows.map((s, i) => [s, i]));
-  on('#fold', fold);
+  inputRows = fiveGuide ? rows.filter(inScale) : rows;
+  on('#fold', fold || !!fiveGuide);
+  $('#fold').title = fiveGuide
+    ? uiText('Вернуть сетку · F')
+    : uiText('Свернуть сетку · F. Сетка и клавиши · ⌥F или правая кнопка');
+  showScaleName();
+  showFiveButton();
   geometry();
   paint();
 }
@@ -342,7 +349,7 @@ function draw() {
   box(0, BOTTOM, W, VEL, '#191b20');
   const heldSteps = new Set([...held.values()].map((v) => v.step));
   if (keysOpen) illuminateBoard(heldSteps);
-  const baseKey = closestIndex(baseOctave * p.edo);
+  const baseKey = firstInputRow();
   const ref = selNotes()[0]?.step ?? p.tonic;
   const ratios = new Map();
   for (const ratio of tune.ratios) {
@@ -410,7 +417,8 @@ function draw() {
         ctx.textAlign = 'right';
         ctx.fillText(name, KEYS - 8, mid, width);
       } else if (keyboardMode === 'input') {
-        const letter = keysOpen ? boardLetter(s) : 'ZXCVBNM,./QWERTYUIOP'[indexes.get(s) - baseKey];
+        const index = fiveGuide ? inputRows.indexOf(s) : indexes.get(s);
+        const letter = keysOpen ? boardLetter(s) : 'ZXCVBNM,./QWERTYUIOP'[index - baseKey];
         label(letter || '·', 12, mid, letter ? accent : ink, fs(11));
         label(fmt(toHz(s), 1), KEYS - 9, mid, ink, fs(11), 'right');
       } else if (KEYS > 100 && rowHeight >= 16) {
@@ -787,6 +795,9 @@ function moveDrag(e) {
   hoverStep = y >= TOP && y < BOTTOM ? stepAt(y) : null;
   if (!d) {
     const n = hit(x, y);
+    if (fiveGuide && hoverStep !== null && x >= KEYS && x < W - 9 && !n && tool === 'draw'
+      && !e.shiftKey && !e.metaKey && !e.ctrlKey && !intervalGuide.listen && !e.altKey)
+      hoverStep = pencilStep(hoverStep);
     let cursor = { draw: 'crosshair', select: 'default', erase: 'cell', hand: 'grab', contour: 'crosshair' }[
       tool
     ];
@@ -862,10 +873,11 @@ function moveDrag(e) {
   }
   if (d.kind === 'draw' && d.moved) {
     const n = d.draft[0];
+    hoverStep = pencilStep(step);
     n.duration = clamp(snap(tickAt(x)) - n.start, grid() === 1 ? 10 : grid(), tickTotal() - n.start);
-    if (step !== n.step) {
-      n.step = step;
-      preview(step);
+    if (hoverStep !== n.step) {
+      n.step = hoverStep;
+      preview(hoverStep);
     }
   }
   if (d.kind === 'marquee') {
@@ -1059,10 +1071,11 @@ function pointerDown(e) {
   }
   d.kind = 'draw';
   const start = clamp(snap(tickAt(x), 'floor'), 0, tickTotal() - 1);
+  const target = pencilStep(step);
   d.draft = [
-    { id: 0, step, start, duration: Math.min(noteLen(), tickTotal() - start), velocity: 100, fine: 0 },
+    { id: 0, step: target, start, duration: Math.min(noteLen(), tickTotal() - start), velocity: 100, fine: 0 },
   ];
-  preview(step);
+  preview(target);
   select([]);
 }
 function endDrag(e, cancel = false) {
@@ -1285,6 +1298,10 @@ function invertSelection(reverse = false) {
     ),
     reverse ? uiText('Ракоход') : uiText('Инверсия'),
   );
+}
+function firstInputRow() {
+  if (!fiveGuide) return closestIndex(baseOctave * p.edo);
+  return Math.max(0, inputRows.indexOf(fiveRootStep(p.tonic) + baseOctave * p.edo));
 }
 const pianoCodes = [
   'KeyZ',
@@ -1641,15 +1658,20 @@ function keyDown(e) {
     return;
   }
   if (['BracketLeft', 'BracketRight'].includes(code)) {
-    baseOctave = clamp(baseOctave + (code === 'BracketRight' ? 1 : -1), -5, 3);
-    toast(uiText('Клавиатура · A') + (4 + baseOctave));
+    // A root previewed below A4 runs out of room one octave sooner.
+    const bottom = fiveGuide && fiveRootStep(p.tonic) < 0 ? -4 : -5;
+    baseOctave = clamp(baseOctave + (code === 'BracketRight' ? 1 : -1), bottom, 3);
+    if (fiveGuide) {
+      const step = inputRows[firstInputRow()];
+      toast('Z · ' + spelled(step).name + ' · ' + fmt(toHz(step), 1) + uiText(' Гц'));
+    } else toast(uiText('Клавиатура · A') + (4 + baseOctave));
     paint();
     return;
   }
   const i = pianoCodes.indexOf(code);
   if (i >= 0 && !held.has(code)) {
     e.preventDefault();
-    const step = rows[closestIndex(baseOctave * p.edo) + i];
+    const step = inputRows[firstInputRow() + i];
     if (step === undefined) return;
     beginKey(code, 100 + i, step, e.shiftKey ? 122 : 96, inputTime(e));
   }

@@ -72,6 +72,17 @@ node scripts/guide-smoke.cjs dist/Lada-guide.html
 
 Use `LADA_ONLY_APP=1 scripts/package-mac.sh` to skip rendering examples. `LADA_LANG=ru target/debug/edo guide > Lada-guide-ru.html` writes the Russian help as a self-contained file. For the VST3 wrapper, SDK and plug-in host tests see [Build Lada Roll](../plugin/BUILD.md).
 
+## Assemble a release from a commit
+
+The release command reads **Git HEAD** and builds in a temporary directory. Uncommitted files stay out of the packages. Set up the [VST3 SDK](../plugin/BUILD.md) and acoustic bank first. For a new release, update the package version in `Cargo.toml`, refresh `Cargo.lock`, increment the app build number in `native/Info.plist` and commit a dated entry in [CHANGELOG.md](../CHANGELOG.md). The bundle scripts read the product version from Cargo.
+
+```sh
+source scripts/env.sh
+python3 -I scripts/package-release.py
+```
+
+Look under `dist/releases/vX.Y.Z/` for the Universal app and plug-in archives, editable examples, listening edition, offline guides, changelog, source commit and SHA-256 checksums. The command checks the signatures, exercises the VST3 validator and test host, runs the release checks and verifies the archives before moving them into place. It leaves existing releases alone. Run `shasum -a 256 -c SHA256SUMS.txt` inside the version directory to verify a copy. Publication is a separate step.
+
 ## Source layout
 
 | Directory | Responsibility |

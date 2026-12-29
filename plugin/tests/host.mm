@@ -175,7 +175,7 @@ struct Instance {
         state.seek(0, IBStream::kIBSeekSet, nullptr);
         check(component->setState(&state) == kResultOk, "restore");
     }
-    void play(NSString *label, bool midi = false, bool requireTone = true) {
+    void play(NSString *label, bool midi = false, bool requireTone = true, bool scale = false) {
         start();
         EventList in(256), out(4096);
         float l[1024]{}, r[1024]{};
@@ -200,7 +200,7 @@ struct Instance {
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
         for (int i = 0; i < 97000;) {
-            bool playing = i < 96000;
+            bool playing = !scale && i < 96000;
             context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
                             ProcessContext::kTimeSigValid | (playing ? ProcessContext::kPlaying : 0);
             context.projectTimeSamples = i;
@@ -237,7 +237,9 @@ struct Instance {
                   writeToFile:[output stringByAppendingPathComponent:[label stringByAppendingString:@".f32"]]
                    atomically:YES],
               "audio file");
-        if (midi)
+        if (scale && midi)
+            check(notes == 6 && offs == 6 && detuned > 0 && power < 1e-10, "five-note MIDI preview");
+        else if (midi)
             check(notes > 0 && notes == offs && detuned > 0 && power < 1e-10, "MIDI only");
         else if (requireTone)
             check(peak > .00001 && notes == 0, "audible audio");
@@ -320,6 +322,16 @@ static void test(NSString *which) {
     if ([which isEqual:@"headless"])
         return;
     if ([which isEqual:@"ui"]) {
+        b.show();
+        check([js(b.web, @"fivePanel();return !!document.querySelector('#fiveRoot');") boolValue],
+              "five-note panel");
+        spin(.3);
+        check([js(b.web, @"document.querySelector('[data-five=lift]').click();"
+                         "await rpc('vstInfo');return document.querySelector('#dialogError').hidden;") boolValue],
+              "five-note preview");
+        b.play(@"five-midi", true, false, true);
+        js(b.web, @"document.querySelector('#cancel').click();return true");
+        b.hide();
         a.show();
         capture(a.web, @"roll.png");
         check([js(a.web, @"document.querySelector('#tuning').click();return "
@@ -360,6 +372,16 @@ static void test(NSString *which) {
             check(painted, "visible compact roll width, rows and animation frame");
         }
         capture(a.web, @"compact.png");
+        check([js(a.web, @"document.querySelector('#scale').click();"
+                         "document.querySelector('#tryFive').click();return !!document.querySelector('#fiveRoot');") boolValue],
+              "five notes available in unequal tuning");
+        spin(.3);
+        check([js(a.web, @"const el=document.querySelector('#fiveChoices button');"
+                         "const submit=document.querySelector('#form [type=submit]');"
+                         "return !!el && !submit.disabled && submit.getBoundingClientRect().bottom<=innerHeight;") boolValue],
+              "five-note choices fit compact VST3");
+        capture(a.web, @"compact-five.png");
+        js(a.web, @"document.querySelector('#cancel').click();return true");
         check([js(a.web, @"document.querySelector('#tuning').click();"
             "const button=document.querySelector('#form [type=submit]').getBoundingClientRect();"
             "return button.bottom<=innerHeight&&button.top>=0&&"
@@ -392,6 +414,16 @@ static void test(NSString *which) {
     a.play(which, false, false);
     spin(.9);
     a.play([which stringByAppendingString:@"-warm"], false, false);
+    if ([which isEqual:@"dls"]) {
+        check([js(a.web, @"fivePanel();return !!document.querySelector('#fiveRoot');") boolValue],
+              "hosted scale picker");
+        spin(.3);
+        check([js(a.web, @"document.querySelector('[data-five=lift]').click();"
+                         "await rpc('vstInfo');return document.querySelector('#dialogError').hidden;") boolValue],
+              "hosted scale preview");
+        a.play(@"five-dls", false, true, true);
+        js(a.web, @"document.querySelector('#cancel').click();return true");
+    }
     if ([which isEqual:@"omni"] || directVST) {
         check([js(a.web, @"await rpc('vstShow');return true") boolValue], "AU view");
         spin(.6);

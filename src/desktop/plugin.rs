@@ -146,6 +146,22 @@ impl Control {
             "host":status.follows.load(Relaxed),"clipped":self.editor.clipped,"missing":self.editor.missing,
             "steals":status.steals.load(Relaxed)})
     }
+    fn preview_track(&self, id: u32) -> Result<u8> {
+        let index = self
+            .desk
+            .doc
+            .project
+            .tracks
+            .iter()
+            .position(|t| t.id == id)
+            .ok_or_else(|| format!("Нет дорожки #{id}"))?;
+        if self.options.routing == engine::Routing::Tracks
+            && index + self.options.first as usize > 16
+        {
+            return Err("Для этой дорожки нет MIDI-канала. Уменьшите номер первого канала или смените режим каналов".into());
+        }
+        Ok(index as u8)
+    }
     fn request(&mut self, req: &Value) -> Result<Value> {
         let old = self.desk.doc.revision;
         let a = &req["args"];
@@ -165,6 +181,13 @@ impl Control {
                 Value::Null
             }
             "vstInfo" => self.status(),
+            "scalePreview" => {
+                self.desk.doc.check(parse(&a["revision"])?)?;
+                let index = self.preview_track(parse(&a["track"])?)?;
+                let (preview, ticks) = scale::preview(&self.desk.doc.project, a)?;
+                self.editor.scale(&preview, ticks, index)?;
+                Value::Null
+            }
             "preview" if a["instrument"].is_null() => {
                 let p = &self.desk.doc.project;
                 let grid = if a["edo"].is_null() {
@@ -172,16 +195,13 @@ impl Control {
                 } else {
                     crate::temperament::Grid::new(parse(&a["edo"])?, parse(&a["temperament"])?)?
                 };
-                let index = p
-                    .tracks
-                    .iter()
-                    .position(|t| Some(t.id as u64) == a["track"].as_u64())
-                    .unwrap_or(0);
+                let index = self
+                    .preview_track(parse::<Option<u32>>(&a["track"])?.unwrap_or(p.tracks[0].id))?;
                 self.editor.tap(
                     grid,
                     p.reference_hz,
                     parse(a)?,
-                    index as u8,
+                    index,
                     a["token"].as_u64().unwrap_or(0) as u32,
                     a["wheel"].as_f64().unwrap_or(0.),
                 )?;
@@ -301,6 +321,34 @@ impl Control {
         }
         Ok(result)
     }
+}
+#[test]
+fn previews_respect_channel_capacity_and_do_not_save_auditions() {
+    let (mut c, _audio) = Control::create().unwrap();
+    c.desk
+        .doc
+        .project
+        .tracks
+        .push(Track::new(8, "Response".into(), 1));
+    c.desk.doc.project.next_track = 9;
+    c.options.first = 16;
+    c.options.routing = engine::Routing::Tracks;
+    let revision = c.desk.doc.revision;
+    let req = json!({"method":"scalePreview", "args":{"revision":revision,"track":8,"tonic":0,"scale":[0,7,10,14,20]}});
+    assert!(c.request(&req).is_err());
+    assert!(
+        c.request(&json!({"method":"preview","args":{"track":8,"step":1}}))
+            .is_err()
+    );
+    assert_eq!(c.preview_track(1).unwrap(), 0);
+    assert!(c.preview_track(2).is_err());
+    c.options.first = 15;
+    let original = c.encode().unwrap();
+    c.request(&req).unwrap();
+    c.request(&json!({"method":"off","args":{"token":scale::TOKEN}}))
+        .unwrap();
+    assert_eq!(c.encode().unwrap(), original);
+    assert_eq!(c.changed, 0);
 }
 fn cstr(s: String) -> *mut c_char {
     CString::new(s).map_or(ptr::null_mut(), CString::into_raw)

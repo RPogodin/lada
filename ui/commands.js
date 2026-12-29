@@ -5,6 +5,7 @@ function commandActions() {
   const panelActions = [
     ['steps', uiText('Деление октавы и строй'), 'EDO', tuningPanel, false, uiText('настройка ретюнинг tuning temperament')],
     ['keys', uiText('Лад и тоника'), '', scalePanel, false, uiText('ступени scale mos')],
+    ['keys', uiText('Пять нот'), '', fivePanel, p.edo < 5, uiText('пентатоника простой режим five notes easy pentatonic')],
     [
       'contour',
       uiText('Линия мелодии'),

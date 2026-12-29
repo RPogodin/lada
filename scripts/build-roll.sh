@@ -21,7 +21,9 @@ root="${ROLL_BUILD:-$PWD/target/roll}"
 app="$root/Lada Roll.vst3"
 c="$app/Contents"
 mkdir -p "$c/MacOS" "$c/Resources"
-cp plugin/Info.plist "$c/"
+version=$(lada_version)
+sed "s/@LADA_VERSION@/$version/g" plugin/Info.plist > "$c/Info.plist"
+plutil -lint "$c/Info.plist"
 mkdir -p "$c/Resources/assets/acoustic"
 cp assets/acoustic/{bank.pcm,CC0.txt,sources.json} "$c/Resources/assets/acoustic/"
 cp "$sdk/LICENSE.txt" "$c/Resources/Steinberg-MIT.txt"
@@ -44,7 +46,7 @@ build_arch(){
     cargo build --locked --lib --features plugin --profile plugin --target "$sys-apple-darwin"
   fi
   flags=("-ffile-prefix-map=$sdk=vst3sdk" "-ffile-prefix-map=$PWD=." -DRELEASE -std=c++17 -arch "$arch" -mmacosx-version-min=13.0 -O2 -fvisibility=hidden -I"$sdk")
-  clang++ "${flags[@]}" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/Roll.mm -o "$root/host-$arch.o"
+  clang++ "${flags[@]}" "-DLADA_VERSION=\"$version\"" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/Roll.mm -o "$root/host-$arch.o"
   clang++ "${flags[@]}" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/VSTInstrument.mm -o "$root/vsti-$arch.o"
   clang++ "${flags[@]}" -fobjc-arc -c "$sdk/public.sdk/source/vst/hosting/module_mac.mm" -o "$root/loader-$arch.o"
   clang++ "${flags[@]}" -bundle -Wl,-dead_strip -Wl,-exported_symbols_list,"$sdk/public.sdk/source/main/macexport.exp" \
@@ -80,7 +82,7 @@ fi
 tool="$PWD/target/sdk/bin/Release/moduleinfotool"
 if [ ! -x "$tool" ]; then cmake --build target/sdk --target moduleinfotool -j3; fi
 codesign --force --sign - --timestamp=none "$app"
-"$tool" -create -version 1.2.0 -path "$app" -output "$c/Resources/moduleinfo.json"
+"$tool" -create -version "$version" -path "$app" -output "$c/Resources/moduleinfo.json"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict "$app"
 "$tool" -validate -path "$app"

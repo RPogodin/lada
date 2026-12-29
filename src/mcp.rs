@@ -37,7 +37,11 @@ macro_rules! params{
     }
 }
 params!(Empty {});
-params!(Tune{edo:Option<i32>,temperament:Option<crate::temperament::Temperament>,reference_hz:Option<f64>,keyboard:Option<crate::keyboard::Layout>,scl:Option<String>,piano:Option<bool>});
+params!(Tune{
+    edo:Option<i32>,temperament:Option<crate::temperament::Temperament>,
+    reference_hz:Option<f64>,keyboard:Option<crate::keyboard::Layout>,
+    scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>
+});
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum Source {
@@ -207,7 +211,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. keyboard:{} maps 40 keys. piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
+        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three five-note scales with real cents from tonic (row 0..edo-1). keyboard:{} maps 40 keys. piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
         true,
         false
     );
@@ -538,6 +542,13 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             } else {
                 (0, &[][..])
             };
+            let tonic = t.tonic.unwrap_or(tonic);
+            if !(0..edo).contains(&tonic) {
+                return Err("Проверьте лад и тонику".into());
+            }
+            if t.five_notes.unwrap_or(false) {
+                table["five_notes"] = json!(crate::five::choices(grid, tonic)?);
+            }
             if t.piano.unwrap_or(false) {
                 table["piano"] = json!(crate::piano::get(w, edo, tonic, scale, None)?);
             }

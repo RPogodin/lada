@@ -122,6 +122,7 @@ async function replaceProject(method, args = {}) {
   return enqueue(async () => {
     const state = await rpc(method, { revision, ...args });
     if (!state) return;
+    fiveGuide = null;
     selected.clear();
     trackID = state.p.tracks[0].id;
     scrollXTick = 0;
@@ -669,21 +670,21 @@ function tuningPanel(suggested) {
   };
   info();
 }
-function scalePanel() {
-  const ix = tune.scales.findIndex((s) => s.steps.join() === p.scale.join());
+function scalePanel({ scale = p.scale, tonic = p.tonic } = {}) {
+  const ix = tune.scales.findIndex((s) => s.steps.join() === scale.join());
   form(
     uiText('Лад и тоника'),
     uiText`<div class="fields">
-    <label>Лад<select id="mode">${opt(-1, uiText('Все ступени'), !p.scale.length)}${tune.scales.map((s, i) => opt(i, s.name, ix === i)).join('')}${opt(-2, uiText('Свой лад'), ix === -1 && p.scale.length)}</select></label>
+    <label>Лад<select id="mode">${opt(-1, uiText('Все ступени'), !scale.length)}${tune.scales.map((s, i) => opt(i, s.name, ix === i)).join('')}${opt(-2, uiText('Свой лад'), ix === -1 && scale.length)}</select></label>
     <label>Тоника<select id="tonic">${Array.from({ length: p.edo }, (_, s) => {
       const k = pitch(s);
-      return opt(s, `${s} · ${spelled(s).name} · ${k.name} ${signed(k.cents)} ¢`, p.tonic === s);
+      return opt(s, `${s} · ${spelled(s).name} · ${k.name} ${signed(k.cents)} ¢`, tonic === s);
     }).join('')}</select></label></div>
     <div class="stack tight">
       <div id="degreeStrip" aria-label="Ступени лада"></div>
       <div class="row"><small id="scaleInfo" class="spacer"></small><button type="button" class="withText action" id="scaleImport">${icon('open', 14)}Scala</button><button type="button" class="withText action" id="hearScale">${icon('play', 14)}Слушать лад</button></div>
     </div>
-    <label>Ступени от тоники<input id="degrees" value="${p.scale.join(' ')}" placeholder="Все ступени"></label>
+    <label>Ступени от тоники<input id="degrees" value="${scale.join(' ')}" placeholder="Все ступени"></label>
     <div class="row"><button id="modeLeft" type="button" class="action withText">${icon('left')}Предыдущий оборот</button>
     <button id="modeRight" type="button" class="action withText">Следующий оборот${icon('right')}</button></div>
     ${check('foldMode', uiText('Свернуть сетку по настройкам клавиш'), fold)}
@@ -692,6 +693,7 @@ function scalePanel() {
       const scale = degreeList();
       const next = $('#foldMode').checked;
       await settings({ scale, tonic: +$('#tonic').value }, uiText('Лад и тоника'));
+      fiveGuide = null;
       fold = next;
       localStep = null;
       rememberPiano({ folded: fold });
@@ -701,6 +703,13 @@ function scalePanel() {
     600,
   );
   scaleControls();
+  if (p.edo >= 5) {
+    $('#form .actions').insertAdjacentHTML(
+      'afterbegin',
+      uiText`<button id="tryFive" type="button" class="action withText">${icon('keys')}Пять нот</button>`,
+    );
+    $('#tryFive').onclick = () => fivePanel(+$('#tonic').value);
+  }
   $('#scaleImport').onclick = scalaPanel;
 }
 function notePanel() {

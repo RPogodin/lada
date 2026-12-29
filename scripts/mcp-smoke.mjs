@@ -197,6 +197,22 @@ try {
   assert.ok(Math.abs(firstExample.shift_cents) >= 1);
   assert.equal((await call('analyze', { revision, contrast_edo: 19 })).contrast.moved, 0);
   assert.ok((await client.callTool({ name: 'analyze', arguments: { revision, contrast_edo: 601 } })).isError);
+  const five = (await call('tuning', { edo: 24, five_notes: true, tonic: 17 })).five_notes;
+  assert.equal(five.tonic, 17);
+  assert.deepEqual(five.choices.map((item) => item.id), ['minor', 'lift', 'low']);
+  assert.deepEqual(five.choices[1].steps, [0, 7, 10, 14, 20]);
+  assert.deepEqual(five.choices[1].cents, [0, 350, 500, 700, 1000]);
+  assert.deepEqual((await call('tuning', { edo: 4, five_notes: true })).five_notes.choices, []);
+  const just = await call('tuning', { temperament: 'just', tonic: 5, five_notes: true });
+  assert.ok(just.five_notes.choices.length);
+  for (const { steps, cents } of just.five_notes.choices) {
+    for (const [i, step] of steps.entries()) {
+      const row = step + 5;
+      const interval = just.preset.cents[row % 7] + (row >= 7 ? 1200 : 0) - just.preset.cents[5];
+      assert.ok(Math.abs(cents[i] - interval) < 1e-8);
+    }
+  }
+  assert.ok((await client.callTool({ name: 'tuning', arguments: { edo: 24, tonic: 24, five_notes: true } })).isError);
   const piano = (await call('tuning', { piano: true, edo: 159 })).piano;
   assert.equal(piano.edo, 159);
   assert.equal(piano.layout.folded, true);

@@ -6,7 +6,7 @@ mkdir -p dist target
 base=$PWD
 build=$(mktemp -d "$base/target/lada-source.XXXXXX")
 mkdir -p "$build/Lada/.cargo"
-cp -R Cargo.toml Cargo.lock build.rs .gitignore README.md LICENSE src ui native tests scripts docs examples assets plugin "$build/Lada/"
+cp -R Cargo.toml Cargo.lock build.rs .gitignore README.md CHANGELOG.md LICENSE src ui native tests scripts docs examples assets plugin "$build/Lada/"
 sdk=${VST3_SDK:-"$PWD/.research/vst3sdk"}
 if [ ! -f "$sdk/CMakeLists.txt" ]; then sdk="$PWD/vendor-vst3"; fi
 if [ -f "$sdk/public.sdk/source/main/macmain.cpp" ]; then

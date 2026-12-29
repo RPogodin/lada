@@ -9,8 +9,8 @@
 <key>CFBundleName</key><string>Lada Roll</string>
 <key>CFBundlePackageType</key><string>BNDL</string>
 <key>CFBundleSignature</key><string>Vst3</string>
-<key>CFBundleShortVersionString</key><string>1.2.0</string>
-<key>CFBundleVersion</key><string>1.2.0</string>
+<key>CFBundleShortVersionString</key><string>@LADA_VERSION@</string>
+<key>CFBundleVersion</key><string>@LADA_VERSION@</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

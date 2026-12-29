@@ -11,6 +11,10 @@ Lada runs on Intel and Apple Silicon Macs with macOS 13 or later. Unzip the app 
 5. Press **⇧I** to try different instruments. Use **+** to add a response on another track. **G** shows ghost notes.
 6. Press **⌘S** to save an independent project. Choose **Export** for WAV, stems, MIDI, MPE or Scala.
 
+## Try a smaller keyboard
+
+Click **Five notes** at the bottom of an empty track or find it with **⌘K**. In 24 EDO, listen to **Base** and **Higher**. The second pitch moves up a quarter tone. Click **Draw** and play the five rows on **Z X C V B**. **F** brings the usual grid back.
+
 ## Get help
 
 Use **⌘K** to find a command, **?** for shortcuts and **⌘F** for the illustrated guide. The footer switches between **EN** and **RU**. See the [editor guide](EDITOR.md) and [FL Studio setup](FL-STUDIO.md).

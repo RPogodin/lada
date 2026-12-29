@@ -545,7 +545,7 @@ function scaleControls() {
     strip.style.setProperty('--cols', cols);
     strip.innerHTML = Array.from({ length: ed }, (_, i) => {
       const active = !degrees.length || degrees.includes(i);
-      return `<button type="button" class="degree${i === 0 ? ' root' : ''}" data-degree="${i}" aria-pressed="${active}" title="${fmt(stepCents(p.tonic + i) - stepCents(p.tonic), 2)} ¢">${i}</button>`;
+      return `<button type="button" class="degree${i === 0 ? ' root' : ''}" data-degree="${i}" aria-pressed="${active}" title="${fmt(stepCents(+tonic.value + i) - stepCents(+tonic.value), 2)} ¢">${i}</button>`;
     }).join('');
   }
   strip.onclick = (e) => {
@@ -570,6 +570,7 @@ function scaleControls() {
     if (i === -2) input.focus();
   };
   input.oninput = () => refresh(true);
+  tonic.onchange = () => refresh(false);
   function rotate(reverse) {
     const steps = degreeList();
     if (steps.length < 2) return;
@@ -582,8 +583,13 @@ function scaleControls() {
   }
   $('#modeLeft').onclick = () => rotate(true);
   $('#modeRight').onclick = () => rotate(false);
-  $('#hearScale').onclick = async () =>
-    rpc('scalePreview', { track: trackID, revision: base, scale: degreeList(), tonic: +tonic.value });
+  $('#hearScale').onclick = async () => {
+    try {
+      await rpc('scalePreview', { track: trackID, revision: base, scale: degreeList(), tonic: +tonic.value });
+    } catch (error) {
+      fail(error);
+    }
+  };
   whenPanelCloses(() => rpc('off', { token: 9802 }).catch(fail));
   refresh(false);
 }
