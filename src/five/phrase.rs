@@ -1,0 +1,495 @@
+//! Try the same pitch colours in context. Limit edits to physical rows around
+//! the third and seventh. Never quantize an entire line or guess a chord voice.
+use super::{Choice, choices};
+use crate::{
+    Result,
+    edit::{Edit, ids_checked},
+    music::{Note, Project},
+    shift::Shift,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    pub track: u32,
+    pub ids: Vec<u32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Variation {
+    pub id: &'static str,
+    pub changed: usize,
+    /// Only show intervals that actually move in this phrase, in root-relative cents.
+    pub intervals: Vec<[f64; 2]>,
+    /// A compact transaction ready for edit(dry_run=true). Do not reconstruct
+    /// a note from a printed score, where some expression data may be omitted.
+    pub edits: Vec<Movement>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "op", rename = "shift")]
+pub struct Movement {
+    pub track: u32,
+    pub ids: Vec<u32>,
+    pub steps: i32,
+}
+
+impl Variation {
+    pub(crate) fn into_edits(self) -> Vec<Edit> {
+        self.edits
+            .into_iter()
+            .map(|m| {
+                Edit::Shift(Shift {
+                    track: m.track,
+                    ids: m.ids,
+                    steps: Some(m.steps),
+                    ..Default::default()
+                })
+            })
+            .collect()
+    }
+}
+
+// A dense grid can distinguish 6/5 from 300 cents and 5/4 from 400.
+// Include the rows between the nearest endpoints of each interval family.
+// These are listening choices, not a classification of all tunings.
+fn role_map(grid: crate::temperament::Grid, tonic: i32, choices: &[Choice]) -> Vec<Option<usize>> {
+    let mut role = vec![None; grid.rows as usize];
+    let row = |cents| {
+        if grid.temperament.is_some() {
+            grid.nearest(grid.cents(tonic) + cents) - tonic
+        } else {
+            grid.nearest(cents)
+        }
+    };
+    for (from, to, index) in [
+        (1200. * (7_f64 / 6.).log2(), 400., 1),
+        (1200. * (7_f64 / 4.).log2(), 1200. * (9_f64 / 5.).log2(), 4),
+    ] {
+        for step in row(from).max(1)..=row(to).min(grid.rows - 1) {
+            role[step as usize] = Some(index);
+        }
+    }
+    for choice in choices {
+        for i in [1, 4] {
+            role[choice.steps[i] as usize] = Some(i);
+        }
+    }
+    for choice in choices {
+        for i in [0, 2, 3] {
+            role[choice.steps[i] as usize] = None;
+        }
+    }
+    role
+}
+
+const MAX_MOVE: f64 = 100. + 1e-7;
+
+pub(super) fn possible(grid: crate::temperament::Grid, tonic: i32) -> bool {
+    let Ok(set) = choices(grid, tonic) else {
+        return false;
+    };
+    if set.choices.len() < 2 {
+        return false;
+    }
+    role_map(grid, tonic, &set.choices)
+        .into_iter()
+        .enumerate()
+        .any(|(s, role)| {
+            let Some(role) = role else {
+                return false;
+            };
+            let s = s as i32;
+            set.choices.iter().any(|choice| {
+                let target = choice.steps[role];
+                target != s
+                    && (grid.cents(tonic + target) - grid.cents(tonic + s)).abs() <= MAX_MOVE
+            })
+        })
+}
+
+impl Selection {
+    pub fn variations(&self, p: &Project, tonic: i32) -> Result<Vec<Variation>> {
+        let t = p.track(self.track)?;
+        if self.ids.is_empty() {
+            return Err("Выберите ноты мелодии".into());
+        }
+        let selected = ids_checked(t, &self.ids)?;
+        let choices = choices(p.grid(), tonic)?.choices;
+        if choices.len() < 2 {
+            return Ok(vec![]);
+        }
+        let roles = role_map(p.grid(), tonic, &choices);
+        let mut notes: Vec<_> = t.notes.iter().collect();
+        notes.sort_unstable_by_key(|n| (n.start, n.step, n.id));
+        let degree = |n: &Note| (n.step - tonic).rem_euclid(p.edo);
+        let cents = |s| p.cents(tonic + s) - p.cents(tonic);
+        let mut end = 0;
+        // Test the furthest preceding release, not just the preceding note.
+        // A held bass can outlive several short notes on the same track.
+        let mut eligible = Vec::new();
+        for (i, n) in notes.iter().enumerate() {
+            let single =
+                end <= n.start && notes.get(i + 1).is_none_or(|next| n.end() <= next.start);
+            end = end.max(n.end());
+            if single
+                && selected.contains(&n.id)
+                && let Some(role) = roles[degree(n) as usize]
+            {
+                eligible.push((i, role));
+            }
+        }
+
+        let mut result: Vec<Variation> = vec![];
+        for choice in choices {
+            let mut deltas = vec![0; notes.len()];
+            for &(i, role) in &eligible {
+                let note = notes[i];
+                let target = choice.steps[role];
+                let old = degree(note);
+                let next = note.step + target - old;
+                if (-5 * p.edo..=4 * p.edo).contains(&next)
+                    && (cents(target) - cents(old)).abs() <= MAX_MOVE
+                {
+                    deltas[i] = target - old;
+                }
+            }
+
+            // Work left to right. Keep the previous accepted attack and
+            // the next original attack in order. If an ornament would
+            // collapse, skip this change, not the rest of the phrase.
+            for &(i, _) in &eligible {
+                let d = deltas[i];
+                if d == 0 {
+                    continue;
+                }
+                let fits_left =
+                    i == 0 || keeps_direction(p, notes[i - 1], notes[i], deltas[i - 1], d);
+                let fits_right =
+                    i + 1 == notes.len() || keeps_direction(p, notes[i], notes[i + 1], d, 0);
+                if !fits_left || !fits_right {
+                    deltas[i] = 0;
+                }
+            }
+
+            let mut moved = BTreeMap::new();
+            let mut groups = BTreeMap::new();
+            let mut changed = 0;
+            for &(i, _) in &eligible {
+                let delta = deltas[i];
+                if delta == 0 {
+                    continue;
+                }
+                let n = notes[i];
+                let old = degree(n);
+                moved.insert(old, old + delta);
+                groups.entry(delta).or_insert_with(Vec::new).push(n.id);
+                changed += 1;
+            }
+            if changed == 0 {
+                continue;
+            }
+            let edits: Vec<_> = groups
+                .into_iter()
+                .map(|(steps, ids)| Movement {
+                    track: self.track,
+                    ids,
+                    steps,
+                })
+                .collect();
+            if result.iter().any(|other| other.edits == edits) {
+                continue;
+            }
+            result.push(Variation {
+                id: choice.id,
+                changed,
+                intervals: moved
+                    .into_iter()
+                    .map(|(from, to)| [cents(from), cents(to)])
+                    .collect(),
+                edits,
+            });
+        }
+        Ok(result)
+    }
+}
+
+// Check both notated rows and the onset with fine tuning and pitch bends.
+fn keeps_direction(p: &Project, a: &Note, b: &Note, da: i32, db: i32) -> bool {
+    let before = b.step - a.step;
+    let after = before + db - da;
+    if before != 0 && before.signum() != after.signum() {
+        return false;
+    }
+    let attack = |n: &Note, delta| p.cents(n.step + delta) + n.fine + n.bend_at_tick(n.start);
+    let interval = attack(b, 0) - attack(a, 0);
+    let next = attack(b, db) - attack(a, da);
+    interval.abs() < 1e-7 || next * interval.signum() > 1e-7
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{edit::edited, modulation::Control, music::Bend, temperament::Temperament};
+    use serde_json::json;
+
+    fn line(steps: &[i32]) -> (Project, Selection) {
+        let mut p = Project::blank();
+        p.edo = 24;
+        for (i, &step) in steps.iter().enumerate() {
+            let id = p.fresh_id().unwrap();
+            p.tracks[0].notes.push(Note {
+                id,
+                step,
+                start: i as u32 * 480,
+                duration: 480,
+                velocity: 80 + i as u8,
+                fine: 0.,
+                bend: vec![],
+                modulation: Default::default(),
+            });
+        }
+        let ids = p.tracks[0].notes.iter().map(|n| n.id).collect();
+        p.validate().unwrap();
+        (p, Selection { track: 1, ids })
+    }
+
+    #[test]
+    fn only_move_matching_steps_in_selection_keep_everything_else() {
+        let (mut p, mut s) = line(&[-18, -14, 0, 6, 14, 20, 24, 30]);
+        s.ids.pop();
+        let n = &mut p.tracks[0].notes[3];
+        n.fine = 7.25;
+        n.bend = vec![Bend {
+            at: 0.73,
+            cents: -75.5,
+        }];
+        n.modulation.pressure = vec![Control {
+            at: 0.4,
+            value: 109.,
+        }];
+        n.modulation.slide = vec![Control {
+            at: 0.6,
+            value: 38.,
+        }];
+        p.validate().unwrap();
+        let v = s.variations(&p, 0).unwrap();
+        assert_eq!(v.len(), 2);
+        let mut first = p.clone();
+        let mut second = p.clone();
+        for pos in [0, 3] {
+            first.tracks[0].notes[pos].step += 1;
+            second.tracks[0].notes[pos].step -= 1;
+        }
+        second.tracks[0].notes[5].step -= 1;
+        assert_eq!(v[0].id, "lift");
+        assert_eq!(v[0].changed, 2);
+        assert_eq!(v[0].intervals, vec![[300., 350.]]);
+        assert_eq!(v[1].id, "low");
+        assert_eq!(v[1].changed, 3);
+        assert_eq!(
+            json!(v[1].edits),
+            json!([{"op":"shift","track":1,"ids":[1,4,6],"steps":-1}])
+        );
+        for (choice, expected) in v.into_iter().zip([first, second]) {
+            let from_wire = serde_json::from_value(json!(choice.edits)).unwrap();
+            assert_eq!(edited(&p, from_wire).unwrap(), expected);
+            assert_eq!(edited(&p, choice.into_edits()).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn dense_thirds_and_local_conflicts_do_not_hide_an_entire_phrase() {
+        let (mut p, s) = line(&[0, 14, 22, 17, 31]);
+        p.edo = 53;
+        let v = s.variations(&p, 0).unwrap();
+        let lifted = v.iter().find(|x| x.id == "lift").unwrap();
+        assert_eq!(lifted.changed, 2);
+        assert_eq!(lifted.intervals.len(), 2);
+        let (p, s) = line(&[0, 6, 7, 10, 6, 0]);
+        let v = s.variations(&p, 0).unwrap();
+        let lifted = v.iter().find(|x| x.id == "lift").unwrap();
+        assert_eq!(lifted.edits[0].ids, [5]);
+    }
+
+    #[test]
+    fn do_not_flatten_reverse_or_move_into_a_neighbour() {
+        let (mut p, mut s) = line(&[5, 6, 7]);
+        s.ids = vec![2];
+        assert!(s.variations(&p, 0).unwrap().is_empty());
+        p.tracks[0].notes[0].step = 0;
+        p.tracks[0].notes[2].step = 8;
+        assert_eq!(s.variations(&p, 0).unwrap().len(), 2);
+        // Moving to 7 would be legal on the grid, but would actually
+        // reverse the approach to the next attack because of its bend.
+        p.tracks[0].notes[2].bend = vec![Bend {
+            at: 0.,
+            cents: -65.,
+        }];
+        let choices = s.variations(&p, 0).unwrap();
+        assert_eq!(choices.len(), 1);
+        assert_eq!(choices[0].id, "low");
+    }
+
+    #[test]
+    fn leave_polyphonic_and_unselected_notes_in_place_even_with_a_long_sustain() {
+        let (mut p, s) = line(&[0, 6, 6, 6, 6, 6]);
+        p.tracks[0].notes[0].duration = 480 * 4;
+        p.tracks[0].notes.reverse();
+        assert_eq!(s.variations(&p, 0).unwrap()[0].edits[0].ids, [5, 6]);
+        p.tracks[0].notes[0].start = 480 * 4;
+        assert!(s.variations(&p, 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn every_grid_keeps_the_order_of_distinct_attacks_and_preserves_expression() {
+        use Temperament::*;
+        let equal = (2..=600).map(|edo| (edo, None, edo - 1));
+        let unequal = [Just, Pythagorean, Meantone, Slendro, Pelog]
+            .into_iter()
+            .flat_map(|t| (0..t.rows()).map(move |s| (t.rows(), Some(t), s)));
+        for (edo, temperament, tonic) in equal.chain(unequal) {
+            let (mut p, mut s) = line(&[0; 32]);
+            p.edo = edo;
+            p.temperament = temperament;
+            p.tonic = tonic;
+            let grid = p.grid();
+            let origin = tonic - edo;
+            let intervals = [
+                0., 268., 300., 315., 350., 398., 500., 307., 701., 1019., 975., 1000., 0.,
+            ];
+            for (i, n) in p.tracks[0].notes.iter_mut().enumerate() {
+                n.step = grid.nearest(grid.cents(origin) + intervals[i % intervals.len()]);
+                n.fine = (i as f64 % 11. - 5.) * 3.;
+                n.bend = vec![Bend {
+                    at: 0.,
+                    cents: (i as f64 % 7. - 3.) * 9.,
+                }];
+            }
+            p.validate().unwrap();
+            s.ids.retain(|id| id % 7 != 0);
+            for v in s.variations(&p, tonic).unwrap() {
+                let expected = v.changed;
+                let other = edited(&p, v.into_edits()).unwrap();
+                let mut count = 0;
+                let notes = &p.tracks[0].notes;
+                let moved = &other.tracks[0].notes;
+                for (a, b) in notes.iter().zip(moved) {
+                    if a != b {
+                        assert!(s.ids.contains(&a.id));
+                        assert!((p.cents(a.step) - p.cents(b.step)).abs() <= 100.00001);
+                        assert_eq!(
+                            *b,
+                            Note {
+                                step: b.step,
+                                ..a.clone()
+                            }
+                        );
+                        count += 1;
+                    }
+                }
+                assert_eq!(expected, count);
+                for (a, b) in notes.windows(2).zip(moved.windows(2)) {
+                    let span = |pair: &[Note]| {
+                        p.frequency_at(&pair[1], pair[1].start)
+                            - p.frequency_at(&pair[0], pair[0].start)
+                    };
+                    if span(a).abs() > 1e-7 {
+                        assert!(span(a) * span(b) > 0.);
+                    }
+                    if a[0].step != a[1].step {
+                        assert_eq!(a[0].step.cmp(&a[1].step), b[0].step.cmp(&b[1].step));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn full_selection_on_a_six_hundred_row_grid_uses_grouped_edits() {
+        use crate::music::{MAX_BARS, MAX_NOTES};
+        let (mut p, mut s) = line(&[0]);
+        let template = p.tracks[0].notes.pop().unwrap();
+        p.edo = 600;
+        p.bars = MAX_BARS;
+        p.next_note = 4_000_000_000;
+        s.ids.clear();
+        for i in 0..MAX_NOTES {
+            let id = p.fresh_id().unwrap();
+            let step = [0, 150, 250, 350, 500][i % 5];
+            p.tracks[0].notes.push(Note {
+                id,
+                step,
+                start: i as u32 * 32,
+                duration: 31,
+                ..template.clone()
+            });
+            s.ids.push(id);
+        }
+        p.validate().unwrap();
+        let start = std::time::Instant::now();
+        let options = s.variations(&p, 0).unwrap();
+        println!(
+            "{} notes, {} variations in {:?}",
+            MAX_NOTES,
+            options.len(),
+            start.elapsed()
+        );
+        assert_eq!(options.len(), 2);
+        assert_eq!(options[0].changed, MAX_NOTES / 5);
+        assert_eq!(options[1].changed, 2 * MAX_NOTES / 5);
+        for candidate in options {
+            assert!(candidate.edits.len() <= 2);
+            let altered = edited(&p, candidate.into_edits()).unwrap();
+            assert_eq!(altered.count(), MAX_NOTES);
+        }
+    }
+
+    #[test]
+    fn actual_intervals_on_rotated_unequal_grids_and_no_duplicate_choices() {
+        let (mut p, mut s) = line(&[0, 6, 10, 14, 20]);
+        p.edo = 12;
+        p.temperament = Some(Temperament::Meantone);
+        for tonic in 0..p.edo {
+            let base = choices(p.grid(), tonic).unwrap().choices[0].steps;
+            for (note, step) in p.tracks[0].notes.iter_mut().zip(base) {
+                note.step = tonic + step - p.edo;
+            }
+            p.validate().unwrap();
+            for v in s.variations(&p, tonic).unwrap() {
+                let signature = v.intervals.clone();
+                let changed = edited(&p, v.into_edits()).unwrap();
+                for (a, b) in p.tracks[0].notes.iter().zip(&changed.tracks[0].notes) {
+                    if a.step == b.step {
+                        continue;
+                    }
+                    let root = p.cents(tonic - p.edo);
+                    let old = p.cents(a.step) - root;
+                    let new = p.cents(b.step) - root;
+                    assert!((new - old).abs() <= 100.00001);
+                    assert!(
+                        signature
+                            .iter()
+                            .any(|[x, y]| (x - old).abs() < 1e-8 && (y - new).abs() < 1e-8)
+                    );
+                }
+            }
+        }
+        p.temperament = None;
+        for n in &mut p.tracks[0].notes {
+            n.step = 3;
+        }
+        let v = s.variations(&p, 0).unwrap();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].intervals, vec![[300., 400.]]);
+        p.edo = 5;
+        assert!(s.variations(&p, 0).unwrap().is_empty());
+        s.ids.push(1);
+        assert!(s.variations(&p, 0).is_err());
+        s.ids = vec![];
+        assert!(s.variations(&p, 0).is_err());
+    }
+}

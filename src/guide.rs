@@ -8,6 +8,14 @@ const FIGURES: &[(&str, &[u8])] = &[
     ("editor", include_bytes!("../docs/figures/editor.png")),
     ("five", include_bytes!("../docs/figures/five.png")),
     ("five-ru", include_bytes!("../docs/figures/five-ru.png")),
+    (
+        "variations",
+        include_bytes!("../docs/figures/variations.png"),
+    ),
+    (
+        "variations-ru",
+        include_bytes!("../docs/figures/variations-ru.png"),
+    ),
     ("tuning", include_bytes!("../docs/figures/tuning.png")),
     ("roll", include_bytes!("../docs/figures/roll.png")),
     ("routing", include_bytes!("../docs/figures/routing.png")),
@@ -98,6 +106,19 @@ pub fn books(english: bool) -> Value {
 pub fn standalone() -> String {
     standalone_for(crate::language::english())
 }
+// An offline guide cannot switch languages. Embed only one image per
+// article, using the common illustration when there is no Russian version.
+fn offline_figures(english: bool) -> impl Iterator<Item = (&'static str, &'static [u8])> {
+    FIGURES.iter().copied().filter(move |(id, _)| {
+        if id.ends_with("-ru") {
+            return !english;
+        }
+        english
+            || !FIGURES
+                .iter()
+                .any(|(name, _)| name.strip_suffix("-ru") == Some(*id))
+    })
+}
 fn standalone_for(english: bool) -> String {
     let (language, title, labels) = if english {
         (
@@ -112,9 +133,8 @@ fn standalone_for(english: bool) -> String {
             include_str!("../ui/language.js").to_owned(),
         )
     };
-    let pictures: serde_json::Map<String, Value> = FIGURES
-        .iter()
-        .map(|(id, _)| ((*id).into(), json!(illustration(id))))
+    let pictures: serde_json::Map<String, Value> = offline_figures(english)
+        .map(|(id, _)| (id.into(), json!(illustration(id))))
         .collect();
     let data = json!({"books":books(english),"pictures":pictures})
         .to_string()
@@ -155,8 +175,15 @@ mod tests {
             assert_eq!(html.matches("</script>").count(), 2);
             assert_eq!(
                 html.matches("data:image/png;base64,iVBOR").count(),
-                FIGURES.len()
+                offline_figures(english).count()
             );
+            for name in ["five", "variations"] {
+                assert_eq!(
+                    html.contains(&format!("\"{name}-ru\":\"data:image")),
+                    !english
+                );
+                assert_eq!(html.contains(&format!("\"{name}\":\"data:image")), english);
+            }
             assert!(html.contains(if english {
                 "Lada by Mar Zinger · User guide"
             } else {
@@ -166,11 +193,10 @@ mod tests {
             // Budget separately for reader/text and each full-size screenshot.
             // The offline file contains the PNGs as base64. The app loads only
             // the one being viewed.
-            let images = FIGURES
-                .iter()
+            let images = offline_figures(english)
                 .map(|(name, png)| {
                     // The taller plug-in routing sheet includes the host strip.
-                    let budget = if *name == "routing" { 300 } else { 256 };
+                    let budget = if name == "routing" { 300 } else { 256 };
                     assert!(png.len() < budget * 1024, "{name}");
                     png.len().div_ceil(3) * 4
                 })

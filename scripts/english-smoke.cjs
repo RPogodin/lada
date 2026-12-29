@@ -301,6 +301,7 @@ async function check() {
     await shot('assembly');
     await close();
     await require('./qa-five.cjs')(page);
+    await require('./qa-variations.cjs')(page);
     await page.evaluate(async () => {
       await settings({ title: 'Дорожка' }, 'Rename');
       await queue;

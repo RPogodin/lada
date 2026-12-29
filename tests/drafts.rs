@@ -215,6 +215,27 @@ fn studio_handles_bind_to_the_exact_notes_session_and_revision() {
     assert_eq!(first, selection(&agent, &ids));
     let second = selection(&agent, &ids[..5]);
     assert_ne!(first, second);
+    let variations = json!({"revision":1,"selection":{"track":1,"ids":first}});
+    let sets = tool(&agent, "tuning", variations.clone()).unwrap();
+    assert_eq!(sets["five_notes"]["revision"], 1);
+    assert!(sets["five_notes"]["variations"].is_array());
+    assert!(tool(&stranger, "tuning", variations).is_err());
+    assert!(
+        tool(
+            &agent,
+            "tuning",
+            json!({"selection":{"track":1,"ids":first}})
+        )
+        .is_err()
+    );
+    assert!(
+        tool(
+            &agent,
+            "tuning",
+            json!({"revision":2,"selection":{"track":1,"ids":first}})
+        )
+        .is_err()
+    );
     let query = json!({"revision":1,"ids":first,"limit":0});
     assert_eq!(
         tool(&agent, "score", query.clone()).unwrap()["matching_notes"],

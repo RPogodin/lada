@@ -18,7 +18,7 @@ The [offline listening edition](https://github.com/RPogodin/lada/releases/latest
 
 | If you want to… | Start here |
 | --- | --- |
-| Try a five-note scale by ear in the development build | [Five notes](docs/EDITOR.md#start-with-five-notes) · [Research and listening notes](docs/RESEARCH.md) |
+| Try a five-note scale or compare pitch changes in your own melody (1.3+) | [Five notes](docs/EDITOR.md#start-with-five-notes) · [Phrase variations](docs/EDITOR.md#compare-a-phrase-in-context) · [Research](docs/RESEARCH.md) |
 | Write, record and export a melody | [Standalone editor guide](docs/EDITOR.md) |
 | Use Omnisphere or another AU or VST3 in FL Studio | [Lada Roll setup and routing](docs/FL-STUDIO.md) |
 | Explore 19, 24 or 31 EDO, just intonation, Slendro or Pelog | [Tuning tables and sources](docs/tunings.md) |

@@ -4,6 +4,45 @@ use super::*;
 
 pub(super) const TOKEN: u32 = 9802;
 
+/// Recompute the selected version on the revision checked by the caller.
+/// The UI sends only an ID. Preview and commit use the same shift operations.
+pub(super) fn phrase_preview(p: &Project, a: &Value) -> Result<(Project, bridge::AuditionPlan)> {
+    let selection: crate::five::Selection = parse(&a["selection"])?;
+    let id = a["choice"].as_str().ok_or("Проверьте лад и тонику")?;
+    let tonic = parse(&a["tonic"])?;
+    let mix = a["mix"] != false;
+    if mix && !p.audible(p.track(selection.track)?) {
+        return Err("Дорожка не звучит в миксе. Включите её или выберите соло".into());
+    }
+    let other = if id == "original" {
+        p.clone()
+    } else {
+        let variant = selection
+            .variations(p, tonic)?
+            .into_iter()
+            .find(|v| v.id == id)
+            .ok_or("Этот вариант недоступен для выбранных нот")?;
+        crate::edit::edited(p, variant.into_edits())?
+    };
+    let mut plan = Transport {
+        action: Action::Audition,
+        track: Some(selection.track),
+        ids: Some(selection.ids),
+        mix: Some(mix),
+        repeat: Some(false),
+        revision: parse(&a["revision"])?,
+        at: None,
+    }
+    .validate(&other)?
+    .ok_or("Проверьте выделение")?;
+    if mix {
+        // Keep one beat of the actual accompaniment on either side.
+        plan.passage.from = plan.passage.from.saturating_sub(PPQ);
+        plan.passage.to = (plan.passage.to + PPQ).min(p.length());
+    }
+    Ok((other, plan))
+}
+
 pub(super) fn preview(src: &Project, a: &Value) -> Result<(Project, u32)> {
     let mut p = Project::blank();
     p.edo = parse::<Option<i32>>(&a["edo"])?.unwrap_or(src.edo);

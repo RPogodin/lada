@@ -37,6 +37,7 @@ function ladaReader(host, books, api) {
         'Connect Omnisphere': [null, null, 'routing', 'synth routing AU pitch bend'],
         'Make your first melody': ['help', 'Keyboard shortcuts', 'editor', 'start notes song draw'],
         'Start with five notes': ['fiveNotes', 'Five notes', 'five', 'guide pentatonic neutral third'],
+        'Compare a phrase in context': ['variations', 'Phrase variations', 'variations', 'thirds sevenths selection bass'],
         'Choose a tuning': ['tuning', 'Choose tuning', 'tuning', 'pelog slendro 24 edo'],
         'Compare tunings by ear': ['listen', 'Compare A/B', 'listening', 'abx blind test'],
         'Explore the studies': ['etudes', 'Open études', 'etudes', 'examples 20 tunings'],
@@ -91,6 +92,7 @@ function ladaReader(host, books, api) {
         'Неравномерные строи': [null, null, 'tuning', 'слендро пелог'],
         'Сыграть первую фразу': ['help', 'Клавиши', 'editor', 'первая мелодия начало рисовать курсор'],
         'Начать с пяти нот': ['fiveNotes', 'Пять нот', 'five-ru', 'пентатоника пять нот нейтральная терция'],
+        'Сравнить фразу в миксе': ['variations', 'Варианты фразы', 'variations-ru', 'терции септимы выделение бас'],
         'Услышать разницу': ['etudes', 'Этюды для 20 строев', 'etudes', 'слух примеры сравнение A/B'],
         'Сравнить строи на слух': [
           'listen',

@@ -4,15 +4,20 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
 ### Added
 
 - **Five notes** lets you compare small pitch sets on the current instrument. Choose one to guide new pencil strokes and computer-keyboard notes in the editor or Lada Roll. Existing notes keep their pitches and expression. Press **F** to restore your usual grid.
+- **Phrase variations** compares small pitch changes against the original selection, alone or with the surrounding mix. Notes that overlap on the same track stay in place. Apply a version in one undoable step.
+- Agents can pass `revision`, `selection` and an optional `draft_id` to `tuning` for the same variations as ready-to-preview edits. An editor selection can be referenced by its session handle.
 - MCP clients can request `tuning({five_notes: true})` for the same choices, with actual intervals from the chosen root. The optional `tonic` argument also works with keyboard and piano layouts.
 - A [release command](docs/BUILD.md#assemble-a-release-from-a-commit) builds versioned archives from a Git commit and verifies them before distribution.
 
 ### Changed
 
 - Lada Roll now sends scale previews, including Scala imports, to the selected synth or MIDI output. Closing the picker cancels scheduled notes.
+- MCP advertises a more compact schema for editing operations while retaining the same operation names, required fields and bounds.
 
 ### Fixed
 
@@ -28,5 +33,6 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/RPogodin/lada/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/RPogodin/lada/releases/tag/v1.2.0

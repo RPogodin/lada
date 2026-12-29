@@ -53,6 +53,7 @@ pub fn html() -> String {
                 include_str!("../ui/modulation.js"),
                 include_str!("../ui/piano.js"),
                 include_str!("../ui/five.js"),
+                include_str!("../ui/variations.js"),
                 include_str!("../ui/typing.js"),
                 include_str!("../ui/contour.js"),
                 include_str!("../ui/panels.js"),
@@ -181,6 +182,7 @@ impl Desktop {
         let d = &self.doc;
         json!({"revision":d.revision,"can_undo":!d.undo.is_empty(),"can_redo":!d.redo.is_empty(),
             "by":d.author,"label":d.label,"p":d.project,
+            "supports_variations":crate::five::supports_variations(d.project.grid()),
             "piano":crate::piano::get(&self.workspace,d.project.edo,d.project.tonic,&d.project.scale,None).ok(),
             "tuning":d.project.grid().table(d.project.reference_hz).ok()})
     }
@@ -219,9 +221,8 @@ impl Desktop {
         self.started = Instant::now();
         Ok(())
     }
-    fn audition(&mut self, plan: bridge::AuditionPlan) -> Result<()> {
+    fn audition(&mut self, mut p: Project, plan: bridge::AuditionPlan) -> Result<()> {
         let part = plan.passage;
-        let mut p = self.doc.project.clone();
         if !part.mix {
             p.track_mut(part.track)?
                 .notes
@@ -283,7 +284,7 @@ impl Desktop {
                 let part = t
                     .validate(&self.doc.project)?
                     .ok_or("Проверьте выделение")?;
-                self.audition(part)?;
+                self.audition(self.doc.project.clone(), part)?;
             }
             Action::Play => self.play(t.at.unwrap_or(self.seek))?,
             Action::Seek => {
@@ -763,8 +764,22 @@ impl Desktop {
                     Ok(json!([]))
                 }
             }
-            "transport" => {
-                self.transport(parse(a)?)?;
+            "finishExcerpt" => {
+                if self.audition.as_ref().is_some_and(|s| s.key == a["key"]) {
+                    self.transport(parse(
+                        &json!({"action":"pause","revision":self.doc.revision}),
+                    )?)?;
+                }
+                Ok(Value::Null)
+            }
+            "transport" | "fivePlay" => {
+                if method == "fivePlay" {
+                    self.doc.check(rev()?)?;
+                    let (p, plan) = scale::phrase_preview(&self.doc.project, a)?;
+                    self.audition(p, plan)?;
+                } else {
+                    self.transport(parse(a)?)?;
+                }
                 Ok(
                     json!({"at":self.seek,"playing":self.playing,"audition":self.audition_view(&Value::Null)}),
                 )
@@ -802,7 +817,12 @@ impl Desktop {
             "fiveNotes" => {
                 self.doc.check(rev()?)?;
                 let p = &self.doc.project;
-                Ok(json!(crate::five::choices(p.grid(), parse(&a["tonic"])?)?))
+                let tonic = parse(&a["tonic"])?;
+                let mut sets = json!(crate::five::choices(p.grid(), tonic)?);
+                if let Some(s) = parse::<Option<crate::five::Selection>>(&a["selection"])? {
+                    sets["variations"] = json!(s.variations(p, tonic)?);
+                }
+                Ok(sets)
             }
             "scalePreview" => {
                 self.doc.check(rev()?)?;

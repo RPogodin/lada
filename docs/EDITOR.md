@@ -27,6 +27,18 @@ Click **Draw**. Play **Z X C V B** from left to right and **N** to return to the
 - Press **F** to restore your usual grid. The scale and root stay in the score. **⌘Z** undoes a change to the scale. The drawing aid lasts for this session and leaves your saved keyboard layout intact.
 - **All scales** opens the selected set for editing. On coarse grids, choices that land on the same rows appear once. Below five rows per octave, use the regular scale menu.
 
+## Compare a phrase in context
+
+Select one or more melody notes. Click **Variations** next to **Listen** in the footer. In a narrow window, look for the branching arrow. You can also search for **Phrase variations** with **⌘K**.
+
+![An eight-note phrase with two quarter-tone variations. Small arrows indicate each pitch change.](figures/variations.png)
+
+1. Choose a root to listen against. It only affects this comparison. With **In mix** checked, each pass includes one beat on either side where possible. Uncheck it to hear the selected notes alone.
+2. Click **Original**, then an interval row. In 24 EDO, try **300 → 350 ¢** over a held bass. Each green mark shows a proposed change. The count on the right tells you how many selected notes will move.
+3. Click **Apply** to commit one undoable edit. **Cancel** or **Esc** leaves the score intact. Timing, dynamics, bends, per-note controls and fine offsets travel with the notes.
+
+Lada looks for thirds and sevenths relative to the chosen root. It moves a note by at most 100 cents and avoids reversing or flattening a rise or fall into the next attack. Notes that overlap on the same track stay in place. If no version fits, change the listening root or try a single melody line. The shortcut is hidden when no root in the tuning permits a change within 100 cents.
+
 ## Choose a tuning
 
 An EDO divides the octave into equal steps. There are 24 preset buttons, a custom field for any integer from 2 to 600 and five unequal grids. Click a candidate, listen to the preview and check **Existing notes** before applying. Nearest step moves each pitch to the new grid. Keeping pitch uses cent offsets where the ±100 cent limit permits it.

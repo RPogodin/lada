@@ -99,6 +99,7 @@ struct Plan {
     clipped: usize,
     missing: usize,
     excerpt: Option<(u32, u32)>,
+    excerpt_id: u64,
     other: Option<Box<Plan>>,
 }
 impl Plan {
@@ -147,6 +148,7 @@ impl Plan {
             clipped,
             missing,
             excerpt: None,
+            excerpt_id: 0,
             other: None,
         }
     }
@@ -207,6 +209,7 @@ pub enum Command {
     Start(u32),
     Seek(u32),
     Stop(u32),
+    FinishExcerpt(u64),
     Tap {
         pitch: f64,
         velocity: u8,
@@ -223,6 +226,7 @@ pub struct Editor {
     retired: Consumer<Box<Plan>>,
     finished: Consumer<Finished>,
     in_flight: usize,
+    excerpt_id: u64,
     pub status: Arc<Status>,
     pub clipped: usize,
     pub missing: usize,
@@ -255,8 +259,13 @@ impl Editor {
         let mut plan = Box::new(Plan::compile(alt, o));
         plan.other = Some(Box::new(Plan::compile(p.clone(), o)));
         plan.excerpt = Some((from, to));
+        self.excerpt_id = self.excerpt_id.wrapping_add(1);
+        plan.excerpt_id = self.excerpt_id;
         self.post(plan);
         Ok(())
+    }
+    pub fn finish_excerpt(&mut self) -> Result<()> {
+        self.command(Command::FinishExcerpt(self.excerpt_id))
     }
     fn post(&mut self, plan: Box<Plan>) {
         let old = self.status.pending.swap(Box::into_raw(plan), AcqRel);
@@ -447,6 +456,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             retired,
             finished,
             in_flight: 0,
+            excerpt_id: 0,
             status: status.clone(),
             clipped: plan.clipped,
             missing: plan.missing,
@@ -854,6 +864,13 @@ impl Engine {
                 self.gate = None;
                 self.silence(port, true);
                 self.locate(at as f64, port);
+            }
+            Command::FinishExcerpt(id) => {
+                // A new plan may already have arrived before this block.
+                // Never silence the host or a newer A/B pass on dialog close.
+                if self.plan.excerpt_id == id {
+                    self.leave_excerpt(port);
+                }
             }
             Command::Seek(at) => {
                 if !self.follows {

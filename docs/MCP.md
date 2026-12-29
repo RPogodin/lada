@@ -69,6 +69,16 @@ Read `five_notes.choices`. Each item has a stable `id`, ascending relative `step
 
 In 24 EDO, `lift` gives `[0,7,10,14,20]`. Add the root and an octave offset to get signed project steps. Check that the project uses the intended tuning before drafting. In review mode, propose a take with the original rhythm and the second pitch raised by one row. The drawing aid itself remains under the musician’s control.
 
+### Compare selected notes without rewriting the melody
+
+Pass the current `revision` and `selection` to `tuning`. The selection contains `track` and `ids`, either an array of note IDs or the `selection_id` returned by `studio` in the same session. Omit the grid and reference frequency. An optional `tonic` changes the analysis root only. To compare a temporary score, also pass its `draft_id`.
+
+Read `five_notes.variations`. Each result includes the number of changed notes, pairs of old and new intervals in cents and a list of ordinary `shift` edits. An empty list means no alternative met the movement and contour constraints. Never substitute a full-track edit for a missing selection.
+
+1. Pick a variation and pass its `edits` to `edit` with `dry_run: true`, the same revision and the same parent draft if used.
+2. Compare the parent and child with `preview` over the same ticks. Omit `track` to include the bass. Use the child draft for `piano_roll` and `propose`.
+3. If the revision has changed, fetch the selection again and recalculate. No part of `tuning` changes the score or the editor's active grid.
+
 ## Worked example
 
 These eight objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.

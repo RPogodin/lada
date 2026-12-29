@@ -371,6 +371,32 @@ try {
   const changed = await watching;
   assert.ok(changed.changed, 'A pending studio request must not block edits on its own pipe');
   assert.equal(changed.revision, p.revision);
+  {
+    const revision = p.revision;
+    const trial = await call('edit', {
+      revision, dry_run: true,
+      edits: [
+        { op: 'settings', edo: 24 },
+        { op: 'phrase', track: 1, at: 0, unit: 480, steps: [0, 6, 10, 14, 20, 24] },
+      ],
+    });
+    const draft_id = trial.draft_id;
+    const selection = {track: 1, ids: [1,2,3,4,5,6]};
+    const suggestion = await call('tuning', {revision, draft_id, selection, five_notes: true});
+    assert.equal(suggestion.draft_id, draft_id);
+    assert.equal(suggestion.five_notes.revision, revision);
+    const higher = suggestion.five_notes.variations.find(v => v.id === 'lift');
+    assert.deepEqual(higher.edits, [{op:'shift', track:1, ids:[2], steps:1}]);
+    const other = await call('edit', {revision, draft_id, edits:higher.edits, dry_run:true});
+    const voice = await call('score', {revision, draft_id:other.draft_id, ids:selection.ids});
+    assert.deepEqual(voice.notes.map(n => n.note.step), [0,7,10,14,20,24]);
+    for (const bad of [{edo:12},{revision:revision+1},{selection:{track:1,ids:[1,1]}}]) {
+      const res = await client.callTool({name:'tuning', arguments:{revision,draft_id,selection,...bad}});
+      assert.ok(res.isError);
+    }
+    assert.equal((await call('score', {revision})).matching_notes, 0);
+    console.log('MCP phrase variations · draft tuning, exact edits, stale or mismatched selection rejected');
+  }
   const edits = [
     { op: 'phrase', track: 1, at: 0, unit: 480, steps: [0, 5, null, 9, 10, 8, 5, 0] },
     {

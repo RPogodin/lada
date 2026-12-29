@@ -7,6 +7,14 @@ function commandActions() {
     ['keys', uiText('Лад и тоника'), '', scalePanel, false, uiText('ступени scale mos')],
     ['keys', uiText('Пять нот'), '', fivePanel, p.edo < 5, uiText('пентатоника простой режим five notes easy pentatonic')],
     [
+      'variations',
+      uiText('Варианты фразы'),
+      '',
+      () => variationPanel(),
+      !selected.size || !lastDoc.supports_variations,
+      uiText('сравнить терции септимы сравнение вариации compare thirds sevenths variation'),
+    ],
+    [
       'contour',
       uiText('Линия мелодии'),
       '5',

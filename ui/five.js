@@ -8,6 +8,13 @@ const fiveLabels = {
 };
 const fiveRootStep = (s) => (s > p.edo / 2 ? s - p.edo : s);
 
+function fiveRoots(root) {
+  return Array.from({ length: p.edo }, (_, s) => {
+    const step = fiveRootStep(s);
+    return opt(s, spelled(step).name + ' · ' + fmt(toHz(step), 1) + uiText(' Гц'), root === s);
+  }).join('');
+}
+
 function showScaleName() {
   const scale = tune.scales.find((s) => s.steps.join() === p.scale.join());
   const name = fiveGuide ? uiText('Пять нот') : scale?.name || uiText('Свой лад');
@@ -65,13 +72,7 @@ function fivePanel(root = p.tonic) {
     uiText('Пять нот') + ' · ' + gridName(),
     uiText`<div class="row fiveHead">
       <label for="fiveRoot">Тоника</label>
-      <select id="fiveRoot">${Array.from({ length: p.edo }, (_, s) =>
-        opt(
-          s,
-          spelled(fiveRootStep(s)).name + ' · ' + fmt(toHz(fiveRootStep(s)), 1) + uiText(' Гц'),
-          root === s,
-        ),
-      ).join('')}</select>
+      <select id="fiveRoot">${fiveRoots(root)}</select>
       <span class="spacer"></span><button type="button" class="action" id="fiveAll">Все лады</button>
     </div>
     <div class="stack tight">
@@ -108,6 +109,16 @@ function fivePanel(root = p.tonic) {
   const submit = $('#form [type=submit]');
   const stop = () => rpc('off', { token: 9802 }).catch(fail);
   whenPanelCloses(stop);
+  if (selected.size && lastDoc.supports_variations) {
+    $('#fiveAll').insertAdjacentHTML(
+      'beforebegin',
+      uiText`<button id="fivePhrase" type="button" class="action">На выделении</button>`,
+    );
+    $('#fivePhrase').onclick = () => {
+      stop();
+      variationPanel(+field.value);
+    };
+  }
   $('#fiveAll').onclick = () => {
     stop();
     scalePanel({ tonic: +field.value, scale: choice?.steps || p.scale });

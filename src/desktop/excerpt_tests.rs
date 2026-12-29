@@ -130,3 +130,89 @@ fn invalid_transport_never_replaces_an_active_audition() {
     drop(gui);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn phrase_comparison_matches_the_edited_mix_and_returns_to_the_cursor() {
+    let dir = std::env::temp_dir().join(crate::workspace::unique());
+    let (player, mut mixer) = realtime::pair();
+    let mut gui = Desktop::new(Workspace::open(dir.clone()).unwrap(), player).unwrap();
+    let rev = gui.doc.revision;
+    let mut p = Project::blank();
+    p.edo = 24;
+    p.bpm = 120.;
+    p.loop_on = true;
+    p.loop_start = 8 * PPQ;
+    p.loop_end = 12 * PPQ;
+    let input = |id, step, start, duration| Note {
+        id,
+        step,
+        start,
+        duration,
+        velocity: 95,
+        fine: 0.,
+        bend: vec![],
+        modulation: Default::default(),
+    };
+    p.next_track = 3;
+    p.next_note = 4;
+    p.tracks[0].notes = vec![input(1, 6, 2 * PPQ, PPQ), input(2, 14, 3 * PPQ, PPQ)];
+    p.tracks.push(Track::new(2, "Bass".into(), 2));
+    p.tracks[1].notes = vec![input(3, -48, PPQ, 3 * PPQ)];
+    p.validate().unwrap();
+    gui.doc.project = p.clone();
+    gui.seek = 394;
+    let request = |choice: &str, mix: bool| {
+        json!({"method":"fivePlay","args":{
+            "revision":rev,"selection":{"track":1,"ids":[1]},"choice":choice,"mix":mix,"tonic":0
+        }})
+    };
+    let result = gui.command(&request("lift", true)).unwrap();
+    let pass = &result["audition"];
+    assert_eq!(pass["from"], PPQ);
+    assert_eq!(pass["to"], 4 * PPQ);
+    assert_eq!(pass["notes"], 1);
+    let mut changed = p.clone();
+    changed.tracks[0].notes[0].step = 7;
+    changed.loop_on = false;
+    let mut reference = Render::new(
+        &changed,
+        Region {
+            from: PPQ,
+            to: Some(4 * PPQ),
+            ..Default::default()
+        },
+        &mut Cache::default(),
+        &|_| unreachable!(),
+    )
+    .unwrap();
+    let mut pos = 0;
+    let mut maximum = 0f32;
+    for _ in 0..280 {
+        let mut out = [0f32; 512];
+        mixer.fill(&mut out);
+        for frame in out.as_chunks::<2>().0 {
+            let expected = reference.frame();
+            let gain = 1. - 240_usize.saturating_sub(pos) as f32 / 240.;
+            for c in 0..2 {
+                maximum = maximum.max(frame[c].abs());
+                assert!((frame[c] - (expected[c] * gain).clamp(-0.99, 0.99)).abs() < 1e-7);
+            }
+            pos += 1;
+        }
+    }
+    assert!(maximum > 0.02);
+    let solo = gui.command(&request("original", false)).unwrap();
+    assert_eq!(solo["audition"]["from"], PPQ * 2);
+    assert_eq!(solo["audition"]["to"], PPQ * 3);
+    let finish = |k: &Value| json!({"method":"finishExcerpt","args":{"key":k}});
+    gui.command(&finish(&pass["key"])).unwrap();
+    assert!(gui.playing);
+    assert!(gui.command(&request("unknown", true)).is_err());
+    gui.command(&finish(&solo["audition"]["key"])).unwrap();
+    assert!(!gui.playing);
+    assert_eq!(gui.seek, 394);
+    assert_eq!(gui.doc.project, p);
+    assert_eq!(gui.doc.revision, rev);
+    assert_eq!(gui.workspace.read().unwrap().revision, rev);
+    std::fs::remove_dir_all(dir).unwrap();
+}

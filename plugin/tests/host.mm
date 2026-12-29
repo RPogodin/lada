@@ -175,7 +175,8 @@ struct Instance {
         state.seek(0, IBStream::kIBSeekSet, nullptr);
         check(component->setState(&state) == kResultOk, "restore");
     }
-    void play(NSString *label, bool midi = false, bool requireTone = true, bool scale = false) {
+    void play(NSString *label, bool midi = false, bool requireTone = true, bool preview = false,
+              int previewNotes = 6) {
         start();
         EventList in(256), out(4096);
         float l[1024]{}, r[1024]{};
@@ -200,7 +201,7 @@ struct Instance {
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
         for (int i = 0; i < 97000;) {
-            bool playing = !scale && i < 96000;
+            bool playing = !preview && i < 96000;
             context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
                             ProcessContext::kTimeSigValid | (playing ? ProcessContext::kPlaying : 0);
             context.projectTimeSamples = i;
@@ -237,8 +238,9 @@ struct Instance {
                   writeToFile:[output stringByAppendingPathComponent:[label stringByAppendingString:@".f32"]]
                    atomically:YES],
               "audio file");
-        if (scale && midi)
-            check(notes == 6 && offs == 6 && detuned > 0 && power < 1e-10, "five-note MIDI preview");
+        if (preview && midi)
+            check(notes == previewNotes && offs == previewNotes && detuned > 0 && power < 1e-10,
+                  "detuned MIDI preview while host is stopped");
         else if (midi)
             check(notes > 0 && notes == offs && detuned > 0 && power < 1e-10, "MIDI only");
         else if (requireTone)
@@ -331,6 +333,18 @@ static void test(NSString *which) {
               "five-note preview");
         b.play(@"five-midi", true, false, true);
         js(b.web, @"document.querySelector('#cancel').click();return true");
+        check([js(b.web, @"await edit('Test third',[{op:'shift',track:1,ids:[4],steps:3}]);"
+                          "select([4]);variationPanel(0);return !!document.querySelector('#varMix')") boolValue],
+              "selected phrase panel");
+        spin(.3);
+        check([js(b.web, @"document.querySelector('#varMix').checked=false;"
+                          "document.querySelector('[data-variation=lift]').click();await rpc('vstInfo');"
+                          "return document.querySelector('#dialogError').hidden") boolValue],
+              "selected phrase audition");
+        b.play(@"variation-midi", true, false, true, 1);
+        check([js(b.web, @"document.querySelector('#cancel').click();"
+                          "return current().notes.find(n=>n.id===4).step===6") boolValue],
+              "temporary note shift stays out of project");
         b.hide();
         a.show();
         capture(a.web, @"roll.png");

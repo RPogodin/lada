@@ -181,6 +181,13 @@ impl Control {
                 Value::Null
             }
             "vstInfo" => self.status(),
+            "finishExcerpt" => {
+                if self.excerpt.as_ref().is_some_and(|s| s["key"] == a["key"]) {
+                    self.editor.finish_excerpt()?;
+                    self.excerpt = None;
+                }
+                Value::Null
+            }
             "scalePreview" => {
                 self.desk.doc.check(parse(&a["revision"])?)?;
                 let index = self.preview_track(parse(&a["track"])?)?;
@@ -231,13 +238,18 @@ impl Control {
                 self.excerpt = None;
                 Value::Null
             }
-            "transport" if a["action"] == "audition" => {
-                let t: Transport = parse(a)?;
-                self.desk.doc.check(t.revision)?;
+            "fivePlay" | "transport" if method == "fivePlay" || a["action"] == "audition" => {
+                self.desk.doc.check(parse(&a["revision"])?)?;
                 let original = &self.desk.doc.project;
-                let plan = t.validate(original)?.ok_or("Проверьте фрагмент")?;
+                let (mut other, plan) = if method == "fivePlay" {
+                    self.preview_track(parse(&a["selection"]["track"])?)?;
+                    scale::phrase_preview(original, a)?
+                } else {
+                    let t: Transport = parse(a)?;
+                    let plan = t.validate(original)?.ok_or("Проверьте фрагмент")?;
+                    (original.clone(), plan)
+                };
                 let part = plan.passage;
-                let mut other = original.clone();
                 if !part.mix {
                     for track in &mut other.tracks {
                         track.mute = track.id != part.track;

@@ -113,7 +113,10 @@ impl Selections {
                             "Too many expanded IDs. Use fewer selection references in one call.",
                         )?;
                         *item = json!(found.ids);
-                    } else if matches!(field.as_str(), "edits" | "takes" | "motif" | "melody") {
+                    } else if matches!(
+                        field.as_str(),
+                        "edits" | "takes" | "motif" | "melody" | "selection"
+                    ) {
                         self.resolve(item, revision, remaining)?;
                     }
                 }

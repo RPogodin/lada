@@ -3,6 +3,9 @@
 use crate::{Result, temperament::Grid};
 use serde::Serialize;
 
+mod phrase;
+pub use phrase::{Selection, Variation};
+
 #[derive(Debug, Serialize)]
 pub struct Choice {
     pub id: &'static str,
@@ -16,6 +19,17 @@ pub struct Choice {
 pub struct FiveNotes {
     pub tonic: i32,
     pub choices: Vec<Choice>,
+}
+
+/// Only show the comparison if some root permits a step within the
+/// movement limit. Equal divisions are invariant under rotation.
+pub(crate) fn supports_variations(grid: Grid) -> bool {
+    let roots = if grid.temperament.is_some() {
+        grid.rows
+    } else {
+        1
+    };
+    (0..roots).any(|s| phrase::possible(grid, s))
 }
 
 /// Find the closest ascending five rows for each target without repeating
@@ -93,6 +107,17 @@ mod tests {
                 let actual = grid.cents(base + s) - grid.cents(base);
                 assert!((actual - cents).abs() < 1e-8);
             }
+        }
+    }
+
+    #[test]
+    fn no_dead_end_for_grids_coarser_than_a_semitone() {
+        assert!(choices(Grid::from(9), 0).unwrap().choices.len() > 1);
+        for edo in 2..12 {
+            assert!(!supports_variations(Grid::from(edo)));
+        }
+        for edo in [12, 19, 24, 31, 53, 159, 600] {
+            assert!(supports_variations(Grid::from(edo)));
         }
     }
 

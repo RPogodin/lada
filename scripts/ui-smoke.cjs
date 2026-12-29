@@ -3284,6 +3284,7 @@ async function run() {
       console.log('50k notes · 600 EDO · 20 visible-range draws mean ' + ms.toFixed(2) + ' ms');
     }
     await require('./qa-five.cjs')(page);
+    await require('./qa-variations.cjs')(page);
     assert.deepEqual(errors, []);
     console.log(
       'OK: WebKit and Rust, editing, keyboard maps vs MCP, automation, sections, sampled bank, bending, counterline, harmony, MOS, recording, studio, A/B feedback, Sound handoff, save, background stems/WAV, MIDI import',

@@ -448,6 +448,37 @@ fn ordinary_edits_do_not_interrupt_a_held_external_key() {
 }
 
 #[test]
+fn closing_a_phrase_only_stops_that_version_even_between_audio_blocks() {
+    let p = project(vec![note(1, 0, 0, 1920)]);
+    let mut alt = p.clone();
+    alt.tracks[0].notes[0].step = 7;
+    let (mut ed, mut e) = pair(p.clone(), Options::default());
+    ed.audition(&p, p.clone(), Options::default(), 0, 1920)
+        .unwrap();
+    block(&mut e, 0., 128, false, 120., &[]);
+    ed.finish_excerpt().unwrap();
+    ed.audition(&p, alt.clone(), Options::default(), 0, 1920)
+        .unwrap();
+    let second = block(&mut e, 0., 128, false, 120., &[]);
+    assert_eq!(messages(&second, 0x90).len(), 1);
+    assert!(e.running());
+    assert_eq!(e.plan.p, alt);
+    ed.finish_excerpt().unwrap();
+    let closed = block(&mut e, 0., 64, false, 120., &[]);
+    assert_eq!(messages(&closed, 0x80).len(), 1);
+    assert!(!e.running());
+    assert_eq!(e.plan.p, p);
+
+    ed.audition(&p, alt, Options::default(), 0, 1920).unwrap();
+    block(&mut e, 0., 128, false, 120., &[]);
+    ed.finish_excerpt().unwrap();
+    let host = block(&mut e, 0., 128, true, 120., &[]);
+    assert_eq!(messages(&host, 0x90), [(0, 0, 69)]);
+    assert_eq!(e.plan.p, p);
+    assert!(e.running());
+}
+
+#[test]
 fn comparing_tunings_never_replaces_the_host_score() {
     let p = project(vec![note(1, 0, 0, 960), note(2, 1, 960, 960)]);
     let mut q = p.clone();

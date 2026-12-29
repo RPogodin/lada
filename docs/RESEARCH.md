@@ -19,10 +19,18 @@ The first set follows the minor pentatonic pattern. The second introduces a neut
 - In experiments on interval discrimination, familiar tonal contexts gave participants an advantage over hearing intervals without a tonal context. Lada starts with the same root for each demonstration. This is a practical listening aid, and the experiment did not measure songwriting success. [Frontiers in Psychology, 2017](https://doi.org/10.3389/fpsyg.2017.01753)
 - Marjieh, Harrison and colleagues found that timbre can affect consonance judgments. This is one reason to hear a pitch set through the actual synth. Their chord ratings do not rank five-note melodies. [Nature Communications, 2024](https://doi.org/10.1038/s41467-024-45812-z)
 
+## What should stay familiar?
+
+[Dowling's experiments on scale and contour](https://bpb-us-e2.wpmucdn.com/labs.utdallas.edu/dist/f/100/files/2021/03/1978-2.pdf) examined how listeners recognized melodies after pitch changes. [Work on rhythm contour](https://pubmed.ncbi.nlm.nih.gov/36991289/) found that relative durations also affected short-term recognition. Both findings concern listening and memory. Whether a listener prefers a variation is a separate question.
+
+The **Phrase variations** command keeps all attacks, durations and expressive controls. It checks the direction of neighbouring steps and their sounding onsets, including the first bend value. It skips a move that would reverse a rise or fall or turn it into a repeated pitch. It leaves overlapping notes on the same track untouched. The comparison can include the surrounding mix.
+
+We use two editable regions of the octave, from the nearest row to 7/6 through the nearest to 400 cents, and from 7/4 through 9/5, plus the third and seventh rows of the available templates. This includes the distinct 6/5 and 5/4 approximations in 53 EDO. The 100-cent maximum move, one beat of listening context and these interval ranges are design choices. They provide a starting point for comparison.
+
 ## How to check it in your track
 
 1. Choose one patch and a comfortable root. Listen to the available sets with the host transport stopped.
-2. Enter a short line. Duplicate it and change only one occurrence of the second sound to the other version. Keep timing, velocity and register the same.
+2. Enter a short line. Select one occurrence of the second sound. Open **Variations** and switch between **Original** and the alternative. Keep timing, velocity and register the same.
 3. Listen with the bass, then alone. Try an exposed long note and a short passing note. Save both versions if you prefer different choices in different parts of the song.
 
 Automated tests cover pitch projection, playback timing and undo. To evaluate ease of use, compare the time until a new player deliberately places a microtonal note, the number of corrections and whether they can reproduce the choice after leaving the guide. No user study or chart prediction is implied.

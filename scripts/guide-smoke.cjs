@@ -23,7 +23,7 @@ async function check() {
     const expression = english ? /Pitch, pressure and brightness/ : /характер/;
     const pages = await page.locator('#bookList button').count();
     assert.ok(pages > 48);
-    const examples = await page.evaluate(() => {
+    const examples = await page.evaluate(async () => {
       const docs = [...document.querySelectorAll('#bookList button')];
       const result = { images: 0, commands: 0, code: 0, links: 0, errors: [] };
       for (const doc of docs) {
@@ -36,6 +36,12 @@ async function check() {
         )
           result.errors.push(doc.textContent);
         result.images += article.querySelectorAll('.bookImage').length;
+        const img = article.querySelector('.bookImage img');
+        if (img) {
+          await Promise.resolve();
+          await img.decode();
+          if (!img.naturalWidth) result.errors.push(doc.textContent);
+        }
         result.code += article.querySelectorAll('pre').length;
         result.links += article.querySelectorAll('[data-doc]').length;
         if (!document.querySelector('#bookRoute').hidden) result.commands++;
@@ -43,7 +49,7 @@ async function check() {
       docs[0].click();
       return result;
     });
-    assert.equal(examples.images, 24);
+    assert.equal(examples.images, 25);
     assert.ok(examples.code >= 10 && examples.links >= 4);
     assert.equal(examples.commands, 0);
     assert.deepEqual(examples.errors, []);

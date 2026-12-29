@@ -40,7 +40,8 @@ params!(Empty {});
 params!(Tune{
     edo:Option<i32>,temperament:Option<crate::temperament::Temperament>,
     reference_hz:Option<f64>,keyboard:Option<crate::keyboard::Layout>,
-    scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>
+    scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>,
+    selection:Option<crate::five::Selection>,revision:Option<u64>,draft_id:Option<String>
 });
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -102,14 +103,24 @@ fn schema<T: JsonSchema>(name: &str) -> Value {
     if matches!(name, "preview" | "piano_roll" | "propose") {
         compact_operations(&mut v);
     }
-    // Both operations point to dedicated tools whose schemas document
-    // these exact fields. Keep every type and bound, omit duplicate prose.
+    // Hoist the shared object type. A string const already enforces both
+    // type and value. Keep each variant's required fields and reject extras.
     if name == "edit"
-        && let Some(ops) = v
-            .pointer_mut("/$defs/Edit/oneOf")
-            .and_then(Value::as_array_mut)
+        && let Some(edit) = v.pointer_mut("/$defs/Edit")
+        && let Some(ops) = edit.get_mut("oneOf").and_then(Value::as_array_mut)
     {
+        let all_objects = ops.iter().all(|op| op["type"] == "object");
         for op in ops {
+            if all_objects && let Some(fields) = op.as_object_mut() {
+                fields.remove("type");
+            }
+            if let Some(tag) = op.pointer_mut("/properties/op")
+                && tag["const"].is_string()
+                && tag["type"] == "string"
+            {
+                tag.as_object_mut().unwrap().remove("type");
+            }
+            // Dedicated tools document these exact fields.
             if matches!(
                 op.pointer("/properties/op/const").and_then(Value::as_str),
                 Some("counterline" | "vary")
@@ -121,6 +132,9 @@ fn schema<T: JsonSchema>(name: &str) -> Value {
                     }
                 }
             }
+        }
+        if all_objects {
+            edit["type"] = json!("object");
         }
     }
     crate::selections::annotate(&mut v);
@@ -211,7 +225,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three five-note scales with real cents from tonic (row 0..edo-1). keyboard:{} maps 40 keys. piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
+        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three scales with real cents from tonic (row 0..edo-1). Pass revision, selection:{track,ids} and optional draft_id for phrase variations with shift edits to preview via edit(dry_run=true). keyboard:{} maps 40 keys. piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
         true,
         false
     );
@@ -481,6 +495,7 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
         name,
         "score"
             | "analyze"
+            | "tuning"
             | "edit"
             | "transport"
             | "preview"
@@ -525,7 +540,16 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
         "studio" => bridge::studio_wait(w, args(a)?, cancelled)?,
         "tuning" => {
             let t: Tune = args(a)?;
-            let p = w.read()?.project;
+            let doc = w.read()?;
+            if let Some(rev) = t.revision {
+                doc.check(rev)?;
+            }
+            let p = if let Some(id) = t.draft_id.as_deref() {
+                w.drafts
+                    .candidate(doc.revision, &doc.project, Some(id), vec![])?
+            } else {
+                doc.project
+            };
             let grid = if let Some(edo) = t.edo.or_else(|| t.temperament.map(|value| value.rows()))
             {
                 crate::temperament::Grid::new(edo, t.temperament)?
@@ -534,6 +558,10 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             };
             let edo = grid.rows;
             let mut table = grid.table(t.reference_hz.unwrap_or(p.reference_hz))?;
+            if let Some(id) = t.draft_id {
+                table["draft_id"] = json!(id);
+                table["committed"] = json!(false);
+            }
             if let Some(text) = t.scl {
                 table["scala"] = crate::scala::Scale::parse(text.as_bytes())?.report(&p, t.edo)?;
             }
@@ -546,8 +574,17 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             if !(0..edo).contains(&tonic) {
                 return Err("Проверьте лад и тонику".into());
             }
-            if t.five_notes.unwrap_or(false) {
+            if t.five_notes.unwrap_or(false) || t.selection.is_some() {
                 table["five_notes"] = json!(crate::five::choices(grid, tonic)?);
+                if let Some(selection) = t.selection {
+                    if grid != p.grid() || t.reference_hz.is_some_and(|hz| hz != p.reference_hz) {
+                        return Err(
+                            "Для сравнения фразы используйте строй и частоту проекта".into()
+                        );
+                    }
+                    table["five_notes"]["revision"] = json!(doc.revision);
+                    table["five_notes"]["variations"] = json!(selection.variations(&p, tonic)?);
+                }
             }
             if t.piano.unwrap_or(false) {
                 table["piano"] = json!(crate::piano::get(w, edo, tonic, scale, None)?);

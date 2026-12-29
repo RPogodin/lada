@@ -5,6 +5,8 @@ let pickPlayback = null;
 function showPick(state) {
   if ((pickPlayback?.key ?? null) === (state?.key ?? null)) return;
   pickPlayback = state ? { ...state, ids: new Set(state.ids) } : null;
+  const stop = $('#varStop');
+  if (stop) stop.disabled = !state || state.key !== stop.dataset.key;
   const button = $('#playPick');
   const label = state ? (state.repeat ? uiText('Повтор') : uiText('Проба')) + (state.mix ? uiText(' в миксе') : uiText(' соло')) : uiText('Слушать');
   button.innerHTML = icon(state ? 'stop' : 'play', 14) + esc(label);
@@ -51,6 +53,9 @@ function playChoices() {
       ...(pickPlayback ? [['stop', uiText('Завершить пробу'), 'Esc', togglePicked], null] : []),
       ['play', uiText('Слушать ') + phrase + uiText(' соло'), uiText('⇧Пробел'), hearSolo, empty],
       ['wave', uiText('Слушать в миксе'), uiText('⌥⇧Пробел'), hearMix, empty],
+      ...(selected.size && lastDoc.supports_variations
+        ? [['variations', uiText('Варианты фразы'), '', () => variationPanel()]]
+        : []),
       ['loop', uiText('Повторять соло'), '⌥L', hearRepeat, empty],
       ['loop', uiText('Повторять в миксе'), '', () => hearPicked(true, true), empty],
       null,

@@ -36,6 +36,7 @@ const icons = {
   contour:
     'M3 17C7 17 7 5 11 5S15 19 21 9 M1.5 17a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M19.5 9a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
   steps: 'M3 18h6v-5h6V8h6 M3 6h6M3 10h3',
+  variations: 'M2 12h4l6-6h9M6 12l6 6h9M18 3l3 3-3 3M18 15l3 3-3 3',
   fold: 'M4 12h16 M9 4l3 4 3-4M9 20l3-4 3 4',
   layers: 'M2 8l10-5 10 5-10 5z M3 12l9 5 9-5M3 16l9 5 9-5',
   follow: 'M5 4v16M19 4v16M8 12h8m-4-4 4 4-4 4',
@@ -259,6 +260,7 @@ window.ladaMenu = (name) => {
     piano: pianoPanel,
     scale: scalePanel,
     fiveNotes: fivePanel,
+    variations: () => variationPanel(),
     instruments: instrumentPanel,
     presets: presetPanel,
     timbre: timbrePanel,
@@ -498,6 +500,7 @@ function selectionInfo() {
       : '') + uiText('Параметры нот · двойной щелчок по ноте');
   $('#bend').hidden = $('#harmony').hidden = !n;
   $('#playPick').hidden = !n && !pickPlayback;
+  $('#varButton').hidden = !n || !lastDoc.supports_variations;
   on(
     '#bend',
     ns.some((n) => n.bend?.length || n.modulation),
@@ -775,6 +778,7 @@ function bindApp() {
     fiveNotes: fivePanel,
     noteInfo: notePanel,
     playPick: togglePicked,
+    varButton: () => variationPanel(),
     bend: bendPanel,
     harmony: harmonyPanel,
     fold: toggleFold,
@@ -809,6 +813,7 @@ function bindApp() {
     'tuning',
     'scale',
     'fiveNotes',
+    'varButton',
     'noteInfo',
     'harmony',
     'bend',
