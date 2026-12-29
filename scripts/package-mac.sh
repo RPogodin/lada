@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
+lada_release_paths
 # Use stable English filenames on every build machine.
 export LADA_LANG=en
 mkdir -p dist target

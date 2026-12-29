@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
+lada_release_paths
 sdk=${VST3_SDK:-"$PWD/.research/vst3sdk"}
 if [ ! -f "$sdk/CMakeLists.txt" ] && [ -f "$PWD/vendor-vst3/CMakeLists.txt" ]; then
   sdk="$PWD/vendor-vst3"
@@ -54,6 +55,9 @@ build_arch(){
     -framework Cocoa -framework WebKit -framework UniformTypeIdentifiers -framework CoreMIDI \
     -framework AudioToolbox -framework AudioUnit -framework CoreAudioKit -framework Security \
     -o "$root/roll-$arch"
+  # Rust's prebuilt std archive may add absolute N_OSO debug paths via ld.
+  # Remove these before assembling or signing the bundle. Keep VST3 exports.
+  xcrun strip -S "$root/roll-$arch"
 }
 if [ "${NATIVE_ONLY:-0}" = 1 ]; then
   cpu=$(uname -m)
