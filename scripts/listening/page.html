@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Lada by Mar Zinger · Compare 20 microtonal tunings</title>
+  <style><!--STYLE--></style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M4 17v10M12 9v14M20 6v10M28 11v4"/></svg>
+      Lada
+    </div>
+    <span>by Mar Zinger</span>
+    <a id="download" download><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9M4 7l4 4 4-4M2 10v4h12v-4"/></svg><span>Download</span> .lada</a>
+  </header>
+  <main>
+    <section aria-label="Listen and compare">
+      <div id="facts"></div>
+      <h1 id="title"></h1>
+      <p class="story" id="story"></p>
+      <div class="roll">
+        <canvas id="chart" aria-hidden="true"></canvas>
+        <div id="needle"></div>
+        <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Playback position">
+      </div>
+      <div id="position"><span id="time">0:00</span><span id="bar"></span><span id="total"></span></div>
+      <div class="controls">
+        <button id="play" aria-label="Play"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="symbol" d="M6 3l15 9-15 9z"/></svg></button>
+        <div id="compare" role="group" aria-label="Tuning">
+          <button id="original" aria-pressed="true"><kbd>A</kbd><span></span></button>
+          <button id="twelve" aria-pressed="false"><kbd>B</kbd>12 EDO</button>
+        </div>
+        <button id="cue"></button>
+      </div>
+      <p id="status" role="status"></p>
+      <p id="help">Switch between A and B while listening. B moves the notes to the nearest semitone and keeps rhythm, dynamics and bends. Press Space to play or pause.</p>
+    </section>
+    <nav aria-label="Recordings"><div class="navtitle"><strong>Recordings</strong><span>Tuning</span></div><div id="list"></div></nav>
+  </main>
+  <footer>
+    <span>EDO counts equal steps per octave. A standard piano uses 12.</span>
+    <span>Lada instruments · VSCO 2 CE samples (CC0)</span>
+  </footer>
+  <noscript>Enable JavaScript to compare recordings.</noscript>
+  <script type="application/json" id="data"><!--SCORES--></script>
+  <script><!--PLAYER--></script>
+</body>
+</html>

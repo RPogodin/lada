@@ -1,0 +1,272 @@
+# Lada MCP server
+
+Lada exposes the same Rust engine as a local stdio server. Start with [the setup and review workflow](AGENT.md). The editor and server share a workspace. Score inspection, previews and exports also work with the editor closed. Cursor tracking, speaker transport and live audio require a running editor.
+
+## Access modes
+
+| Launch arguments | Tools | Capabilities |
+| --- | ---: | --- |
+| `mcp --review-only` | 24 | Read the project, create temporary drafts, audition, propose takes and exchange audio |
+| `mcp` | 31 | Also commit edits, restore versions, create projects, control playback, import and export |
+
+Review mode requires `dry_run: true` for `edit`. It hides `new_score`, `checkpoint`, `undo`, `restore`, `export`, `transport` and `sound_import`. It still permits reading the score, writing incoming WAV files and rendering audio. It applies to that server process only. Use a separate workspace for an isolated session.
+
+```sh
+EDO=/Applications/Lada.app/Contents/MacOS/edo
+"$EDO" tools --review-only
+"$EDO" --workspace "$HOME/Music/Lada/Session" mcp --review-only
+```
+
+## Client protocol
+
+Send one UTF-8 JSON-RPC object per line. The input line limit is 8 MiB. A standard client can initialize with `2025-11-25`, send `notifications/initialized` and use `tools/list`, `tools/call`, `resources/list` and `prompts/list`. Lada also implements `server/discover` for `2026-07-28`. Use the running server’s advertised schemas. The executable prints them with `edo tools` or `edo tools --review-only`.
+
+Tool results include `structuredContent` and a text representation. Check `isError` before consuming a result. Preview and image calls can include additional media blocks. Match concurrent replies by request ID. The server recognizes cancellation notifications for long operations.
+
+## Tool reference
+
+Start with the smallest view that answers the musical question. Use `score` with `limit: 0` for a summary. Page at a fixed revision using `offset` and `limit`, up to 500 notes at once. Filter by track, note ID or half-open interval `[from,to)`.
+
+| Tools | Purpose |
+| --- | --- |
+| `score`, `studio` | Score, editor cursor, selection, loop, recording state and changes |
+| `tuning`, `instruments` | Pitch grids, ratios, keyboard layouts, Scala fitting, patches and saved tones |
+| `analyze`, `tempo`, `automation` | Music analysis and timeline inspection |
+| `motif`, `counterline`, `intonation` | Search, variations, second voices and intonation plans |
+| `collaboration`, `propose` | Human brief, pending takes, feedback and proposals |
+| `edit`, `piano_roll`, `preview`, `levels` | Draft edits, PNG view, WAV audition and measurements |
+| `new_score`, `checkpoint`, `versions`, `restore`, `undo` | Workspace history and recovery |
+| `export`, `transport` | Write to exports or request playback in the running editor |
+| `sound_brief`, `sound_inbox`, `sound_receive` | Describe a target and inspect or deliver WAV files |
+| `sound_transfer`, `sound_live` | Concurrent WAV transfer and accepted local PCM sessions |
+| `sound_transcribe`, `sound_preview`, `sound_import` | Analyze a single voice, audition a sample or attach it to a track |
+
+Resources include `lada://session/score`, `lada://session/tuning`, `lada://guide/editing`, `lada://examples/index` and `lada://examples/window`.
+
+## Time, pitch and revisions
+
+Lada uses **960 ticks per quarter note**. A 4/4 bar spans 3,840 ticks. Track IDs start at 1. Note IDs identify notes across moves and edits. The editor’s `selection_id` can replace a long list of IDs when passed as `ids` with its revision. Use `studio` with `since` and `wait_ms` to wait for a change.
+
+Step 0 is the project A4. A new equal grid can use `{"op":"settings","edo":24}`. Use `{"op":"settings","temperament":"slendro"}` for an unequal grid. Set `edo` alone to return to equal spacing even if the row count stays the same. For `new_score`, supply the matching row count alongside the unequal preset.
+
+| Preset ID | Rows |
+| --- | ---: |
+| `just` | 7 |
+| `pythagorean` | 7 |
+| `meantone` | 12 |
+| `slendro` | 5 |
+| `pelog` | 7 |
+
+Use `tuning` to get the preset cents array. For negative steps use floor division and a nonnegative remainder. The [pitch guide](tunings.md) describes the interval tables.
+
+A transaction contains 1–256 ordered operations. Always read the current revision before editing. A dry run returns a draft for comparison without changing the score. A stale revision means another edit won the race. Read the updated score and reconsider the change. To submit a proposal, also read the current `review_id` from `collaboration`.
+
+## Worked example
+
+These eight objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.
+
+1. Save a checkpoint at the initial revision.
+
+```json
+{"name":"checkpoint","arguments":{"revision":1,"name":"Before the study"}}
+```
+
+2. Create a four-bar 31 EDO score. This moves the project to revision 2.
+
+```json
+{
+  "name": "new_score",
+  "arguments": {
+    "revision": 1,
+    "title": "A short study",
+    "edo": 31,
+    "bars": 4,
+    "bpm": 110
+  }
+}
+```
+
+3. Validate a scale and a short phrase. The null position is a rest. Six notes should appear in the dry-run analysis.
+
+```json
+{
+  "name": "edit",
+  "arguments": {
+    "revision": 2,
+    "dry_run": true,
+    "diagnose": true,
+    "edits": [
+      {
+        "op": "settings",
+        "scale": [0, 5, 8, 13, 18, 21, 26]
+      },
+      {
+        "op": "phrase",
+        "track": 1,
+        "at": 0,
+        "unit": 240,
+        "degrees": true,
+        "steps": [0, 2, null, 4, 3, -1, 0],
+        "lengths": [2, 1, 1, 3, 1, 2, 6],
+        "accents": [8, -4],
+        "gate": 0.82
+      }
+    ]
+  }
+}
+```
+
+4. Commit the phrase with a bend at the end of one note. The score advances to revision 3.
+
+```json
+{
+  "name": "edit",
+  "arguments": {
+    "revision": 2,
+    "label": "Opening phrase",
+    "edits": [
+      {
+        "op": "settings",
+        "scale": [0, 5, 8, 13, 18, 21, 26]
+      },
+      {
+        "op": "phrase",
+        "track": 1,
+        "at": 0,
+        "unit": 240,
+        "degrees": true,
+        "steps": [0, 2, null, 4, 3, -1, 0],
+        "lengths": [2, 1, 1, 3, 1, 2, 6],
+        "accents": [8, -4],
+        "gate": 0.82
+      },
+      {
+        "op": "bend",
+        "track": 1,
+        "ids": [4],
+        "points": [
+          {
+            "at": 0.55,
+            "cents": 0
+          },
+          {
+            "at": 1,
+            "cents": -38.71
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+5. Hear a temporary second voice tuned to a 4/5 ratio. The second content block contains audio.
+
+```json
+{
+  "name": "preview",
+  "arguments": {
+    "revision": 3,
+    "from": 0,
+    "to": 3840,
+    "edits": [
+      {
+        "op": "add_track",
+        "name": "Second voice",
+        "instrument": 401
+      },
+      {
+        "op": "harmonize",
+        "track": 1,
+        "ids": [1, 2, 3, 4, 5, 6],
+        "ratios": [
+          "4/5"
+        ],
+        "exact": true,
+        "destination": 2
+      }
+    ]
+  }
+}
+```
+
+6. Read the review. The fresh workspace has an empty review ID.
+
+```json
+{"name":"collaboration","arguments":{}}
+```
+
+7. Offer two ways to answer the phrase. The musician can compare the takes in the editor.
+
+```json
+{
+  "name": "propose",
+  "arguments": {
+    "revision": 3,
+    "review_id": "",
+    "from": 0,
+    "to": 7680,
+    "takes": [
+      {
+        "name": "Echo",
+        "description": "Different color and register",
+        "edits": [
+          {
+            "op": "add_track",
+            "name": "Answer",
+            "instrument": 102
+          },
+          {
+            "op": "develop",
+            "track": 1,
+            "destination": 2,
+            "from": 0,
+            "to": 3840,
+            "at": 3840,
+            "transpose": -8,
+            "velocity_delta": -14
+          }
+        ]
+      },
+      {
+        "name": "Mirror",
+        "description": "Inversion around A4",
+        "edits": [
+          {
+            "op": "develop",
+            "track": 1,
+            "from": 0,
+            "to": 3840,
+            "at": 3840,
+            "invert_around": 0
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+8. Read the summary again. The active score still has six notes at revision 3. Proposals are separate from accepted edits.
+
+```json
+{"name":"score","arguments":{"limit":0}}
+```
+
+## Audio transport
+
+For a small WAV, `sound_receive` takes standard base64 up to 5 MiB before encoding. Have client code encode the bytes. For a larger transfer, use `sound_transfer` in one connection. Upload with `begin`, `push` and `finish`. Render concurrently with `render` and `read`. Track offsets in decoded bytes, limit blocks to 256 KiB and release the outgoing render with `close`. Maximum upload is 80 MiB. Output is stereo, 48 kHz, 24-bit PCM.
+
+The [Python client](../scripts/sound-duplex.py) uses the standard library. Run it from a built checkout, or find it under `Lada.app/Contents/Resources/scripts`. Supply your own authorized sample.
+
+```sh
+python3 -I scripts/sound-duplex.py --info
+python3 -I scripts/sound-duplex.py --upload tone.wav --name glass \
+  --output first-bar.wav --from-tick 0 --to-tick 3840
+```
+
+For simultaneous live input and output, initialize an MCP session, send `sound_live` with `action: "offer"` and wait for acceptance via `status`. Use `exchange` with the session ID. Each direction carries up to 32 blocks of 256 stereo PCM16LE frames at 48 kHz. Only the musician can start recording the return. See [Live PCM exchange](AGENT.md#live-pcm-exchange).
+
+## Files and recovery
+
+`export` accepts a name without a path or extension and writes under the workspace’s `exports` directory. Formats include `wav`, `mid`, `mid1`, `stems`, `midstems`, `mpe`, `scl`, `kbm`, `scala` and `lada`. Check the revision returned with the file. A portable project includes its imported audio. Obtain the musician’s consent before sharing any such file outside the local workspace.

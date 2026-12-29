@@ -1,0 +1,40 @@
+[package]
+name = "edo"
+version = "1.2.0"
+authors = ["Mar Zinger"]
+license = "MIT"
+repository = "https://github.com/RPogodin/lada"
+keywords = ["microtonal", "piano-roll", "xenharmonic", "vst3", "midi"]
+categories = ["multimedia::audio"]
+publish = false
+edition = "2024"
+rust-version = "1.89"
+description = "Lada — microtonal piano roll, synthesizer and MCP server"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[features]
+plugin = []
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+base64 = "0.22"
+png = "0.18"
+schemars = "1"
+rtrb = "0.3"
+midly = { version = "0.5.3", default-features = false, features = ["std"] }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+[profile.plugin]
+inherits = "release"
+lto = false
+debug = false
+strip = "none"
+
+[profile.dev]
+opt-level = 1

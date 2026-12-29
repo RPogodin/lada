@@ -1,0 +1,63 @@
+# Lada Roll for FL Studio on Mac
+
+Lada Roll is a **VST3 generator** with its own microtonal piano roll. Put it in the Channel Rack, load an installed Audio Unit or VST3 instrument inside it and send the resulting stereo audio to the FL Studio mixer. The synth supplies the sound and Lada schedules the notes and pitch corrections. Omnisphere is optional and sold separately.
+
+![Lada Roll VST3 with four adjacent 24 EDO pitches above its velocity lane](figures/roll.png)
+
+## Install the generator
+
+1. Download [LadaRoll-macOS.zip](https://github.com/RPogodin/lada/releases/latest/download/LadaRoll-macOS.zip) and extract it. The Universal plug-in requires macOS 13 or later. It is ad hoc signed and has no Apple notarization.
+2. With the host closed, put one copy of `Lada Roll.vst3` in `/Library/Audio/Plug-Ins/VST3/`. The example uses that path. The tested FL Studio 20 build missed the user Library copy. See [Image-Line’s plug-in installation guide](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/basics_externalplugins.htm).
+3. In FL Studio choose **Options → Manage plugins** and scan for new plug-ins. Open the included **Lada 24 EDO.flp** or drag **Lada Roll.fst** to the Channel Rack. For a blank instance, look under the installed VST3 generators.
+4. Play in **Song** mode. The example uses an empty FL pattern to define the range. All four notes live inside Lada. For a new project, give the Playlist a length before exporting.
+
+## Check the first two pitches
+
+Leave **Test tone** selected and press **Test**. With no note selected, the test starts at A4 and goes up one row. At 440 Hz in 24 EDO, listen for 440.000 and 452.893 Hz. Change to 12 EDO and the second pitch becomes 466.164 Hz. If this works but the synth plays only ordinary semitones, check its bend settings.
+
+## Connect Omnisphere
+
+1. In the strip above the grid, switch **Test tone** to an installed **Omnisphere** under Audio Units or VST3. Open its interface with **Open AU** or **Open VST3**.
+2. Start with one sustained patch, standard tuning and A4 at 440 Hz. Turn off pitch modulation for this check.
+3. On MAIN, set **BEND UP** and **DOWN** to 2 semitones in magnitude. Set **Bend ±2** in Lada. Check the [patch bend settings](https://support.spectrasonics.net/manual/Omnisphere/main/controls/page04.html) again after loading a new sound.
+4. Choose **Single channel**, send channel 1 to Part 1 and press **Test**. Then play your phrase. For long slides, allow enough bend range for both the tuning correction and the slide.
+
+![Synth and MIDI settings for host transport, routing and pitch bend](figures/routing.png)
+
+## Choose a channel layout
+
+A MIDI channel has one pitch bend at a time. Two simultaneous pitches that need different corrections must reach independent channels.
+
+| Routing | Use it for | Set up the synth |
+| --- | --- | --- |
+| Single channel | One lead or bass line | One part on the first channel. A conflicting bend can release the previous note. |
+| Channel per voice | Chords and overlapping releases | One copy of the same patch per channel, all with the same bend range |
+| Channel per track | Several timbres | Assign a separate part to each track in order |
+
+For a four-note chord in Omnisphere, set first channel 1 and voice count 4. In a Multi, give Parts 1–4 the same patch on [MIDI channels 1–4](https://support.spectrasonics.net/manual/Omnisphere2/25/en/topic/part-number-and-midi-channel). Disable Stack and Live while checking the routing. Omnisphere has eight Parts. Use separate Lada Roll instances for distinct plug-ins or FL mixer channels.
+
+## Play with the host
+
+**Follow FL Studio** uses host position and tempo. Set the first FL bar in Lada’s meter and check alignment after meter changes. A loop follows the range drawn on the roll’s ruler.
+
+**While a key is held** starts the part at a MIDI note-on. Draw a long trigger note in FL Studio and release it to stop.
+
+**Live keys only** maps consecutive incoming keys to consecutive Lada rows. Key 69 plays row 0. Move 24 keys for an octave in 24 EDO.
+
+Use **MIDI panic** to release notes, reset bend and clear counters. If previews stop when the transport is idle, check **Smart disable** in the [FL Studio wrapper](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/wrapper.htm).
+
+## Edit a phrase
+
+Choose one of the 24 EDO buttons, enter 2–600 manually or choose an [unequal grid](tunings.md#unequal-grids). Click to add a note and drag its edges to resize it. Press **H** for pitch, pressure and brightness. **⇧Space** auditions the selection. If your DAW captures a shortcut, use the on-screen controls. Select EN or RU in the footer.
+
+## Other instruments and MIDI output
+
+The direct route supports one AU MusicDevice or a compatible VST3 instrument with 32-bit processing, note input and main audio output. A VST3 synth must expose pitch bend via `IMidiMapping`. Pressure and CC74 support depend on the instrument and patch. Additional audio outputs are unavailable. Some analysis previews use the internal sound bank. Check final sound with the host playing.
+
+For separate FL channels, select **MIDI → FL channel** and match Lada’s wrapper Output port to the synth wrapper Input port. Try **Test** before writing a song. **This path was silent in FL Studio 20.0.5.91 on the test Mac.** Direct AU and VST3 hosting worked there. See the [host test notes](ROLL-QA.md).
+
+## Save and reopen
+
+Save the **FL Studio project** to retain the score, route, bend range and nested synth state. Reopening requires the same plug-ins and banks. Save a separate **.lada** file for the standalone editor and MCP workflows. It stores the score and editor data. The third-party synth state remains in the FL project.
+
+The distribution includes a test-tone example. It contains no commercial synth patches, installers or licenses. Build instructions live in [the plug-in developer guide](../plugin/BUILD.md).

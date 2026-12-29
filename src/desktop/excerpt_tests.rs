@@ -1,0 +1,132 @@
+use super::*;
+use std::time::Duration;
+
+#[test]
+fn audition_matches_rendered_selection_and_restores_the_cursor() {
+    let dir = std::env::temp_dir().join(crate::workspace::unique());
+    let mut checked = 0;
+    let mut worst = 0f32;
+    for mix in [false, true] {
+        for repeat in [false, true] {
+            let (player, mut mixer) = realtime::pair();
+            let workspace = Workspace::open(dir.clone()).unwrap();
+            let mut gui = Desktop::new(workspace, player).unwrap();
+            let rev = gui.doc.revision;
+            let mut p = gui.doc.project.clone();
+            let part = &p.tracks[0];
+            let track = part.id;
+            let ids = [part.notes[2].id, part.notes[5].id];
+            let from = part.notes[2].start;
+            let to = part.notes[5].end();
+            let start = 173;
+            // Deliberately keep the stored loop and the selected phrase
+            // disjoint. A muted part can still be auditioned in isolation.
+            p.loop_on = true;
+            p.loop_start = p.length() - PPQ;
+            p.loop_end = p.length();
+            p.tracks[0].mute = !mix;
+            p.validate().unwrap();
+            gui.doc.project = p.clone();
+            gui.seek = start;
+            let request = json!({"method":"transport","args":{
+                "action":"audition","revision":rev,"track":track,"ids":ids,
+                "mix":mix,"repeat":repeat
+            }});
+            let ack = gui.command(&request).unwrap();
+            assert_eq!(ack["at"], from);
+            assert_eq!(ack["audition"]["to"], to);
+            assert_eq!(ack["audition"]["notes"], 2);
+            assert_eq!(ack["audition"]["ids"].is_array(), !mix);
+            let steady = gui.audition_view(&ack["audition"]["key"]);
+            assert!(steady.get("ids").is_none());
+            assert_eq!(steady["track"], track);
+            assert_eq!(gui.doc.project.loop_start, p.length() - PPQ);
+
+            p.loop_on = repeat;
+            p.loop_start = from;
+            p.loop_end = to;
+            if !mix {
+                p.tracks.truncate(1);
+                p.tracks[0].mute = false;
+                p.tracks[0].notes.retain(|n| ids.contains(&n.id));
+            }
+            let mut reference = Render::new(
+                &p,
+                Region {
+                    from,
+                    to: Some(to),
+                    looping: repeat,
+                    track: None,
+                },
+                &mut Cache::default(),
+                &|_| unreachable!(),
+            )
+            .unwrap();
+            let mut position = 0;
+            let mut maximum = 0f32;
+            for _ in 0..900 {
+                let mut out = [0f32; 512];
+                mixer.fill(&mut out);
+                for frame in out.as_chunks::<2>().0 {
+                    let expected = reference.frame();
+                    let f = 1. - (240usize.saturating_sub(position) as f32 / 240.);
+                    for c in 0..2 {
+                        maximum = maximum.max(frame[c].abs());
+                        worst = worst.max((frame[c] - (expected[c] * f).clamp(-0.99, 0.99)).abs());
+                    }
+                    position += 1;
+                    checked += 1;
+                }
+            }
+            assert!(maximum > 0.02);
+            gui.started = Instant::now() - Duration::from_secs(1);
+            let poll = gui.poll(rev, &json!({})).unwrap();
+            assert_eq!(poll["playing"], repeat);
+            if repeat {
+                assert!(gui.seek >= from && gui.seek <= to);
+                gui.transport(parse(&json!({"revision":rev,"action":"pause"})).unwrap())
+                    .unwrap();
+            }
+            assert_eq!(gui.seek, start);
+            assert!(gui.audition.is_none());
+            assert_eq!(gui.doc.revision, rev);
+            assert_eq!(gui.workspace.read().unwrap().revision, rev);
+        }
+    }
+    println!(
+        "Audition vs independent renders across {checked} stereo frames, largest sample delta {worst}"
+    );
+    assert!(worst < 1e-7);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn invalid_transport_never_replaces_an_active_audition() {
+    let dir = std::env::temp_dir().join(crate::workspace::unique());
+    let (player, _mixer) = realtime::pair();
+    let mut gui = Desktop::new(Workspace::open(dir.clone()).unwrap(), player).unwrap();
+    let rev = gui.doc.revision;
+    gui.transport(parse(&json!({"revision":rev,"action":"audition","track":1})).unwrap())
+        .unwrap();
+    let key = gui.audition.as_ref().unwrap().key.clone();
+    let first = gui.doc.project.tracks[0].notes[0].id;
+    for args in [
+        json!({"revision":rev,"action":"audition","track":1,"ids":[]}),
+        json!({"revision":rev,"action":"audition","track":1,"ids":[first,first]}),
+        json!({"revision":rev,"action":"audition","track":2,"ids":[first]}),
+        json!({"revision":rev,"action":"audition","track":1,"at":0}),
+        json!({"revision":rev,"action":"audition"}),
+        json!({"revision":rev+1,"action":"audition","track":1}),
+    ] {
+        assert!(gui.transport(parse(&args).unwrap()).is_err());
+        assert_eq!(gui.audition.as_ref().unwrap().key, key);
+    }
+    let invalid: Transport = parse(&json!({"revision":rev,"action":"play","track":1})).unwrap();
+    assert!(invalid.validate(&gui.doc.project).is_err());
+    let mut doc = gui.workspace.read().unwrap();
+    doc.revision += 1;
+    gui.changed(doc).unwrap();
+    assert!(!gui.playing && gui.audition.is_none());
+    drop(gui);
+    std::fs::remove_dir_all(dir).unwrap();
+}

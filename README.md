@@ -1,2 +1,59 @@
-# lada
-Microtonal system
+# Lada by Mar Zinger
+
+Lada is a **microtonal piano roll for macOS**. Write melodies in 2–600 equal divisions of the octave (EDO) or five unequal tunings. Use the standalone editor with 1,024 built-in sounds, or run **Lada Roll** as a VST3 generator in FL Studio and play your own synths.
+
+[Download Lada for Mac](https://github.com/RPogodin/lada/releases/latest/download/Lada-macOS.zip) · [Download Lada Roll VST3](https://github.com/RPogodin/lada/releases/latest/download/LadaRoll-macOS.zip) · [Listen to the examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip)
+
+![Lada’s 19 EDO piano roll showing a four-track melody, note names and individual velocities](docs/figures/editor.png)
+
+## Hear a quarter tone
+
+Open **Warm Current**, the four-track piece that loads on first launch. Press **Space**, then **⌥B** to compare it with a 12 EDO version. Switch between **A** and **B** while the music plays.
+
+For a closer listen, start a new melody with **⌘N**. Choose **24 EDO** and draw three notes on consecutive rows starting at A4. The middle note sits halfway between two piano keys. Select it and press **⌥↑** or **⌥↓** to hear how one 50-cent step changes the phrase.
+
+The [offline listening edition](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip) works in a browser with AAC support. Unzip it, open `Lada-listen.html` and try **From bar 24**. Each of the 21 pieces includes an editable score and a synchronized 12 EDO comparison.
+
+## Choose your setup
+
+| If you want to… | Start here |
+| --- | --- |
+| Write, record and export a melody | [Standalone editor guide](docs/EDITOR.md) |
+| Use Omnisphere or another AU or VST3 in FL Studio | [Lada Roll setup and routing](docs/FL-STUDIO.md) |
+| Explore 19, 24 or 31 EDO, just intonation, Slendro or Pelog | [Tuning tables and sources](docs/tunings.md) |
+| Start with a complete score | [23 editable examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-examples.zip) |
+| Let a music agent propose variations | [MCP setup for musicians](docs/AGENT.md) · [Protocol examples](docs/MCP.md) |
+
+**Requirements** — macOS 13 or later on Intel or Apple Silicon. Both downloads are Universal, locally signed ad hoc and **not notarized by Apple**. macOS may block them. [Release notes and checksums](https://github.com/RPogodin/lada/releases/latest) and [source build instructions](docs/BUILD.md) are available. There is no Windows plug-in in this release.
+
+For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN / RU** at the bottom right for English or Russian. **⌘F** opens the illustrated manual and **⌘K** finds a command or note. The editor runs offline and needs no account.
+
+## Write between the keys
+
+- **Tune the roll.** Pick among 24 EDO presets or enter your own division count. Customize labels and colored landmarks, fold unused rows and reveal nearby steps in one register.
+- **Shape the performance.** Draw notes and glides, edit pitch, pressure and brightness, or record from a MIDI keyboard. Layer up to 32 melodic tracks.
+- **Hear the difference.** Compare a phrase in two tunings, run a blind listening test or tune a chord against a reference note.
+- **Choose a timbre.** Explore 1,000 synthesized patches and [24 recorded acoustic sounds](docs/ACOUSTIC.md). Turn your own WAV recordings into multisampled instruments.
+- **Finish in your DAW.** Export 24-bit WAV, aligned stems, MIDI, MPE or a Scala tuning bundle. Save a portable `.lada` project to keep the notes and imported samples together.
+
+## Play your synth in FL Studio
+
+![Lada Roll VST3 playing adjacent 24 EDO steps with the instrument and pitch bend controls above the grid](docs/figures/roll.png)
+
+Install `Lada Roll.vst3` and open the included `Lada 24 EDO.flp`. Choose your synth above the grid. Match the pitch bend range in Lada and the patch, then click **Test**. For overlapping notes with different bends, use **Channel per voice** and independent synth parts. Direct hosting is the tested route on Mac. See [host compatibility and pitch measurements](docs/ROLL-QA.md).
+
+## Compose with an agent
+
+The standalone app includes a local [Model Context Protocol server](docs/MCP.md). In review mode, an agent can inspect a selection, prepare a draft and offer up to four takes. Compare them on the piano roll and keep the bars you like. You can also exchange WAV files with a client that has access to ChatGPT Sound. [Audio exchange and local streaming](docs/AGENT.md#exchange-audio-with-sound) are documented separately.
+
+## Build and contribute
+
+The score engine, synthesizer, exports and MCP server are written in **Rust**. The app uses AppKit and WebKit. The VST3 wrapper adds Objective-C++ and the Steinberg SDK.
+
+[Build the app](docs/BUILD.md) · [Build the plug-in](plugin/BUILD.md) · [Report an issue](https://github.com/RPogodin/lada/issues) · [Руководство на русском](docs/ru/README.md)
+
+Lada is available under the [MIT license](LICENSE). The acoustic recordings use [CC0](assets/acoustic/CC0.txt). See [third-party notices](docs/NOTICE.txt) for dependencies.
+
+---
+
+Made by **Mar Zinger** ([@RPogodin](https://github.com/RPogodin)) · [Spotify](https://open.spotify.com/artist/29KWC6TLMXqlfg3TO1T1nD) · [Yandex Music](https://music.yandex.ru/artist/25663547) · [VK Music](https://vk.com/artist/marzinger)

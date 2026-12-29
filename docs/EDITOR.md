@@ -1,0 +1,239 @@
+# Make your first melody
+
+Lada opens **Warm Current**, an eight-bar piece in 19 EDO. Press **Space** and solo the Melody track with **S** on its track strip. Select a note and press **⌥↑**. It moves one row, about 63 cents. Press **⇧Space** to hear the selection or **⌥⇧Space** to hear that passage in the mix. **⌘Z** undoes the change.
+
+![Warm Current in Lada with a four-track 19 EDO piano roll and a velocity lane](figures/editor.png)
+
+1. Choose **New melody** from the project title. Set the number of bars and the time signature in **Project settings**.
+2. Click the tuning button above the roll. Pick **24 EDO**. The next row above A4 is now 50 cents higher. Choose a scale and tonic beside the tuning button.
+3. Press **1** for the pencil. Click an empty cell to add a note. Drag either edge to resize it. Double-click for exact values. Drag the bars below the roll to change velocity.
+4. Click **+** beside Tracks to add a response. **G** shows the other parts behind your notes. Use **⇧I** to try another instrument.
+5. Drag across the ruler and press **L** to loop those bars. **Enter** stops and returns to the start.
+6. Save a portable copy with **⌘S**. To share the sound, [export audio](#export-audio).
+
+Lada follows your Mac’s preferred language on first launch. Choose **EN** or **RU** at the bottom right to change the interface and guide. Existing project titles, track names and markers stay as written. Finish a recording, audio transfer or export before switching languages.
+
+## Choose a tuning
+
+An EDO divides the octave into equal steps. There are 24 preset buttons, a custom field for any integer from 2 to 600 and five unequal grids. Click a candidate, listen to the preview and check **Existing notes** before applying. Nearest step moves each pitch to the new grid. Keeping pitch uses cent offsets where the ±100 cent limit permits it.
+
+![Tuning picker with the seven unequal steps of Pelog](figures/tuning.png)
+
+Step 0 is the project reference, normally A4 at 440 Hz. A step is an integer row offset. A fine adjustment is a fraction of a semitone in cents. These are independent of the scale used to fold the keyboard. For a table of presets, tuning sources and project limits, see [Tunings](tunings.md).
+
+## Compare tunings by ear
+
+Press **⌥B**. A plays the original. B rounds base pitches to the comparison grid while retaining timing and expression. Switch with **A** and **B** during playback. Try the full mix, then the lead alone. Use the blind X test to find out which version you can recognize without seeing the grid. The comparison leaves the project untouched.
+
+![The listening panel compares two renderings of the same passage](figures/listening.png)
+
+## Explore the studies
+
+Open the project menu and select **Études in 20 tunings**. Each study is editable. Listen to the turn at the end of a phrase and inspect the row numbers. For a longer example, open **While the Window Glows** in 31 EDO and compare bars 24–25 with 12 EDO. Return to the opening bars to hear where both versions agree.
+
+![Study browser with pieces written for different divisions of the octave](figures/etudes.png)
+
+## Find a command or note
+
+Press **⌘K** and type a few letters of a command, track name or marker. You can jump to a note by ID or move to a bar. This is also a way to find the shortcut for a panel without leaving the project. Press **?** for the keyboard map or **⌘F** for the searchable guide.
+
+![Command palette filtered for tuning tools](figures/commands.png)
+
+## Edit the piano roll
+
+Use **Shift** while dragging to select a group. Shift-click toggles an individual note. Keep the pointer near a border to scroll during a drag. **Esc** exits an audition or closes the active panel. Keyboard letters refer to physical QWERTY positions.
+
+| Action | Key or gesture |
+| --- | --- |
+| Draw, select, erase, pan, draw a line | 1, 2, 3, 4, 5 |
+| Fit selection or track | 0 |
+| Pan horizontally, zoom time, resize rows | ⇧, ⌘, ⌥ with the wheel |
+| Move in time or pitch | Arrow keys |
+| Move one octave, resize by a grid unit | ⇧↑ or ⇧↓, ⇧← or ⇧→ |
+| Change by one tuning step, one cent | ⌥↑ or ⌥↓, ⌥⇧↑ or ⌥⇧↓ |
+| Shift by a tick, change end by a tick | ⌥← or ⌥→, ⌥⇧← or ⌥⇧→ |
+| Split at cursor, join | S, ⇧S |
+| Duplicate in place while dragging, repeat after selection | ⌥ drag, ⌘D |
+| Quantize, open phrasing tools | K, ⇧K |
+| Audition repeatedly, set project loop from selection | ⌥L, ⇧L |
+| Undo, redo | ⌘Z, ⇧⌘Z |
+| Open, save a copy, export | ⌘O, ⌘S, ⇧⌘E |
+
+For exact transposition, open **⌥S**. Set a ratio, a number of steps or a fine pitch offset. Check the preview and remaining headroom before applying it to several notes.
+
+## Design a keyboard
+
+Press **⌥F** or right-click a key to customize the grid for this tuning. Choose row height, labels and colored landmarks. **F** folds unused rows. Occupied pitches remain visible across tracks. Shift-click the keyboard to reveal neighbors in one register and **Esc** to fold them again. A dense grid such as 72 EDO becomes easier to play with a few landmarks.
+
+Keys can show steps, labels or spelled notes. Enharmonic spellings such as C♯ and D♭ may lead to distinct pitches. Use the step number when you need an unambiguous row.
+
+## See intervals on the roll
+
+Press **⌥J**. Choose an anchor and a prime limit, then compare the ratios beside nearby steps. Listen to the pair before changing a note. In an unequal tuning a shift of two rows can mean different intervals depending on where the phrase begins.
+
+![Interval map beside notes and ghost tracks](figures/intervals.png)
+
+## Type a phrase
+
+Press **⌥I**. Choose 19 EDO, an eighth-note unit and an empty destination. Try this short input from the editor examples.
+
+```text
+A4:2@104 C♯5 D♭5 E5:2 . | C5↑ A4:2 0,7:2@92
+```
+
+Spaces advance time. Use `.` for a rest, a comma for simultaneous notes and `|` for a visual divider. A bare integer is a step from A4 in absolute step mode. The suffix `:2` doubles the duration. The suffix `@92` sets velocity. Use `^` or `v` for an arrow. Set gate to 100% for connected notes. Listen in the mix before pressing **⌘Enter**. Replacing a selection requires choosing that destination explicitly.
+
+![Text entry with a preview of the resulting notes](figures/typing.png)
+
+## Draw a continuous line
+
+Press **5** and drag a contour across the roll. The preview can turn it into separate attacks at a chosen spacing, snap those notes to a scale or follow the line with continuous pitch bends. For a fast sweep, start with a short region. Reduce the pitch change or use separate notes if a bend would exceed the available range.
+
+![Contour converted into steps within the current scale](figures/contour.png)
+
+## Play from the computer keyboard
+
+Press the key left of **1** to show the four-row keyboard. Choose intervals across and between rows. Try a shape at two different starting keys and hear the transposition. **[** and **]** shift the register. Hold **Shift** to accent a note. **D** enables step entry and the backslash key advances one position without a note.
+
+![Four-row keyboard with interval controls below the piano roll](figures/keyboard.png)
+
+## Record with a count-in
+
+Open **⌥M** to set the metronome, count-in and recording offset. Press **A** to record. Press **A** again or **Space** to finish the take as one undoable edit. A free performance can retain its original timing. To tighten it later, select notes and press **K**.
+
+## Connect a MIDI keyboard
+
+Open MIDI input and select a device. Check the key mapping and bend ranges before recording. Use separate channels for expressive input when your controller supports them. Inspect a recorded note with **H** to check pitch, pressure and brightness. Timing offsets correct a consistent delay. A smaller host buffer can help with monitoring.
+
+## Pitch, pressure and brightness
+
+Select one note and press **H**. Draw a pitch bend in cents, pressure for expression or brightness for a timbre change. A pressure wave can animate a long note while the pitch stays fixed. Use the preview to hear the result. Curves follow the note when resized. Hold **⌥** while dragging its edge to preserve the timing of the bend.
+
+![Note editor with a pressure wave and editable control points](figures/modulation.png)
+
+A note accepts up to 64 interior points per curve. Pitch bends span ±1,200 cents, independent of fine tuning. Pressure and brightness use 0–127. External synths need to respond to the corresponding controls. Check the patch and pitch bend settings before exporting.
+
+## Glide into a note
+
+Select consecutive notes on one track and press **⌥H**. The gap tolerance controls which neighbors connect. Start with a short glide and increase it until the arrival feels right. If two notes start together, select one voice first. Inspect the written curves with **H**.
+
+![Glide preview for neighboring notes in one voice](figures/glide.png)
+
+## Tune a chord
+
+Move the cursor into a sustained chord and press **⇧J**. Pick a sounding reference note, inspect the nearest simple ratios and listen. A smaller correction strength preserves more of the original tuning. Keep the reference unchanged so the chord has a stable center.
+
+## Tune a phrase
+
+Select the range and choose a reference part, such as a sustained bass. Listen for beating before and after the correction. Reduce the maximum adjustment if the lead loses the character of the original grid. An anchor track must be audible and remain outside the corrected set.
+
+![Phrase intonation panel showing the range, reference and proposed adjustments](figures/balance.png)
+
+## Morph between tunings
+
+Press **⌥G**. Choose the reference step, tracks and amount over time. Try moving from a 12 EDO approximation to the native grid at the end of a phrase. Lada writes pitch motion to the notes. When you select all tracks, muted parts also receive the edits. Save a version before experimenting with a large range.
+
+## Find repeated motifs
+
+Press **⌥R** to look for repetitions within a track. On the first track in Warm Current, return to the start, clear the selection and search. Select the fourth note in every matching phrase including the original. Press **⌥↑** to change all those turns by one row. **⌥L** loops the selection and **Esc** returns to the previous cursor position.
+
+## Vary a motif
+
+Select a single line and press **⇧G**. Pin notes you want to keep, choose a variation strength and compare the results. Keep a strong first note fixed if the contour is getting lost. Place the result in free bars to hear it as a reply or replace the selection in place.
+
+## Add a second voice
+
+Select one note per onset and press **⇧H**. Listen to the candidates above and below the melody. Change the interval palette or relax the scale constraint if the voice has nowhere to go. A separate destination track lets you hear the two lines in different registers and timbres.
+
+## Arrange sections
+
+Press **⇧F**. A section spans whole bars across the project. Set the first bar, length, insert position and number of copies. Try transposing a copy by a single step and changing just its final note. Review the loop bounds, markers and tempo map after a structural edit.
+
+## Shape the tempo
+
+Click **BPM** or press **⌥T**. Add a tempo event or define a ramp with start, end and spacing. Fewer events often make a short ritardando easier to edit. The piano roll still measures musical time in ticks. MIDI export includes tempo events. In Lada Roll, host transport settings can change the playback timing.
+
+![Tempo map with a graph and editable positions](figures/tempo.png)
+
+## Choose a sound
+
+Press **⇧I**. Try the same passage on a sustained patch and a short pluck. The sustained sound makes beating easier to hear. The pluck exposes gaps and uneven attacks. Search by family or name, move with the arrow keys and audition in the mix. The [instrument library](ACOUSTIC.md) lists the sources and limits of the recorded sounds.
+
+![Acoustic instrument browser with range and source information](figures/acoustic.png)
+
+## Save a personal preset
+
+Open **My instruments** to name and tag the current sound. A saved instrument keeps the tone and sample mapping. Track notes, mix levels and automation stay in the project. Audition a preset against the part before applying. Archive sounds to hide them from the main list.
+
+![Personal sound library with the current instrument and reusable presets](figures/my-instruments.png)
+
+## Tune the partials
+
+Open **⇧T** on a synthesized patch. Adjust brightness, attack, release, width and vibrato. Increase partial tuning to pull the sound’s upper partials toward rows of the current grid. Listen on a held chord and compare against a pure sine. Switching grids can affect both the pitches and the spectrum when this control is active.
+
+![Instrument spectrum and partial tuning controls](figures/tone-grid.png)
+
+## Build an instrument from WAV
+
+Open **Sound** and choose a WAV file containing isolated notes you have permission to use. For one sample, check the root pitch and loop setting. For several notes, open the split view, adjust the silence threshold, listen to each detected region and correct its root frequency. Use distinct roots, up to 16 zones on a track. Save the result to your personal library.
+
+![A recording split into five zones with the center note selected](figures/register-sheet.png)
+
+## Transcribe a single voice
+
+Start with a clean monophonic recording. Choose a short range and inspect the detected onsets, pitch and velocity. Raise the minimum duration if vibrato splits a sustained note. For two attacks that snap to the same point, try a finer grid or retain the original timing. Preview on a new track before replacing a part.
+
+## Mix the tracks
+
+Open **⇧M** or click the speaker. Balance the track levels, pan and effects. Compare at the same passage and check the master meter. An isolated track can sound impressive and still mask a second voice. Use **M** and **S** on the track strip to identify the overlap before changing the notes.
+
+![Mixer with individual channels and output meters](figures/mixer.png)
+
+## Shape a track over time
+
+Press **⇧A** to switch between velocity, dynamics and pan in the lower lane. Velocity controls the onset of an individual note. Dynamics and pan automation affect the track as time passes. Draw a gradual fade across the answer, then listen across the boundary of the loop.
+
+## Play an external synth
+
+1. Choose **MPE output to DAW** in the project menu and click **Create output**.
+2. Select **Lada MPE** in the receiving DAW. Enable the lower MPE zone with master channel 1, per-note pitch bend ±48 semitones and master bend ±2. Start the receiver in 12 EDO at A4 = 440 Hz.
+3. Pick one track and range. Set local monitoring to the other parts to avoid doubling. Muted parts can still be sent explicitly.
+4. Start recording at the receiver and press **Send**. Adjust output timing from −10 to +50 ms if necessary.
+
+![CoreMIDI output panel with the selected track and send range](figures/daw.png)
+
+This route carries up to 14 simultaneous notes. For a synth hosted in FL Studio, see [Lada Roll](FL-STUDIO.md).
+
+## Save a portable project
+
+The editor autosaves to `~/Library/Application Support/Lada` by default. Named versions let you return to an earlier idea, and the workspace retains up to 80 undo steps. **⌘S** writes an independent `.lada` copy with the score, mix and imported samples. Resave the copy after later edits. Factory sounds use stable IDs.
+
+A standalone project and an FL Studio instance have separate storage. Use a portable file to move a score. Keep the DAW project as well to retain the hosted instrument.
+
+## Export audio
+
+Press **⇧⌘E**. A full mix follows mute and solo. A single-track render isolates that track. WAV is stereo 48 kHz, 24-bit PCM. The normal mix includes a three-second effects tail. For a loop, select the exact region and use **One seamless loop of the region**. Listen across the join.
+
+![WAV export with track, range, loop and loudness choices](figures/master.png)
+
+For stems choose a new folder. Each part with notes in the region gets an aligned file, including muted tracks. Stems use unity track volume, centered pan and dry effects so that you can mix again in the DAW. To deliver a level-matched mix, enable WAV loudness, specify integrated LUFS and a true-peak ceiling, then review the measurement.
+
+## Export MIDI, MPE or Scala
+
+| Destination | Choose | Check at the receiver |
+| --- | --- | --- |
+| Standard multichannel synth | MIDI | Pitch bend and RPN bend range |
+| Separate instruments in a DAW | MIDI per track | Align file starts and isolate the receiving ports |
+| Expressive synth | MPE per track | Lower zone, master channel 1, per-note ±48 |
+| Synth that reads tuning maps | Scala bundle | Use the matching .scl, .kbm and MIDI for each map |
+| Exact sound for a collaborator | WAV | Sample rate and loop length |
+
+A MIDI channel shares one pitch bend. Expressive notes may each need a separate channel. Standard MIDI export can use up to 15 melodic channels. If it runs out, split tracks or render WAV. MIDI carries a performance and approximate program choices. The receiver supplies its own sound.
+
+## Work with a music agent
+
+Use [the agent guide](AGENT.md) to set a brief, select a region and compare alternate takes. A client with direct edit access can change the shared workspace. Use review mode when you want to decide what enters the score. The [MCP reference](MCP.md) includes a complete example in a fresh workspace.
+
+## Project limits
+
+One project shares one grid, time signature and tempo map. It holds 1–32 melodic tracks, 1–512 bars of 1/4 to 16/4, up to 50,000 notes and 128 simultaneous voices. Tempo ranges from 20 to 400 BPM with up to 4,096 changes. Reference A4 ranges from 380 to 500 Hz. Notes span five octaves below the reference and four above. Imported PCM has a combined limit of 128 MiB.

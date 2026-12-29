@@ -1,0 +1,1566 @@
+{
+  "commit": "52ceb8232052f43e60090dbdccc6eff7d0252ac2",
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/",
+  "programs": [
+    {
+      "id": 1001,
+      "name": "Пианино № 1",
+      "tags": "keys upright piano клавиши фортепиано",
+      "gm": 0,
+      "looped": false,
+      "files": [
+        {
+          "path": "Keys/Upright Nr1/UR1_C1_mf_RR2.wav",
+          "sha": "d61c9698c4c1cf306b7e440ead630a6f3495680e",
+          "size": 3392398,
+          "number": 12
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G1_mf_RR1.wav",
+          "sha": "1aca0fb64ba6c1bb477f4c46bb3a6dddf84d09f3",
+          "size": 3191510,
+          "number": 19
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_C2_mf_RR1.wav",
+          "sha": "67c55237469793ee90fa9dd6457fd51a714f9fe1",
+          "size": 2384234,
+          "number": 24
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G2_mf_RR1.wav",
+          "sha": "7afcc4d73739bbc52ed313a0f21dae36970039b2",
+          "size": 2429878,
+          "number": 31
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_C3_mf_RR1.wav",
+          "sha": "622047ce32400cd99c0193f245955e3572d85a1b",
+          "size": 2150126,
+          "number": 36
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G3_mf_RR1.wav",
+          "sha": "85581601bc6c00f010fdffc7ac24ea53c4a19147",
+          "size": 2602206,
+          "number": 43
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_C4_mf_RR1.wav",
+          "sha": "99c511c4d2d3fd91b68cdf530fa043e2b03f076f",
+          "size": 2495426,
+          "number": 48
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G4_mf_RR1.wav",
+          "sha": "b6727511ac816dd81e2e4f2dcc4d1c7b3349efcd",
+          "size": 2240934,
+          "number": 55
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_C5_mf_RR1.wav",
+          "sha": "b0079bd7ec568998e65df839d5387fb56e264b7d",
+          "size": 1905930,
+          "number": 60
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G5_mf_RR1.wav",
+          "sha": "b6e139fb26fa6b67ca931c5db8ad60d8beb075a8",
+          "size": 1665486,
+          "number": 67
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_C6_mf_RR1.wav",
+          "sha": "2c3af039f8bcf9ead897dbb46f158fe6330088dd",
+          "size": 1018802,
+          "number": 72
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G6_mf_RR1.wav",
+          "sha": "81108c59a76bee0a6e890e0e110e42edd1d29aa2",
+          "size": 860698,
+          "number": 79
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_C7_mf_RR1.wav",
+          "sha": "bdadd24805e085c03f6f6323dd03b464dc5a9181",
+          "size": 469466,
+          "number": 84
+        },
+        {
+          "path": "Keys/Upright Nr1/UR1_G7_mf_RR1.wav",
+          "sha": "ccd334879367a96ef88f239a05a6b14167055eb1",
+          "size": 369990,
+          "number": 91
+        }
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "Механическое пианино",
+      "tags": "player piano upright клавиши фортепиано",
+      "gm": 3,
+      "looped": false,
+      "files": [
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_000.wav",
+          "sha": "6506b03a6d64c8c9b6d0050d6217bf0e65f6e364",
+          "size": 4500238,
+          "number": 0
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_004.wav",
+          "sha": "00abb8cca2df2b97fd3d945c4fdef29259081e17",
+          "size": 5625058,
+          "number": 4
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_008.wav",
+          "sha": "ab13066d1f089f86fed417c7b887d6104e573574",
+          "size": 6862312,
+          "number": 8
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_012.wav",
+          "sha": "fd035ea95dc49897c9be8627b8124b73c56221db",
+          "size": 6306106,
+          "number": 12
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_016.wav",
+          "sha": "a2fc6927cb562424c17b213e4cb47353d65e9cc5",
+          "size": 4643212,
+          "number": 16
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_020.wav",
+          "sha": "e6027651b23024f343a8eb7823f32b49742a35fe",
+          "size": 4346848,
+          "number": 20
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_024.wav",
+          "sha": "77f7bc50e751c377f8e3db7c88c14861395d1288",
+          "size": 3204940,
+          "number": 24
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_028.wav",
+          "sha": "3a9f1381ca8a1a35ac4acdbf0d954e6aeb507dea",
+          "size": 3008866,
+          "number": 28
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_032.wav",
+          "sha": "e49d0ae70c0419e9e7dfa1a6ae94acd2731b4291",
+          "size": 2888572,
+          "number": 32
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_036.wav",
+          "sha": "b539c687d7f6055868ea1e3b4bac868a8ed18e21",
+          "size": 2254930,
+          "number": 36
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_040.wav",
+          "sha": "7bc2a9a79148886286c946ce155b6651020ec5f7",
+          "size": 667948,
+          "number": 40
+        },
+        {
+          "path": "Keys/Upright Piano/Player_dyn2_rr1_044.wav",
+          "sha": "6a629d05c65f076b4b01602b67392d9f3b699261",
+          "size": 581164,
+          "number": 44
+        }
+      ]
+    },
+    {
+      "id": 1003,
+      "name": "Орган · тихий",
+      "tags": "organ quiet soft клавиши",
+      "gm": 19,
+      "looped": true,
+      "files": [
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_122_rr1.wav",
+          "sha": "674ed832a1540ba7c881fa6e8a584c4a324bdcc4",
+          "size": 2037594,
+          "number": 122
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_128_rr1.wav",
+          "sha": "a10aa0b3fd0916b79eb8d402e69bb4477eaeac56",
+          "size": 2144350,
+          "number": 128
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_134_rr1.wav",
+          "sha": "2dc720c4f80f912ede3f3ac138b1f40e0215c450",
+          "size": 2202602,
+          "number": 134
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_140_rr1.wav",
+          "sha": "91c47ef85751aba62d6c8fb4477b19c727b9ebe2",
+          "size": 2139942,
+          "number": 140
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_146_rr1.wav",
+          "sha": "862175f3f2ad7da84ba00509bbc63b1e72227d1a",
+          "size": 2140890,
+          "number": 146
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_152_rr1.wav",
+          "sha": "ec0d00048c2187e2e09a3fb6f9a1a289cabb722b",
+          "size": 2163146,
+          "number": 152
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_158_rr1.wav",
+          "sha": "aaf898acca4946752d6ef5ddde411638fa28784d",
+          "size": 2143034,
+          "number": 158
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_164_rr1.wav",
+          "sha": "086356ba6c497000ab3ad5746bfe322ce68821c1",
+          "size": 2127098,
+          "number": 164
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_170_rr1.wav",
+          "sha": "9c70ecaec5c14162da761be5c089fad1075db374",
+          "size": 2165234,
+          "number": 170
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_176_rr1.wav",
+          "sha": "0d2722382f3f31520f74b01d4e060fbb78435306",
+          "size": 2069298,
+          "number": 176
+        },
+        {
+          "path": "Keys/Organ/Quiet/NT5_Man3Quiet_182_rr1.wav",
+          "sha": "4b75ea114f83eebe6fb21d4efe49a83a8f56ae01",
+          "size": 2115962,
+          "number": 182
+        }
+      ]
+    },
+    {
+      "id": 1004,
+      "name": "Орган · открытый",
+      "tags": "organ open loud клавиши",
+      "gm": 19,
+      "looped": true,
+      "files": [
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_01.wav",
+          "sha": "0f3273e6fd11feafc1ac940a21a4e3758e2d44c9",
+          "size": 2230702,
+          "number": 1
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_07.wav",
+          "sha": "fca6a7ac9c081fd2ecb7eab6319bd0d4f6762877",
+          "size": 2234062,
+          "number": 7
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_13.wav",
+          "sha": "0d68a094fbfbce26e0334c6286106c7aa3f468b8",
+          "size": 2169390,
+          "number": 13
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_19.wav",
+          "sha": "7f08f09b1afba404569f415040767aea84fe7038",
+          "size": 2197326,
+          "number": 19
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_25.wav",
+          "sha": "66755890efd10ee015f7972de4e3cd7c22ee3a69",
+          "size": 2180642,
+          "number": 25
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_31.wav",
+          "sha": "b5573c0e706b03087e7f5d68087f0bbebffe44e2",
+          "size": 2167714,
+          "number": 31
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_37.wav",
+          "sha": "e1edb88fdb776827136e0c72cd37c1ea5f931cec",
+          "size": 2187714,
+          "number": 37
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_43.wav",
+          "sha": "1d5ef04f7b98a6d61dd4dc3932e7800b0f7d6aea",
+          "size": 2119798,
+          "number": 43
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_49.wav",
+          "sha": "0acea8ad636b504e970fbe6df4c434ad24fce7f3",
+          "size": 2135622,
+          "number": 49
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_55.wav",
+          "sha": "b945af66d23632766a9662204976a99e5234d5c4",
+          "size": 2121458,
+          "number": 55
+        },
+        {
+          "path": "Keys/Organ/Loud/Rode_Man3Open_61.wav",
+          "sha": "a8313968e2d65d70934f1c58a4bb221bc80300e6",
+          "size": 2099290,
+          "number": 61
+        }
+      ]
+    },
+    {
+      "id": 1005,
+      "name": "Концертная арфа",
+      "tags": "harp pluck strings щипок струны",
+      "gm": 46,
+      "looped": false,
+      "files": [
+        {
+          "path": "Strings/Harp/KSHarp_E1_f.wav",
+          "sha": "483714bd64ecf4947fe70d0ae0da6f2292c958f2",
+          "size": 4001190,
+          "number": 16
+        },
+        {
+          "path": "Strings/Harp/KSHarp_B1_mf.wav",
+          "sha": "bb26292fd8b4d4d7f95703c69667c8f2234eebc8",
+          "size": 2284022,
+          "number": 23
+        },
+        {
+          "path": "Strings/Harp/KSHarp_F2_mf.wav",
+          "sha": "03c3ce65453dc79a0b36805126b57574ff7dc654",
+          "size": 3086590,
+          "number": 29
+        },
+        {
+          "path": "Strings/Harp/KSHarp_C3_mf.wav",
+          "sha": "20e91e167e86132bb16601f682c90444779d8a23",
+          "size": 1586172,
+          "number": 36
+        },
+        {
+          "path": "Strings/Harp/KSHarp_G3_mf.wav",
+          "sha": "a2f7fcc2bce81d039d9c0c529a94159f589f36e1",
+          "size": 1806874,
+          "number": 43
+        },
+        {
+          "path": "Strings/Harp/KSHarp_D4_mf.wav",
+          "sha": "342eec5072e2c0a7fb7cb03b6f5b46d84ed6ac69",
+          "size": 1921690,
+          "number": 50
+        },
+        {
+          "path": "Strings/Harp/KSHarp_A4_mf.wav",
+          "sha": "acbece38a84e886cb5516e0f29d6ff5d38900fe1",
+          "size": 2143618,
+          "number": 57
+        },
+        {
+          "path": "Strings/Harp/KSHarp_E5_mf.wav",
+          "sha": "20675907d698db011d0c8bc72cf9af4e7a1ac971",
+          "size": 1171586,
+          "number": 64
+        },
+        {
+          "path": "Strings/Harp/KSHarp_B5_mf.wav",
+          "sha": "2d2689e8ca023cd685ed5a29161f3d641f109da9",
+          "size": 779058,
+          "number": 71
+        },
+        {
+          "path": "Strings/Harp/KSHarp_F6_mf.wav",
+          "sha": "5d80932f790a28c088fab5dc2727c01ef2a130fc",
+          "size": 413126,
+          "number": 77
+        },
+        {
+          "path": "Strings/Harp/KSHarp_B6_mf.wav",
+          "sha": "d350ad472b663c9c239802f10228cd0073cf698d",
+          "size": 483966,
+          "number": 83
+        },
+        {
+          "path": "Strings/Harp/KSHarp_F7_f.wav",
+          "sha": "2451907b2acc4cdf9b371111c760abc9bb866926",
+          "size": 332482,
+          "number": 89
+        }
+      ]
+    },
+    {
+      "id": 1006,
+      "name": "Контрабас · смычок",
+      "tags": "double bass contrabass arco solo струны",
+      "gm": 43,
+      "looped": true,
+      "files": [
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E0_v3_rr1.wav",
+          "sha": "755166d7fa032b814274c2eb48f927069c20f03d",
+          "size": 2341236,
+          "number": 4
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_G0_v3_rr1.wav",
+          "sha": "d6a91ce81864ed75338f79038c55c57fd18d48bc",
+          "size": 1934328,
+          "number": 7
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_A#0_v3_rr1.wav",
+          "sha": "938d98f61c6df3573658c7b1ebfaddc3643b29ee",
+          "size": 1786876,
+          "number": 10
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_D1_v3_rr1.wav",
+          "sha": "249f36163d2073c10a9085072324ac90c427641d",
+          "size": 3209708,
+          "number": 14
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E1_v3_rr1.wav",
+          "sha": "bfb7197f57602935e10486ad753a4bc20220bb2e",
+          "size": 2356332,
+          "number": 16
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_G#1_v3_rr1.wav",
+          "sha": "6142b5a07c12982809119348f2633bc57ff8c400",
+          "size": 1722468,
+          "number": 20
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_C#2_v3_rr1.wav",
+          "sha": "2e6da6b6e76e5eb396bf7203f847413f344202cf",
+          "size": 1752396,
+          "number": 25
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_E2_v3_rr1.wav",
+          "sha": "458b973c82eb8d06aa8df74744c388e9571aa324",
+          "size": 1277060,
+          "number": 28
+        },
+        {
+          "path": "Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_B2_v3_rr1.wav",
+          "sha": "ffc3f8d81a8d551a7caa650d75b7ff45b27870c6",
+          "size": 1375120,
+          "number": 35
+        }
+      ]
+    },
+    {
+      "id": 1007,
+      "name": "Контрабас · пиццикато",
+      "tags": "double bass contrabass pizzicato solo щипок",
+      "gm": 45,
+      "looped": false,
+      "files": [
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v3_rr1.wav",
+          "sha": "3258f6728cacc74c5ad6addadaa8a61cbb9d57cd",
+          "size": 901744,
+          "number": 4
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v3_rr1.wav",
+          "sha": "219542998cac263bb0b5bd03ab02fd6bbdcb3d21",
+          "size": 636880,
+          "number": 7
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v3_rr1.wav",
+          "sha": "b5525c15a77e1871feb42f70cc17a6650aee4355",
+          "size": 417360,
+          "number": 10
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_D1_v1_rr1.wav",
+          "sha": "623693ad1479a3e1da230fe62b8d012406412d86",
+          "size": 856252,
+          "number": 14
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr1.wav",
+          "sha": "1cada4277b16b2eb8b240d4a6da4bbd3aca989a0",
+          "size": 518876,
+          "number": 16
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#1_v1_rr1.wav",
+          "sha": "1b3774619e9ae958177bc6bd4429d32fbef0c0c8",
+          "size": 601752,
+          "number": 20
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C#2_v1_rr1.wav",
+          "sha": "16b7ca596182a49fe693b81ed925df8d2fc1be59",
+          "size": 513824,
+          "number": 25
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E2_v1_rr1.wav",
+          "sha": "ba882653db7ef6fcebc5dc0e373707cdca944e62",
+          "size": 438040,
+          "number": 28
+        },
+        {
+          "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_B2_v1_rr1.wav",
+          "sha": "c5bfef7aaa68a98928f172b8572711ea6ce8975d",
+          "size": 417472,
+          "number": 35
+        }
+      ]
+    },
+    {
+      "id": 1008,
+      "name": "Виолончели · смычок",
+      "tags": "cello vibrato ensemble strings струны",
+      "gm": 42,
+      "looped": true,
+      "files": [
+        {
+          "path": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+          "sha": "d3820a6d57daf9a202a000bff0fa082a3f77acf6",
+          "size": 3335948,
+          "number": 12
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_G1_v3_1.wav",
+          "sha": "35971538059e18b8f38cdc556630967777a0a0d5",
+          "size": 3370496,
+          "number": 19
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_B1_v3_1.wav",
+          "sha": "56c81412c60a2b04b8556dfa26a7e0127357c5cb",
+          "size": 3372962,
+          "number": 23
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+          "sha": "fdb46242bb68876ad275b9b8ed10c4b8508b9292",
+          "size": 3291368,
+          "number": 26
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+          "sha": "ad696c6ad3cbacb37b6d9cf4f26da4a54521e7ce",
+          "size": 3082676,
+          "number": 33
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_E3_v3_1.wav",
+          "sha": "7711cb67795d692b0d732eb8fd234c41d5980f42",
+          "size": 3278270,
+          "number": 40
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_G3_v3_1.wav",
+          "sha": "732d0c80596fdfc593f55b5a24f65c07cd3191cd",
+          "size": 3335768,
+          "number": 43
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_B3_v3_1.wav",
+          "sha": "3b1685e657db57bd71c979da8c2d9d35d2d0d197",
+          "size": 2865086,
+          "number": 47
+        },
+        {
+          "path": "Strings/Cello Section/susvib/susvib_F4_v3_1.wav",
+          "sha": "074f12a91124e13ea0e4fb34d9ecbe7279ec0806",
+          "size": 2726342,
+          "number": 53
+        }
+      ]
+    },
+    {
+      "id": 1009,
+      "name": "Виолончели · пиццикато",
+      "tags": "cello pizzicato ensemble strings щипок",
+      "gm": 45,
+      "looped": false,
+      "files": [
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_C1_v2_RR1.wav",
+          "sha": "e863415fcc1daf43bb56c7ad2990774f66c1cb98",
+          "size": 981176,
+          "number": 12
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_G1_v2_RR1.wav",
+          "sha": "9e6b7510899020e0deffdf7cd84ebc207057ec27",
+          "size": 884180,
+          "number": 19
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_B1_v2_RR1.wav",
+          "sha": "4a241c20bb2cb76be13837019363537e85851f40",
+          "size": 1058144,
+          "number": 23
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_D2_v2_RR1.wav",
+          "sha": "55891f1ec98c1742b27e0b7565c0ef2f027e9bbc",
+          "size": 770222,
+          "number": 26
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_A2_v2_RR1.wav",
+          "sha": "72e0f0d5d328ff59c7b0227a451c1a226b892265",
+          "size": 748484,
+          "number": 33
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_E3_v2_RR1.wav",
+          "sha": "81e7e715c82c068767246b948aa5720bdacd61ba",
+          "size": 613436,
+          "number": 40
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_G3_v2_RR1.wav",
+          "sha": "2aee48b5212697b6c897260d25c3ad31f6b8e8aa",
+          "size": 720596,
+          "number": 43
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_B3_v2_RR1.wav",
+          "sha": "37e30848e2c86eeb1a7fd6f704fc33b23c4afa4b",
+          "size": 528038,
+          "number": 47
+        },
+        {
+          "path": "Strings/Cello Section/pizzT/pizzT_F4_v2_RR1.wav",
+          "sha": "5a5d41fbab07b45e1c15f8332ad3a9be98d9087c",
+          "size": 267632,
+          "number": 53
+        }
+      ]
+    },
+    {
+      "id": 1010,
+      "name": "Альты · ансамбль",
+      "tags": "viola ensemble strings струны",
+      "gm": 41,
+      "looped": true,
+      "files": [
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_C2_v2_1.wav",
+          "sha": "7851268d881b226650cba4ef1d4e9578ae212099",
+          "size": 3318188,
+          "number": 24
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_E2_v2_1.wav",
+          "sha": "764698fba8db1da82ecc6b5ec54fe61c0036e4f2",
+          "size": 3027656,
+          "number": 28
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_G2_v2_1.wav",
+          "sha": "e8b4cc651229723bc4dcb781d715d6b995b5589d",
+          "size": 3637364,
+          "number": 31
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
+          "sha": "0f7bee6ccadc6e25a101cbd7be1c27ac6e896ea4",
+          "size": 3268364,
+          "number": 35
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_F3_v2_1.wav",
+          "sha": "e6b387021b4b98c926d737b2d451037aad087d0e",
+          "size": 3471944,
+          "number": 41
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_C4_v2_1.wav",
+          "sha": "4561f010d9b6de44b121246731042d1879d38ab7",
+          "size": 2954936,
+          "number": 48
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_E4_v2_1.wav",
+          "sha": "c0e669461ba50854dd80e68767604a6f57471cc2",
+          "size": 2559086,
+          "number": 52
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_G4_v2_1.wav",
+          "sha": "54255fd83b3bf242022e61ff6d9fe518401dc537",
+          "size": 3103628,
+          "number": 55
+        },
+        {
+          "path": "Strings/Viola Section/susvib/ViolaEns_susvib_D5_v2_1.wav",
+          "sha": "05a181827b7f6b3f339a92fa8eaf648f352651a5",
+          "size": 2638244,
+          "number": 62
+        }
+      ]
+    },
+    {
+      "id": 1011,
+      "name": "Скрипка · соло",
+      "tags": "violin arco vibrato solo струны",
+      "gm": 40,
+      "looped": true,
+      "files": [
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G3_p.wav",
+          "sha": "bc5f7d33610abbc3000f432562f36063f1d3d725",
+          "size": 2788822,
+          "number": 43
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A3_p.wav",
+          "sha": "7122b440f4dbd148a81319fca1d04a550710cef3",
+          "size": 2911130,
+          "number": 45
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E4_p.wav",
+          "sha": "99279ebc21258ab48aae6eb63d1eb7538f28d306",
+          "size": 2600174,
+          "number": 52
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_p.wav",
+          "sha": "7324564c663bf239802020287c217b27c76b8142",
+          "size": 2594066,
+          "number": 55
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C5_p.wav",
+          "sha": "71f0671d77cf8b79ce1a18ba20d9661e24f086fc",
+          "size": 2498790,
+          "number": 60
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E5_p.wav",
+          "sha": "670865e19772aceab538850ea7a0d1a86024d955",
+          "size": 2517094,
+          "number": 64
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G5_p.wav",
+          "sha": "a0ac97ce56dcbfb7b622abd2aa3c61678053f791",
+          "size": 2596714,
+          "number": 67
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C6_p.wav",
+          "sha": "33bc7e87816637462d6e174da9949eb9b5e45ef4",
+          "size": 2358906,
+          "number": 72
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E6_p.wav",
+          "sha": "52407eb061956458643424aa623998ee43ce5136",
+          "size": 2514702,
+          "number": 76
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A6_p.wav",
+          "sha": "32e4646793f68c897271fb7f97887c95dbaf59fc",
+          "size": 2614110,
+          "number": 81
+        },
+        {
+          "path": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C7_p.wav",
+          "sha": "bc1f4c13bb7c9693f7c5ef5a44bfe27463aa8cda",
+          "size": 2274706,
+          "number": 84
+        }
+      ]
+    },
+    {
+      "id": 1012,
+      "name": "Скрипки · ансамбль",
+      "tags": "violin strings section orchestra смычок струны",
+      "gm": 48,
+      "looped": true,
+      "files": [
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v2.wav",
+          "sha": "b7693eb5c9d104fc01e130ee2552dac546ee85f7",
+          "size": 2681324,
+          "number": 31
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v2.wav",
+          "sha": "5960b46c4678a146834594031d0bba1048855102",
+          "size": 2231504,
+          "number": 33
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+          "sha": "4f54ea9180f4c11ec3d0e92f556003be59cb0f0c",
+          "size": 2373380,
+          "number": 35
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav",
+          "sha": "33a19df9d89a5dbb174b9f72e6ae79a07327b2b6",
+          "size": 1720800,
+          "number": 42
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+          "sha": "401653718e521b65712da594a53d22184f4a207a",
+          "size": 1671704,
+          "number": 45
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+          "sha": "1c8e05059b270f870342a03e19b93882d6dd1e1b",
+          "size": 2017512,
+          "number": 48
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+          "sha": "c36674326c6d0b6ae8bf5d20b52b6ddd005719bb",
+          "size": 2150136,
+          "number": 55
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+          "sha": "598c11bd6fb25e33c599836428e03336ad5a5031",
+          "size": 1923744,
+          "number": 59
+        },
+        {
+          "path": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+          "sha": "804a72a49c07eed754e377b354f8e54a4805476d",
+          "size": 1976276,
+          "number": 62
+        }
+      ]
+    },
+    {
+      "id": 1013,
+      "name": "Валторна",
+      "tags": "french horn brass медные духовые",
+      "gm": 60,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_A0_v1_1.wav",
+          "sha": "bec79afe2bde69ed445c52da977b83e31cc81ed7",
+          "size": 947196,
+          "number": 9
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_C1_v2_1.wav",
+          "sha": "48ea1921e88607d0aea8aece16be6bc2456f6a4e",
+          "size": 807756,
+          "number": 12
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_G1_v2_1.wav",
+          "sha": "e09ff9550c6ed4b660baeaba5497040ca7add35e",
+          "size": 1300556,
+          "number": 19
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav",
+          "sha": "62c15504278f9c2dfaa0006530d34a5a3d92ecb0",
+          "size": 2740036,
+          "number": 22
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav",
+          "sha": "37655b24ac23b96a47a6bb75c091bedef6913632",
+          "size": 2558276,
+          "number": 29
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav",
+          "sha": "5ea35c7b0bf50d85195ba726380e611817f4ba9a",
+          "size": 2542000,
+          "number": 33
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav",
+          "sha": "9f89dc248404a1a1e0240035ac5fa55c89e9c9cd",
+          "size": 2240888,
+          "number": 36
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+          "sha": "0d13acd769ecdfc234c416fe859a4eda9aac2f22",
+          "size": 1445100,
+          "number": 50
+        },
+        {
+          "path": "Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav",
+          "sha": "3061198e82995900230e9ddde1138a076d8dca9f",
+          "size": 1477536,
+          "number": 53
+        }
+      ]
+    },
+    {
+      "id": 1014,
+      "name": "Валторна · сурдина",
+      "tags": "french horn mute brass медные духовые",
+      "gm": 60,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_A#1_v2_1.wav",
+          "sha": "9bed2009ef1ad61bb047ffff007e9674e5bb5c2b",
+          "size": 831072,
+          "number": 22
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_D#2_v2_1.wav",
+          "sha": "180bcb12dd3a0a91ba48f4debedac07ffa8337c4",
+          "size": 840692,
+          "number": 27
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_F2_v2_1.wav",
+          "sha": "98069bd0f4e11c92fcf60111a5241bec80ea15a5",
+          "size": 965224,
+          "number": 29
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_C3_v2_1.wav",
+          "sha": "b1f101c95251d1ee49d406b42f1fcbbf135be5e9",
+          "size": 820440,
+          "number": 36
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_G#3_v2_1.wav",
+          "sha": "db7e653fe45dff1de4c95a6e6775254d616a61ee",
+          "size": 966276,
+          "number": 44
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_A#3_v2_1.wav",
+          "sha": "b9902d63efe083c06a8ad85ca7b95eba9ddca138",
+          "size": 808200,
+          "number": 46
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_D4_v1_1.wav",
+          "sha": "30214f0dc1d1e8577b05fd6161de79cd448657b2",
+          "size": 707860,
+          "number": 50
+        },
+        {
+          "path": "Brass/F Horn/mute/MOHorn_mute_F4_v1_1.wav",
+          "sha": "e0266dd22c5d6bc387ac2c736f4747cb341e1a01",
+          "size": 752628,
+          "number": 53
+        }
+      ]
+    },
+    {
+      "id": 1015,
+      "name": "Тенор-тромбон",
+      "tags": "tenor trombone brass медные духовые",
+      "gm": 57,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_A#0_v2_1.wav",
+          "sha": "e81b27ce12cc7921533136f7c822ad66bde17b48",
+          "size": 735596,
+          "number": 10
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_C#1_v2_1.wav",
+          "sha": "232b246c39891a738c246a41685a2ed5a7c7470d",
+          "size": 790124,
+          "number": 13
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_D#1_v2_1.wav",
+          "sha": "1ed2a84fb7bb34ab7cb80dd9e60adedf3e544a2b",
+          "size": 1166532,
+          "number": 15
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_A#1_v2_1.wav",
+          "sha": "bfed422b95827132a8cd27cdf5f6bc3073dbc293",
+          "size": 1658240,
+          "number": 22
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_D2_v2_1.wav",
+          "sha": "879dbfba0ad741de2c7b34688ce7a6c763b54da2",
+          "size": 1733144,
+          "number": 26
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_F2_v2_1.wav",
+          "sha": "34359f397938e10a675d5906f21cd90392cad15b",
+          "size": 1752628,
+          "number": 29
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_C#3_v2_1.wav",
+          "sha": "8e546c8995c15c63c856099030ae45c5abbc8924",
+          "size": 1899776,
+          "number": 37
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_D#3_v2_1.wav",
+          "sha": "f328088a8745a2c01d1d39c78db9a65599f86bca",
+          "size": 2429760,
+          "number": 39
+        },
+        {
+          "path": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v2_1.wav",
+          "sha": "aad935618350cdffb0af783043d3b63e00b6092a",
+          "size": 2127892,
+          "number": 41
+        }
+      ]
+    },
+    {
+      "id": 1016,
+      "name": "Труба",
+      "tags": "trumpet brass медные духовые",
+      "gm": 56,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_F2_v3_rr1.wav",
+          "sha": "ee1895af491c7c332439dae630de17e1a83a4abd",
+          "size": 980856,
+          "number": 29
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A2_v3_rr1.wav",
+          "sha": "85310d01faf50dbd83ed4a65ac7bed50d97904e1",
+          "size": 1041256,
+          "number": 33
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_D#3_v3_rr1.wav",
+          "sha": "0b2c29a0d8744377dd839065be025a47b7bde77e",
+          "size": 1654796,
+          "number": 39
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_G3_v3_rr1.wav",
+          "sha": "a301819024fe8d1fb8cdf86f9b5d0d8121c8c073",
+          "size": 1638452,
+          "number": 43
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A#3_v3_rr1.wav",
+          "sha": "f6b2753da2ae19e4748a91b0ed412decf3973fda",
+          "size": 1667240,
+          "number": 46
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_D4_v3_rr1.wav",
+          "sha": "815560ece9f2e8d0ad6a33ba24a014345ea59814",
+          "size": 1422408,
+          "number": 50
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A4_v3_rr1.wav",
+          "sha": "bbdc0773c636c611b953ed1383f8cf1eb6b53b38",
+          "size": 1730412,
+          "number": 57
+        },
+        {
+          "path": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_C5_v3_rr1.wav",
+          "sha": "9e43868b7c7e47a8ee107c68c6072756ef0f6bc1",
+          "size": 1339832,
+          "number": 60
+        }
+      ]
+    },
+    {
+      "id": 1017,
+      "name": "Труба · Harmon",
+      "tags": "trumpet harmon mute brass сурдина медные духовые",
+      "gm": 59,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_A#2_v3_rr1.wav",
+          "sha": "f56faa2b68ad2d8423b051820ce6104afaa1526c",
+          "size": 1054124,
+          "number": 34
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_C3_v3_rr1.wav",
+          "sha": "3a9526c98636a9b629c99493fc9f493ad1ab27a4",
+          "size": 1059092,
+          "number": 36
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_D#3_v3_rr1.wav",
+          "sha": "1327865c91e16194188b70ab794076649e44b80b",
+          "size": 944328,
+          "number": 39
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_G#3_v3_rr1.wav",
+          "sha": "f7820867c8299e237d3fd423c7febcc49c604cb8",
+          "size": 1047524,
+          "number": 44
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_A#3_v3_rr1.wav",
+          "sha": "501b6c74ec9dd3d76c01bab747b12117ccc54e2c",
+          "size": 1312048,
+          "number": 46
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_D4_v3_rr1.wav",
+          "sha": "4f7d4d7e3464a930b79e976676e305deba4eb55b",
+          "size": 1239300,
+          "number": 50
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_F4_v3_rr1.wav",
+          "sha": "566757e99d7aa371cec3c4f8081dc1378c43f056",
+          "size": 1222556,
+          "number": 53
+        },
+        {
+          "path": "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_A4_v3_rr1.wav",
+          "sha": "9391555a51d531dd298e7afb0ae8b6026043cf0e",
+          "size": 895552,
+          "number": 57
+        }
+      ]
+    },
+    {
+      "id": 1018,
+      "name": "Труба · прямая сурдина",
+      "tags": "trumpet straight mute brass медные духовые",
+      "gm": 59,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_A#2_v3_rr1.wav",
+          "sha": "a0f42b26ba04a6ca0aca33bd1fe5ff02b7c0efb4",
+          "size": 1091744,
+          "number": 34
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_C3_v3_rr1.wav",
+          "sha": "bb3c6729338636cad866683ee187299c4c043d80",
+          "size": 1239120,
+          "number": 36
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_D3_v3_rr1.wav",
+          "sha": "fd7b0821e97c618d32bd65b5583a90b9b2f2017f",
+          "size": 1698620,
+          "number": 38
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_G3_v3_rr1.wav",
+          "sha": "8b3be474037b6443329ecd598ebd3fed9eedc5b5",
+          "size": 1693184,
+          "number": 43
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_A#3_v3_rr1.wav",
+          "sha": "a43365376086015ef25bb0c73a622ba2dc2d9b82",
+          "size": 1587048,
+          "number": 46
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_D4_v3_rr1.wav",
+          "sha": "5a063a3589a8dd94fc17cf56c9eab9883109f5bc",
+          "size": 1335680,
+          "number": 50
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_F4_v3_rr1.wav",
+          "sha": "9bcc1cfb3b0c77c091c6d62e38a17e8b7a89bef9",
+          "size": 1336624,
+          "number": 53
+        },
+        {
+          "path": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_A4_v3_rr1.wav",
+          "sha": "420cce95d3e3a60c56242c931b605c63bf2858e5",
+          "size": 1294152,
+          "number": 57
+        }
+      ]
+    },
+    {
+      "id": 1019,
+      "name": "Туба",
+      "tags": "tuba bass brass медные духовые",
+      "gm": 58,
+      "looped": true,
+      "files": [
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_F0_v1_rr1_Mid.wav",
+          "sha": "37e4efffdbe853674f4e351c2b8bf74d1b11df42",
+          "size": 701860,
+          "number": 5
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_A#0_v2_rr1_Mid.wav",
+          "sha": "3a917152f57e9348c9dbbfaa3e072647bd76c5f7",
+          "size": 1313980,
+          "number": 10
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_D#1_v2_rr1_Mid.wav",
+          "sha": "05b0d63ed94c2e597e954e94560b9ee8e7734769",
+          "size": 1125736,
+          "number": 15
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_F1_v2_rr1_Mid.wav",
+          "sha": "f27dc8f1744b21398611c102dbfea93f16ef5683",
+          "size": 1166700,
+          "number": 17
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_D2_v2_rr1_Mid.wav",
+          "sha": "7a41908c8cfefea0f379f67857639f067f27879d",
+          "size": 2161496,
+          "number": 26
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_F2_v2_rr1_Mid.wav",
+          "sha": "21cb8dd2903fb4dc30911222417ca4168cc003c7",
+          "size": 2065304,
+          "number": 29
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_A#2_v2_rr1_Mid.wav",
+          "sha": "917db331de98546d72391faa46f6453375778397",
+          "size": 1726720,
+          "number": 34
+        },
+        {
+          "path": "Brass/Tuba/sus/Tuba3_sus_D3_v1_rr1_Mid.wav",
+          "sha": "0376412b204d1bdb841d36bf4d9a1030f6b9cda0",
+          "size": 1692716,
+          "number": 38
+        }
+      ]
+    },
+    {
+      "id": 1020,
+      "name": "Фагот",
+      "tags": "bassoon reed woodwind деревянные духовые",
+      "gm": 70,
+      "looped": true,
+      "files": [
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_A#0_v2_1.wav",
+          "sha": "40be07cae85c8038a0bc2790f55391ba05bfd9ca",
+          "size": 1277208,
+          "number": 10
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_F1_v2_1.wav",
+          "sha": "6b6c81a47d6e77853dd711a471e97ee631ae7f78",
+          "size": 1418740,
+          "number": 17
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_A1_v2_1.wav",
+          "sha": "1c0cbd04167c64567abd3e292c2ba20602f22cea",
+          "size": 1272168,
+          "number": 21
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_A#1_v2_1.wav",
+          "sha": "d216c128e16b6e82e203e65cb3e5374873125b95",
+          "size": 1139172,
+          "number": 22
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_G2_v2_1.wav",
+          "sha": "95a39a3c70c033e7167792f0e9d7f592a252044f",
+          "size": 1273248,
+          "number": 31
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_D#3_v2_1.wav",
+          "sha": "567d185f861d30cde23a3843f86fc907cf130720",
+          "size": 1111204,
+          "number": 39
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_G#3_v2_1.wav",
+          "sha": "c88e1744e0298c353479a08c607fe13469cef2b6",
+          "size": 1271796,
+          "number": 44
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_A3_v2_1.wav",
+          "sha": "b0056a9582d14d97ca93d3c0b3b67637ad444bfe",
+          "size": 1711380,
+          "number": 45
+        },
+        {
+          "path": "Woodwinds/Bassoon/sus/PSBassoon_D#4_v2_1.wav",
+          "sha": "1302bf15411e3bc017686c9094c6bfa1563ed176",
+          "size": 1304912,
+          "number": 51
+        }
+      ]
+    },
+    {
+      "id": 1021,
+      "name": "Кларнет",
+      "tags": "clarinet reed woodwind деревянные духовые",
+      "gm": 71,
+      "looped": true,
+      "files": [
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_D2_v2_rr1_sum.wav",
+          "sha": "e435f825232aff390c93e0462d9e93e9e488d7ed",
+          "size": 1689164,
+          "number": 26
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_F2_v2_rr1_sum.wav",
+          "sha": "090db5da13fb0ec67673b6a656887644c923d341",
+          "size": 1835164,
+          "number": 29
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#2_v2_rr1_sum.wav",
+          "sha": "4ab307dd0c82ce0900eb7439bdb8d0a1008d4034",
+          "size": 1909388,
+          "number": 34
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_F3_v2_rr1_sum.wav",
+          "sha": "1a445b0610a060c571574916d140344fc60922b2",
+          "size": 2069572,
+          "number": 41
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v2_rr1_sum.wav",
+          "sha": "c80415402c31b050eb51796e17fba541a24a57a0",
+          "size": 1791140,
+          "number": 46
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v2_rr1_sum.wav",
+          "sha": "9efaf747591d3c39b7b6e87a077963a1ac71ae45",
+          "size": 2047596,
+          "number": 50
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v2_rr1_sum.wav",
+          "sha": "4250227b229f8f94ea73ecb3ff4e996bfa1cf91b",
+          "size": 1823220,
+          "number": 58
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_D5_v2_rr1_sum.wav",
+          "sha": "d2c1fa23c73a15d50b581b6f83aa9e56e7e01a0c",
+          "size": 1772224,
+          "number": 62
+        },
+        {
+          "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_F#5_v2_rr1_sum.wav",
+          "sha": "5e103799bb30ef1afa405511230c852b942a9d7c",
+          "size": 1252444,
+          "number": 66
+        }
+      ]
+    },
+    {
+      "id": 1022,
+      "name": "Флейта",
+      "tags": "flute woodwind деревянные духовые",
+      "gm": 73,
+      "looped": true,
+      "files": [
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_C3_v3_1.wav",
+          "sha": "18b1fa490327f38057a2edbaca4f000cffbf633d",
+          "size": 2729730,
+          "number": 36
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_E3_v3_1.wav",
+          "sha": "66390898fca3d96f65bbc2bffd26c55af56db11e",
+          "size": 2814822,
+          "number": 40
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_A3_v3_1.wav",
+          "sha": "75a6dbb605779e3eaef2a265b6857142211a5837",
+          "size": 2765718,
+          "number": 45
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_C4_v3_1.wav",
+          "sha": "850db1f598b5ba7a88ec2f929f8b832fb83cdd66",
+          "size": 2539512,
+          "number": 48
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_E4_v3_1.wav",
+          "sha": "67357c844a8c88034431d83438bd8ddea729e805",
+          "size": 2449278,
+          "number": 52
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_C5_v2_1.wav",
+          "sha": "c781084689262db0267e3b888ac9a9244f32dbd7",
+          "size": 2382720,
+          "number": 60
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_E5_v2_1.wav",
+          "sha": "cc70b43ccea6a87ac5677483c206b7905d510874",
+          "size": 2121246,
+          "number": 64
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_A5_v3_1.wav",
+          "sha": "cbcfcd8aef190cf811e141bf9c602953a4c2d935",
+          "size": 2100774,
+          "number": 69
+        },
+        {
+          "path": "Woodwinds/Flute/susNV/LDFlute_susNV_C6_v1_1.wav",
+          "sha": "8b69c3cd65834619ad9c1389b3c9f8d50fab15f5",
+          "size": 1618152,
+          "number": 72
+        }
+      ]
+    },
+    {
+      "id": 1023,
+      "name": "Гобой",
+      "tags": "oboe reed woodwind деревянные духовые",
+      "gm": 68,
+      "looped": true,
+      "files": [
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_A#2_v3_Main.wav",
+          "sha": "46e3ba91c7ed6e5f0e952e1c57738e91bd8dfbb1",
+          "size": 2377080,
+          "number": 34
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_D3_v3_Main.wav",
+          "sha": "807d1b60150381bcbbfa7adba01f6c9d1d9e56f2",
+          "size": 2219916,
+          "number": 38
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_F3_v3_Main.wav",
+          "sha": "2024bd3888a256f86d7b9c1fdf7f06fc0877135e",
+          "size": 1717152,
+          "number": 41
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_A#3_v3_Main.wav",
+          "sha": "a647e2253125834b891e8eedb594a3902c8a1def",
+          "size": 1793592,
+          "number": 46
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_D4_v3_Main.wav",
+          "sha": "c2d464efea3547555666a781f4873c7f80dd1393",
+          "size": 1699340,
+          "number": 50
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_F4_v3_Main.wav",
+          "sha": "4f2c0ca39a4604d8493367eaf953e8756bc0bf90",
+          "size": 1452368,
+          "number": 53
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_A#4_v3_Main.wav",
+          "sha": "d41287e7cd6043ce9081ff49dd03c6e4ddc6730d",
+          "size": 1546676,
+          "number": 58
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_D5_v3_Main.wav",
+          "sha": "9374b432947c30aa361dafae72ea0ef9b1cc730b",
+          "size": 1650952,
+          "number": 62
+        },
+        {
+          "path": "Woodwinds/Oboe/Sus/Oboe_Sus_F5_v3_Main.wav",
+          "sha": "55038a3b147179cef644aa58b390160ed37dcee5",
+          "size": 1722672,
+          "number": 65
+        }
+      ]
+    },
+    {
+      "id": 1024,
+      "name": "Флейта-пикколо",
+      "tags": "piccolo flute woodwind деревянные духовые",
+      "gm": 72,
+      "looped": true,
+      "files": [
+        {
+          "path": "Woodwinds/Piccolo/Sus/piccolo_G4_sustain1.wav",
+          "sha": "e2f56b2c8691ccda1d60a2f0eeff73dd7bf23e32",
+          "size": 1951040,
+          "number": 55
+        },
+        {
+          "path": "Woodwinds/Piccolo/Sus/piccolo_C5_sustain1.wav",
+          "sha": "512edafd9a2c4825dad35a887eb742bdd161f9b9",
+          "size": 2219690,
+          "number": 60
+        },
+        {
+          "path": "Woodwinds/Piccolo/Sus/piccolo_G5_sustain1.wav",
+          "sha": "302dc7f46b3d9d5bb6de189c05333cd19885c131",
+          "size": 2246120,
+          "number": 67
+        },
+        {
+          "path": "Woodwinds/Piccolo/Sus/piccolo_C6_sustain1.wav",
+          "sha": "e6b815988705c811e736ecdc00c252195cae7521",
+          "size": 3309242,
+          "number": 72
+        },
+        {
+          "path": "Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav",
+          "sha": "9509e21a166a0d6ccef2cb5841817685f7c86123",
+          "size": 2139986,
+          "number": 79
+        }
+      ]
+    }
+  ]
+}

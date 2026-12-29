@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Lada</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="topsection projectHead">
+    <strong class="logo" title="Lada by Mar Zinger"><svg width="26" height="28" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.5"><path d="M3 16v8M10 8v12M17 4v12M24 8v4"/></svg>Lada</strong>
+    <div class="divide"></div>
+    <button id="project" title="Проект и версии" class="withText"><span id="title"></span><i data-icon="down"></i></button>
+    <button id="undo" data-icon="undo" title="Отменить · ⌘Z"></button>
+    <button id="redo" data-icon="redo" title="Повторить · ⇧⌘Z"></button>
+  </div>
+  <div class="topsection transport">
+    <button id="stop" data-icon="stop" title="Стоп и в начало · Enter"></button>
+    <button id="play" data-icon="play" title="Играть / пауза · Пробел&#10;Выделение соло · ⇧Пробел&#10;В миксе · ⌥⇧Пробел"></button>
+    <button id="loop" data-icon="loop" title="Повтор · L"></button>
+    <button id="record" data-icon="record" title="Запись с клавиатуры"></button>
+    <button id="pulse" data-icon="pulse" title="Тональный метроном" aria-label="Тональный метроном" aria-pressed="false"></button>
+    <button id="goTo" class="readout" title="Перейти к такту, тику или ноте · ⌘K" aria-label="Перейти к позиции"><span id="position">001.1.1</span><span id="clock">00:00.0</span></button>
+    <div class="divide"></div>
+    <div class="tempo"><input type="number" required min="20" max="400" step="any" id="bpm" title="Темп" aria-label="Темп, BPM"><button id="tempoMap" title="Карта темпа · ⌥T" aria-label="Карта темпа">BPM</button></div>
+    <button id="meter" class="number" title="Размер, длина и настройки проекта">4/4</button>
+  </div>
+  <div class="topsection fileTools">
+    <button id="mixer" aria-label="Микшер" title="Микшер · ⇧M" class="withText"><i data-icon="volume"></i><span id="vu"><b></b><b></b></span></button>
+    <button id="save" data-icon="save" title="Сохранить копию проекта · ⌘S"></button>
+    <button id="export" class="withText action" title="Экспортировать · ⇧⌘E"><i data-icon="export"></i>Экспорт</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="strip"><h2>Дорожки <span id="trackCount"></span></h2><button id="arrange" data-icon="arrange" title="Разделы и дорожки · ⇧F"></button><button id="addTrack" data-icon="plus" title="Добавить дорожку"></button></div>
+    <div id="tracks"></div>
+    <section id="channel">
+      <div class="row"><h3 id="channelName"></h3><button data-icon="wave" id="timbre" title="Изменить звучание инструмента · ⇧T"></button><button data-icon="settings" id="editTrack" title="Настройки дорожки"></button></div>
+      <button id="choose" title="Выбрать инструмент · ⇧I"><span id="patchMark"></span><span class="patchText"><b></b><small></small></span><i data-icon="right"></i></button>
+      <div class="ctl"><label for="gain">Громкость</label><input id="gain" type="range" min="0" max="150"><output id="gainO"></output></div>
+      <div class="ctl"><label for="pan">Панорама</label><input id="pan" type="range" min="-100" max="100"><output id="panO"></output></div>
+    </section>
+    <div class="services">
+      <button class="withText" id="sound" title="Банк WAV и обмен с ChatGPT Sound"><i data-icon="wave"></i>Sound</button>
+      <button id="wireButton" data-icon="duplex" hidden aria-label="Управление живым обменом" title="Живой обмен звуком по MCP"></button>
+      <button class="withText" id="mcp" title="Подключить агента по MCP"><i data-icon="plug"></i>MCP</button>
+    </div>
+  </aside>
+  <section id="editor">
+    <div class="strip toolbar">
+      <div class="group" id="tools">
+        <button data-tool="draw" data-icon="pencil" title="Рисовать · 1"></button>
+        <button data-tool="select" data-icon="select" title="Выделить · 2"></button>
+        <button data-tool="erase" data-icon="erase" title="Стереть · 3"></button>
+        <button data-tool="hand" data-icon="hand" title="Перемещать сетку · 4"></button>
+        <button data-tool="contour" data-icon="contour" title="Линия мелодии · 5. Проведите слева направо"></button>
+      </div>
+      <label class="gridControl" title="Шаг сетки"><i data-icon="grid"></i>
+        <select id="grid" aria-label="Шаг сетки">
+          <option value="960">1/4</option><option value="640">1/4 T</option><option value="480">1/8</option><option value="320">1/8 T</option>
+          <option value="240" selected>1/16</option><option value="192">1/20</option><option value="160">1/16 T</option><option value="120">1/32</option><option value="96">1/40</option><option value="60">1/64</option><option value="1">Свободно</option>
+        </select>
+      </label>
+      <div class="divide"></div>
+      <button class="withText" id="tuning" title="Строй и точность интервалов"><i data-icon="steps"></i><b></b><i data-icon="down"></i></button>
+      <button class="withText" id="scale" title="Лад и тоника"><span></span><i data-icon="down"></i></button>
+      <button id="fold" data-icon="fold" title="Свернуть сетку · F. Сетка и клавиши · ⌥F или правая кнопка"></button>
+      <button id="stepEntry" data-icon="note" title="Пошаговый ввод с клавиатуры · D"></button>
+      <button id="playKeys" data-icon="keys" title="Игровая клавиатура · клавиша слева от 1" aria-controls="keyDock" aria-pressed="false"></button>
+      <div class="spacer"></div>
+      <button id="ghosts" data-icon="layers" title="Ноты остальных дорожек · G"></button>
+      <button id="intervals" data-icon="intervals" title="Карта созвучий · ⌥J" aria-label="Карта созвучий" aria-pressed="false" aria-controls="intervalBar"></button>
+      <button id="follow" data-icon="follow" title="Следить за воспроизведением"></button>
+      <div class="divide"></div>
+      <button id="zoomOut" data-icon="minus" title="Уменьшить по времени"></button>
+      <button id="fit" data-icon="fit" title="Показать ноты дорожки · 0"></button>
+      <button id="zoomIn" data-icon="plus" title="Увеличить по времени"></button>
+      <button id="more" data-icon="more" title="Действия с нотами"></button>
+    </div>
+    <div id="intervalBar" hidden>
+      <select id="intervalSource" title="Опора для карты созвучий" aria-label="Опора для карты созвучий"></select>
+      <button id="intervalPin" data-icon="pin" title="Закрепить ступень первой выбранной ноты как опору" aria-label="Закрепить выбранную ступень"></button>
+      <select id="intervalPrime" title="Какие простые множители допускаются в отношениях частот" aria-label="Предел простых множителей">
+        <option value="3">До 3</option><option value="5">До 5</option><option value="7" selected>До 7</option>
+        <option value="11">До 11</option><option value="13">До 13</option>
+      </select>
+      <span id="intervalInfo"></span>
+      <button class="withText" id="intervalListen" aria-pressed="false" title="Слушать ступени вместе с опорой по щелчку на сетке. Вернуться к правке · Escape"><i data-icon="volume"></i>Слушать</button>
+      <button id="intervalClose" data-icon="close" title="Скрыть карту · ⌥J" aria-label="Скрыть карту созвучий"></button>
+    </div>
+    <div id="canvasArea">
+      <canvas id="roll" tabindex="0" role="application" aria-label="Редактор нот. Стрелки перемещают выделенные ноты, клавиша вопроса открывает справку."></canvas>
+      <div id="playLights" aria-hidden="true"></div>
+      <div id="playhead"></div>
+      <div id="rendering" hidden>
+        <div><span id="jobTitle" role="status"></span><progress id="jobProgress" value="0" max="100" aria-label="Ход экспорта"></progress></div>
+        <button id="cancelExport" data-icon="close" title="Остановить экспорт"></button>
+      </div>
+      <div id="hint" hidden></div>
+    </div>
+    <div id="keyDock" hidden>
+      <div id="keyControls">
+        <div class="row"><h3 id="keyTitle">Клавиши</h3><button data-icon="close" id="hideKeys" title="Скрыть клавиатуру"></button></div>
+        <select id="keyLayout" aria-label="Раскладка клавиш">
+          <option value="auto">Автоподбор</option>
+          <option value="steps">Все ступени</option>
+          <option value="scale">По ладу</option>
+          <option value="fourth">По квартам</option>
+          <option value="fifth">По квинтам</option>
+          <option value="third">По терциям</option>
+          <option value="custom">Свои интервалы</option>
+        </select>
+        <button id="keyAxes" class="number" title="Интервалы между соседними клавишами. Нажмите для настройки"></button>
+        <div id="keyShifts">
+          <button data-octave="-1" aria-label="Октавой ниже" title="Октавой ниже · [">«</button>
+          <button data-steps="-1" title="Ниже · −">−</button>
+          <button id="keyOrigin" title="Вернуть исходный регистр"></button>
+          <button data-steps="1" title="Выше · =">+</button>
+          <button data-octave="1" aria-label="Октавой выше" title="Октавой выше · ]">»</button>
+        </div>
+        <small id="keyReadout"></small>
+      </div>
+      <div id="keyBoard" role="group" aria-label="Клавиши мелодии"></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="saveState"><i data-icon="check"></i><span id="saved">Автосохранение</span></div>
+  <button id="noteInfo" title="Параметры нот · двойной щелчок по ноте">Нет выделения</button>
+  <button id="playPick" class="withText" aria-label="Слушать выбранные ноты" title="Выбранные ноты · ⇧Пробел&#10;В миксе · ⌥⇧Пробел&#10;Повтор соло · ⌥L" hidden><i data-icon="play"></i>Слушать</button>
+  <button id="bend" class="withText" title="Высота, давление и яркость внутри ноты · H" hidden><i data-icon="curve"></i>Кривые</button>
+  <button id="harmony" class="withText" title="Подобрать созвучия · J" hidden><i data-icon="layers"></i>Созвучия</button>
+  <span id="hover" class="number"></span>
+  <span id="playingPitch" class="number"></span>
+  <div class="spacer"></div>
+  <span id="stepSize"></span>
+  <button id="analyze" class="withText" title="Интервалы и сравнение строев"><i data-icon="chart"></i>Анализ</button>
+  <button id="commands" data-icon="search" aria-label="Найти команду или перейти" title="Найти команду, метку, дорожку или ноту · ⌘K"></button>
+  <select id="language" title="English / Русский" aria-label="Language / Язык"><option value="en">EN</option><option value="ru">RU</option></select>
+  <button id="help" data-icon="help" title="Справка и клавиши · ? · Руководство с поиском · ⌘F"></button>
+</footer>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog" aria-labelledby="modalName">
+  <div class="dialogHead"><h2 id="modalName"></h2><div class="spacer"></div><button hidden id="wireHead" title="Прекратить обмен звуком · ⌥Esc">Отключить звук MCP</button><button id="closeDialog" data-icon="close" title="Закрыть · Esc"></button></div>
+  <div id="dialogBody"></div>
+</dialog>
+<script>/*EDITOR*/</script>
+</body></html>

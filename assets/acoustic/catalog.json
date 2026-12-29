@@ -1,0 +1,3106 @@
+[
+  {
+    "gm": 0,
+    "id": 1001,
+    "name": "Пианино № 1",
+    "tags": "keys upright piano клавиши фортепиано",
+    "zones": [
+      {
+        "gain": 0.9092457294464111,
+        "offset": 0,
+        "quality": 0.8049,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-d61c9698c4c1cf306b7e440ead630a6f3495680e",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 32.55875
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7422027587890625,
+        "offset": 332160,
+        "quality": 0.9091,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-1aca0fb64ba6c1bb477f4c46bb3a6dddf84d09f3",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 48.834823
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.6810455918312073,
+        "offset": 664320,
+        "quality": 0.9661,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-67c55237469793ee90fa9dd6457fd51a714f9fe1",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 65.244794
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.6407669186592102,
+        "offset": 996480,
+        "quality": 0.9826,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-7afcc4d73739bbc52ed313a0f21dae36970039b2",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 98.343643
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.781335711479187,
+        "offset": 1328640,
+        "quality": 0.9957,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-622047ce32400cd99c0193f245955e3572d85a1b",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 131.03997
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.5364130139350891,
+        "offset": 1660800,
+        "quality": 0.9962,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-85581601bc6c00f010fdffc7ac24ea53c4a19147",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 196.546745
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.6318861842155457,
+        "offset": 1992960,
+        "quality": 0.9986,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-99c511c4d2d3fd91b68cdf530fa043e2b03f076f",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 261.304804
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 1.0,
+        "offset": 2325120,
+        "quality": 0.981,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-b6727511ac816dd81e2e4f2dcc4d1c7b3349efcd",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 393.952106
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.857557475566864,
+        "offset": 2657280,
+        "quality": 0.9938,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-b0079bd7ec568998e65df839d5387fb56e264b7d",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 524.847255
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.8014745712280273,
+        "offset": 2989440,
+        "quality": 0.9872,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-b6e139fb26fa6b67ca931c5db8ad60d8beb075a8",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 786.217738
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8252223134040833,
+        "offset": 3321600,
+        "quality": 0.9924,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-2c3af039f8bcf9ead897dbb46f158fe6330088dd",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 1049.996563
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7124069929122925,
+        "offset": 3653760,
+        "quality": 0.9874,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-81108c59a76bee0a6e890e0e110e42edd1d29aa2",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 1571.266534
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.9498902559280396,
+        "offset": 3985920,
+        "quality": 0.9783,
+        "sample": {
+          "frames": 126124,
+          "key": "vsco1-bdadd24805e085c03f6f6323dd03b464dc5a9181",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 2104.579251
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 1.0,
+        "offset": 4238168,
+        "quality": 0.9642,
+        "sample": {
+          "frames": 99295,
+          "key": "vsco1-ccd334879367a96ef88f239a05a6b14167055eb1",
+          "looped": false,
+          "name": "Пианино № 1",
+          "root_hz": 3136.15747
+        },
+        "source_skip": 0
+      }
+    ]
+  },
+  {
+    "gm": 3,
+    "id": 1002,
+    "name": "Механическое пианино",
+    "tags": "player piano upright клавиши фортепиано",
+    "zones": [
+      {
+        "gain": 1.0,
+        "offset": 4436758,
+        "quality": 0.7665,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-6506b03a6d64c8c9b6d0050d6217bf0e65f6e364",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 27.754427
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7039021849632263,
+        "offset": 4768918,
+        "quality": 0.9709,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-00abb8cca2df2b97fd3d945c4fdef29259081e17",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 43.864722
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7082826495170593,
+        "offset": 5101078,
+        "quality": 0.9884,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-ab13066d1f089f86fed417c7b887d6104e573574",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 68.971414
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7320348620414734,
+        "offset": 5433238,
+        "quality": 0.9972,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-fd035ea95dc49897c9be8627b8124b73c56221db",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 109.616001
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.651469886302948,
+        "offset": 5765398,
+        "quality": 0.9973,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-a2fc6927cb562424c17b213e4cb47353d65e9cc5",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 174.618547
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7825726270675659,
+        "offset": 6097558,
+        "quality": 0.9975,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-e6027651b23024f343a8eb7823f32b49742a35fe",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 277.465617
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.4659245014190674,
+        "offset": 6429718,
+        "quality": 0.9988,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-77f7bc50e751c377f8e3db7c88c14861395d1288",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 440.404757
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.9666391611099243,
+        "offset": 6761878,
+        "quality": 0.9905,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-3a9f1381ca8a1a35ac4acdbf0d954e6aeb507dea",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 700.096148
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 1.0,
+        "offset": 7094038,
+        "quality": 0.9655,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-e49d0ae70c0419e9e7dfa1a6ae94acd2731b4291",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 1115.600439
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8862637281417847,
+        "offset": 7426198,
+        "quality": 0.9281,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-b539c687d7f6055868ea1e3b4bac868a8ed18e21",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 1774.909444
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 1.0,
+        "offset": 7758358,
+        "quality": 0.9131,
+        "sample": {
+          "frames": 121036,
+          "key": "vsco1-7bc2a9a79148886286c946ce155b6651020ec5f7",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 2871.631558
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 1.0,
+        "offset": 8000430,
+        "quality": 0.8934,
+        "sample": {
+          "frames": 26328,
+          "key": "vsco1-6a629d05c65f076b4b01602b67392d9f3b699261",
+          "looped": false,
+          "name": "Механическое пианино",
+          "root_hz": 4310.836836
+        },
+        "source_skip": 72
+      }
+    ]
+  },
+  {
+    "gm": 19,
+    "id": 1003,
+    "name": "Орган · тихий",
+    "tags": "organ quiet soft клавиши",
+    "zones": [
+      {
+        "gain": 1.180835247039795,
+        "offset": 8053086,
+        "quality": 0.9762,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-674ed832a1540ba7c881fa6e8a584c4a324bdcc4",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 65.298161
+        },
+        "source_skip": 7272
+      },
+      {
+        "gain": 1.0,
+        "offset": 8317086,
+        "quality": 0.962,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a10aa0b3fd0916b79eb8d402e69bb4477eaeac56",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 93.271876
+        },
+        "source_skip": 3672
+      },
+      {
+        "gain": 0.5007460713386536,
+        "offset": 8581086,
+        "quality": 0.9978,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-2dc720c4f80f912ede3f3ac138b1f40e0215c450",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 130.925613
+        },
+        "source_skip": 3192
+      },
+      {
+        "gain": 0.32924550771713257,
+        "offset": 8845086,
+        "quality": 0.9995,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-91c47ef85751aba62d6c8fb4477b19c727b9ebe2",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 185.539889
+        },
+        "source_skip": 2952
+      },
+      {
+        "gain": 0.46657493710517883,
+        "offset": 9109086,
+        "quality": 0.998,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-862175f3f2ad7da84ba00509bbc63b1e72227d1a",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 262.039986
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.4244575500488281,
+        "offset": 9373086,
+        "quality": 0.9995,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-ec0d00048c2187e2e09a3fb6f9a1a289cabb722b",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 370.056786
+        },
+        "source_skip": 2712
+      },
+      {
+        "gain": 0.864213228225708,
+        "offset": 9637086,
+        "quality": 0.9979,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-aaf898acca4946752d6ef5ddde411638fa28784d",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 522.177921
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.6821286678314209,
+        "offset": 9901086,
+        "quality": 0.997,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-086356ba6c497000ab3ad5746bfe322ce68821c1",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 739.788846
+        },
+        "source_skip": 1992
+      },
+      {
+        "gain": 0.4222445487976074,
+        "offset": 10165086,
+        "quality": 0.9992,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9c70ecaec5c14162da761be5c089fad1075db374",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 1044.528723
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.5176413059234619,
+        "offset": 10429086,
+        "quality": 0.9951,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0d2722382f3f31520f74b01d4e060fbb78435306",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 1476.808939
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.6111904382705688,
+        "offset": 10693086,
+        "quality": 0.9936,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4b75ea114f83eebe6fb21d4efe49a83a8f56ae01",
+          "looped": true,
+          "name": "Орган · тихий",
+          "root_hz": 2091.226154
+        },
+        "source_skip": 1992
+      }
+    ]
+  },
+  {
+    "gm": 19,
+    "id": 1004,
+    "name": "Орган · открытый",
+    "tags": "organ open loud клавиши",
+    "zones": [
+      {
+        "gain": 0.8998081088066101,
+        "offset": 10957086,
+        "quality": 0.9048,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0f3273e6fd11feafc1ac940a21a4e3758e2d44c9",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 32.735058
+        },
+        "source_skip": 2952
+      },
+      {
+        "gain": 0.8955793380737305,
+        "offset": 11221086,
+        "quality": 0.9554,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-fca6a7ac9c081fd2ecb7eab6319bd0d4f6762877",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 46.307264
+        },
+        "source_skip": 2712
+      },
+      {
+        "gain": 1.0192772150039673,
+        "offset": 11485086,
+        "quality": 0.984,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0d68a094fbfbce26e0334c6286106c7aa3f468b8",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 65.501699
+        },
+        "source_skip": 2712
+      },
+      {
+        "gain": 0.7925382852554321,
+        "offset": 11749086,
+        "quality": 0.9782,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-7f08f09b1afba404569f415040767aea84fe7038",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 92.606009
+        },
+        "source_skip": 2472
+      },
+      {
+        "gain": 0.6873663663864136,
+        "offset": 12013086,
+        "quality": 0.9965,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-66755890efd10ee015f7972de4e3cd7c22ee3a69",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 130.710484
+        },
+        "source_skip": 2952
+      },
+      {
+        "gain": 0.6768872737884521,
+        "offset": 12277086,
+        "quality": 0.9949,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-b5573c0e706b03087e7f5d68087f0bbebffe44e2",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 184.921807
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.8379464745521545,
+        "offset": 12541086,
+        "quality": 0.9968,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e1edb88fdb776827136e0c72cd37c1ea5f931cec",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 261.390309
+        },
+        "source_skip": 2712
+      },
+      {
+        "gain": 0.7575148344039917,
+        "offset": 12805086,
+        "quality": 0.9925,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1d5ef04f7b98a6d61dd4dc3932e7800b0f7d6aea",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 369.946389
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.8012661337852478,
+        "offset": 13069086,
+        "quality": 0.9819,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0acea8ad636b504e970fbe6df4c434ad24fce7f3",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 523.086404
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.7413959503173828,
+        "offset": 13333086,
+        "quality": 0.9912,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-b945af66d23632766a9662204976a99e5234d5c4",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 739.615369
+        },
+        "source_skip": 2472
+      },
+      {
+        "gain": 0.7200096845626831,
+        "offset": 13597086,
+        "quality": 0.987,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a8313968e2d65d70934f1c58a4bb221bc80300e6",
+          "looped": true,
+          "name": "Орган · открытый",
+          "root_hz": 1043.221557
+        },
+        "source_skip": 2232
+      }
+    ]
+  },
+  {
+    "gm": 46,
+    "id": 1005,
+    "name": "Концертная арфа",
+    "tags": "harp pluck strings щипок струны",
+    "zones": [
+      {
+        "gain": 0.7056493163108826,
+        "offset": 13861086,
+        "quality": 0.9591,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-483714bd64ecf4947fe70d0ae0da6f2292c958f2",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 40.848079
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.7318132519721985,
+        "offset": 14193246,
+        "quality": 0.996,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-bb26292fd8b4d4d7f95703c69667c8f2234eebc8",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 61.23851
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.7489233016967773,
+        "offset": 14525406,
+        "quality": 0.9893,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-03c3ce65453dc79a0b36805126b57574ff7dc654",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 86.956544
+        },
+        "source_skip": 1272
+      },
+      {
+        "gain": 0.5659030079841614,
+        "offset": 14857566,
+        "quality": 0.9989,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-20e91e167e86132bb16601f682c90444779d8a23",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 130.624186
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.6358916759490967,
+        "offset": 15189726,
+        "quality": 0.998,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-a2f7fcc2bce81d039d9c0c529a94159f589f36e1",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 195.180802
+        },
+        "source_skip": 2952
+      },
+      {
+        "gain": 0.6643606424331665,
+        "offset": 15521886,
+        "quality": 0.9995,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-342eec5072e2c0a7fb7cb03b6f5b46d84ed6ac69",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 291.605303
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.9382529258728027,
+        "offset": 15854046,
+        "quality": 0.9949,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-acbece38a84e886cb5516e0f29d6ff5d38900fe1",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 437.57499
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.6170072555541992,
+        "offset": 16186206,
+        "quality": 0.9977,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-20675907d698db011d0c8bc72cf9af4e7a1ac971",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 654.858264
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.5861656069755554,
+        "offset": 16518366,
+        "quality": 0.9973,
+        "sample": {
+          "frames": 86808,
+          "key": "vsco1-2d2689e8ca023cd685ed5a29161f3d641f109da9",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 983.20111
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 1.0,
+        "offset": 16691982,
+        "quality": 0.9929,
+        "sample": {
+          "frames": 51048,
+          "key": "vsco1-5d80932f790a28c088fab5dc2727c01ef2a130fc",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 1392.039859
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 1.0,
+        "offset": 16794078,
+        "quality": 0.9855,
+        "sample": {
+          "frames": 30408,
+          "key": "vsco1-d350ad472b663c9c239802f10228cd0073cf698d",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 1963.321233
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 1.0,
+        "offset": 16854894,
+        "quality": 0.9744,
+        "sample": {
+          "frames": 18888,
+          "key": "vsco1-2451907b2acc4cdf9b371111c760abc9bb866926",
+          "looped": false,
+          "name": "Концертная арфа",
+          "root_hz": 2746.501747
+        },
+        "source_skip": 1512
+      }
+    ]
+  },
+  {
+    "gm": 43,
+    "id": 1006,
+    "name": "Контрабас · смычок",
+    "tags": "double bass contrabass arco solo струны",
+    "zones": [
+      {
+        "gain": 0.8291775584220886,
+        "offset": 16892670,
+        "quality": 0.9693,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-755166d7fa032b814274c2eb48f927069c20f03d",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 41.202634
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.736254096031189,
+        "offset": 17156670,
+        "quality": 0.9755,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-d6a91ce81864ed75338f79038c55c57fd18d48bc",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 48.97641
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.4804348349571228,
+        "offset": 17420670,
+        "quality": 0.988,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-938d98f61c6df3573658c7b1ebfaddc3643b29ee",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 58.228684
+        },
+        "source_skip": 1992
+      },
+      {
+        "gain": 0.5695212483406067,
+        "offset": 17684670,
+        "quality": 0.9846,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-249f36163d2073c10a9085072324ac90c427641d",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 73.354764
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.6734243631362915,
+        "offset": 17948670,
+        "quality": 0.9891,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bfb7197f57602935e10486ad753a4bc20220bb2e",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 82.37768
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5094338655471802,
+        "offset": 18212670,
+        "quality": 0.9992,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-6142b5a07c12982809119348f2633bc57ff8c400",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 103.783304
+        },
+        "source_skip": 2472
+      },
+      {
+        "gain": 0.8529908657073975,
+        "offset": 18476670,
+        "quality": 0.9889,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-2e6da6b6e76e5eb396bf7203f847413f344202cf",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 138.471314
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.6491866707801819,
+        "offset": 18740670,
+        "quality": 0.9839,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-458b973c82eb8d06aa8df74744c388e9571aa324",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 164.804499
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5021461248397827,
+        "offset": 19004670,
+        "quality": 0.9908,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-ffc3f8d81a8d551a7caa650d75b7ff45b27870c6",
+          "looped": true,
+          "name": "Контрабас · смычок",
+          "root_hz": 246.311825
+        },
+        "source_skip": 2472
+      }
+    ]
+  },
+  {
+    "gm": 45,
+    "id": 1007,
+    "name": "Контрабас · пиццикато",
+    "tags": "double bass contrabass pizzicato solo щипок",
+    "zones": [
+      {
+        "gain": 0.7770621180534363,
+        "offset": 19268670,
+        "quality": 0.9072,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-3258f6728cacc74c5ad6addadaa8a61cbb9d57cd",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 41.123876
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.6044154167175293,
+        "offset": 19600830,
+        "quality": 0.9212,
+        "sample": {
+          "frames": 134160,
+          "key": "vsco1-219542998cac263bb0b5bd03ab02fd6bbdcb3d21",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 49.040652
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.5929886698722839,
+        "offset": 19869150,
+        "quality": 0.9855,
+        "sample": {
+          "frames": 81120,
+          "key": "vsco1-b5525c15a77e1871feb42f70cc17a6650aee4355",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 58.393965
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.4279429614543915,
+        "offset": 20031390,
+        "quality": 0.9906,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-623693ad1479a3e1da230fe62b8d012406412d86",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 73.535817
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7735955119132996,
+        "offset": 20363550,
+        "quality": 0.9231,
+        "sample": {
+          "frames": 104400,
+          "key": "vsco1-1cada4277b16b2eb8b240d4a6da4bbd3aca989a0",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 82.298074
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.44542455673217773,
+        "offset": 20572350,
+        "quality": 0.9556,
+        "sample": {
+          "frames": 110640,
+          "key": "vsco1-1b3774619e9ae958177bc6bd4429d32fbef0c0c8",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 104.49903
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.711083710193634,
+        "offset": 20793630,
+        "quality": 0.769,
+        "sample": {
+          "frames": 102720,
+          "key": "vsco1-16b7ca596182a49fe693b81ed925df8d2fc1be59",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 138.56875
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7755192518234253,
+        "offset": 20999070,
+        "quality": 0.905,
+        "sample": {
+          "frames": 94560,
+          "key": "vsco1-ba882653db7ef6fcebc5dc0e373707cdca944e62",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 164.724816
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8053846955299377,
+        "offset": 21188190,
+        "quality": 0.9023,
+        "sample": {
+          "frames": 84240,
+          "key": "vsco1-c5bfef7aaa68a98928f172b8572711ea6ce8975d",
+          "looped": false,
+          "name": "Контрабас · пиццикато",
+          "root_hz": 244.411021
+        },
+        "source_skip": 0
+      }
+    ]
+  },
+  {
+    "gm": 42,
+    "id": 1008,
+    "name": "Виолончели · смычок",
+    "tags": "cello vibrato ensemble strings струны",
+    "zones": [
+      {
+        "gain": 1.01544189453125,
+        "offset": 21356670,
+        "quality": 0.9581,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-d3820a6d57daf9a202a000bff0fa082a3f77acf6",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 65.379133
+        },
+        "source_skip": 1272
+      },
+      {
+        "gain": 0.7405902147293091,
+        "offset": 21620670,
+        "quality": 0.9866,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-35971538059e18b8f38cdc556630967777a0a0d5",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 97.965405
+        },
+        "source_skip": 1272
+      },
+      {
+        "gain": 0.6087777614593506,
+        "offset": 21884670,
+        "quality": 0.9819,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-56c81412c60a2b04b8556dfa26a7e0127357c5cb",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 123.440548
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.864771842956543,
+        "offset": 22148670,
+        "quality": 0.9923,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-fdb46242bb68876ad275b9b8ed10c4b8508b9292",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 146.857916
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.862464964389801,
+        "offset": 22412670,
+        "quality": 0.9872,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-ad696c6ad3cbacb37b6d9cf4f26da4a54521e7ce",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 219.80334
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.882983922958374,
+        "offset": 22676670,
+        "quality": 0.9496,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-7711cb67795d692b0d732eb8fd234c41d5980f42",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 329.472177
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.8719915151596069,
+        "offset": 22940670,
+        "quality": 0.9587,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-732d0c80596fdfc593f55b5a24f65c07cd3191cd",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 392.051221
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.9842876195907593,
+        "offset": 23204670,
+        "quality": 0.9322,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-3b1685e657db57bd71c979da8c2d9d35d2d0d197",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 494.286698
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.9049016237258911,
+        "offset": 23468670,
+        "quality": 0.9273,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-074f12a91124e13ea0e4fb34d9ecbe7279ec0806",
+          "looped": true,
+          "name": "Виолончели · смычок",
+          "root_hz": 698.222664
+        },
+        "source_skip": 72
+      }
+    ]
+  },
+  {
+    "gm": 45,
+    "id": 1009,
+    "name": "Виолончели · пиццикато",
+    "tags": "cello pizzicato ensemble strings щипок",
+    "zones": [
+      {
+        "gain": 0.6091867089271545,
+        "offset": 23732670,
+        "quality": 0.9829,
+        "sample": {
+          "frames": 166080,
+          "key": "vsco1-e863415fcc1daf43bb56c7ad2990774f66c1cb98",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 65.381263
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5831442475318909,
+        "offset": 24064830,
+        "quality": 0.9966,
+        "sample": {
+          "frames": 92328,
+          "key": "vsco1-9e6b7510899020e0deffdf7cd84ebc207057ec27",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 97.92153
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.6787506341934204,
+        "offset": 24249486,
+        "quality": 0.9684,
+        "sample": {
+          "frames": 70728,
+          "key": "vsco1-4a241c20bb2cb76be13837019363537e85851f40",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 123.263008
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7071758508682251,
+        "offset": 24390942,
+        "quality": 0.973,
+        "sample": {
+          "frames": 80808,
+          "key": "vsco1-55891f1ec98c1742b27e0b7565c0ef2f027e9bbc",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 146.271504
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7865530848503113,
+        "offset": 24552558,
+        "quality": 0.9318,
+        "sample": {
+          "frames": 78720,
+          "key": "vsco1-72e0f0d5d328ff59c7b0227a451c1a226b892265",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 219.6839
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.6760313510894775,
+        "offset": 24709998,
+        "quality": 0.916,
+        "sample": {
+          "frames": 50160,
+          "key": "vsco1-81e7e715c82c068767246b948aa5720bdacd61ba",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 329.299798
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7763804197311401,
+        "offset": 24810318,
+        "quality": 0.9157,
+        "sample": {
+          "frames": 42648,
+          "key": "vsco1-2aee48b5212697b6c897260d25c3ad31f6b8e8aa",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 391.914282
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.8873418569564819,
+        "offset": 24895614,
+        "quality": 0.8336,
+        "sample": {
+          "frames": 26088,
+          "key": "vsco1-37e30848e2c86eeb1a7fd6f704fc33b23c4afa4b",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 494.569784
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.9820607304573059,
+        "offset": 24947790,
+        "quality": 0.6313,
+        "sample": {
+          "frames": 27840,
+          "key": "vsco1-5a5d41fbab07b45e1c15f8332ad3a9be98d9087c",
+          "looped": false,
+          "name": "Виолончели · пиццикато",
+          "root_hz": 696.732496
+        },
+        "source_skip": 0
+      }
+    ]
+  },
+  {
+    "gm": 41,
+    "id": 1010,
+    "name": "Альты · ансамбль",
+    "tags": "viola ensemble strings струны",
+    "zones": [
+      {
+        "gain": 0.7060937285423279,
+        "offset": 25003470,
+        "quality": 0.9945,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-7851268d881b226650cba4ef1d4e9578ae212099",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 130.772038
+        },
+        "source_skip": 2472
+      },
+      {
+        "gain": 1.0578386783599854,
+        "offset": 25267470,
+        "quality": 0.9762,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-764698fba8db1da82ecc6b5ec54fe61c0036e4f2",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 164.907761
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.9958416819572449,
+        "offset": 25531470,
+        "quality": 0.9778,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e8b4cc651229723bc4dcb781d715d6b995b5589d",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 195.880131
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.869269073009491,
+        "offset": 25795470,
+        "quality": 0.9879,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0f7bee6ccadc6e25a101cbd7be1c27ac6e896ea4",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 246.961515
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.9072457551956177,
+        "offset": 26059470,
+        "quality": 0.9616,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e6b387021b4b98c926d737b2d451037aad087d0e",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 349.518705
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.9133068919181824,
+        "offset": 26323470,
+        "quality": 0.9528,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4561f010d9b6de44b121246731042d1879d38ab7",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 522.939825
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.9743202328681946,
+        "offset": 26587470,
+        "quality": 0.8819,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-c0e669461ba50854dd80e68767604a6f57471cc2",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 659.661772
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.7923662662506104,
+        "offset": 26851470,
+        "quality": 0.9434,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-54255fd83b3bf242022e61ff6d9fe518401dc537",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 785.135765
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.7636908888816833,
+        "offset": 27115470,
+        "quality": 0.9657,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-05a181827b7f6b3f339a92fa8eaf648f352651a5",
+          "looped": true,
+          "name": "Альты · ансамбль",
+          "root_hz": 1174.045834
+        },
+        "source_skip": 6072
+      }
+    ]
+  },
+  {
+    "gm": 40,
+    "id": 1011,
+    "name": "Скрипка · соло",
+    "tags": "violin arco vibrato solo струны",
+    "zones": [
+      {
+        "gain": 0.5481908917427063,
+        "offset": 27379470,
+        "quality": 0.9961,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bc5f7d33610abbc3000f432562f36063f1d3d725",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 195.614764
+        },
+        "source_skip": 6312
+      },
+      {
+        "gain": 1.5074315071105957,
+        "offset": 27643470,
+        "quality": 0.9688,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-7122b440f4dbd148a81319fca1d04a550710cef3",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 220.283584
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.7955406904220581,
+        "offset": 27907470,
+        "quality": 0.9928,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-99279ebc21258ab48aae6eb63d1eb7538f28d306",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 330.771484
+        },
+        "source_skip": 3192
+      },
+      {
+        "gain": 0.9475499391555786,
+        "offset": 28171470,
+        "quality": 0.9605,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-7324564c663bf239802020287c217b27c76b8142",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 391.147066
+        },
+        "source_skip": 5832
+      },
+      {
+        "gain": 0.5727474093437195,
+        "offset": 28435470,
+        "quality": 0.997,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-71f0671d77cf8b79ce1a18ba20d9661e24f086fc",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 522.351574
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.8257492780685425,
+        "offset": 28699470,
+        "quality": 0.9729,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-670865e19772aceab538850ea7a0d1a86024d955",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 661.444959
+        },
+        "source_skip": 4392
+      },
+      {
+        "gain": 1.1936250925064087,
+        "offset": 28963470,
+        "quality": 0.9737,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a0ac97ce56dcbfb7b622abd2aa3c61678053f791",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 784.995407
+        },
+        "source_skip": 12792
+      },
+      {
+        "gain": 0.7155902981758118,
+        "offset": 29227470,
+        "quality": 0.97,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-33bc7e87816637462d6e174da9949eb9b5e45ef4",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 1043.548645
+        },
+        "source_skip": 3672
+      },
+      {
+        "gain": 1.1683114767074585,
+        "offset": 29491470,
+        "quality": 0.958,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-52407eb061956458643424aa623998ee43ce5136",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 1324.206951
+        },
+        "source_skip": 10872
+      },
+      {
+        "gain": 1.0166401863098145,
+        "offset": 29755470,
+        "quality": 0.9443,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-32e4646793f68c897271fb7f97887c95dbaf59fc",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 1757.100552
+        },
+        "source_skip": 22632
+      },
+      {
+        "gain": 0.8223310708999634,
+        "offset": 30019470,
+        "quality": 0.9403,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bc1f4c13bb7c9693f7c5ef5a44bfe27463aa8cda",
+          "looped": true,
+          "name": "Скрипка · соло",
+          "root_hz": 2095.451696
+        },
+        "source_skip": 312
+      }
+    ]
+  },
+  {
+    "gm": 48,
+    "id": 1012,
+    "name": "Скрипки · ансамбль",
+    "tags": "violin strings section orchestra смычок струны",
+    "zones": [
+      {
+        "gain": 0.9984111785888672,
+        "offset": 30283470,
+        "quality": 0.9906,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-b7693eb5c9d104fc01e130ee2552dac546ee85f7",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 195.958565
+        },
+        "source_skip": 2472
+      },
+      {
+        "gain": 0.8696655631065369,
+        "offset": 30547470,
+        "quality": 0.9744,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-5960b46c4678a146834594031d0bba1048855102",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 219.974621
+        },
+        "source_skip": 3432
+      },
+      {
+        "gain": 0.9691550135612488,
+        "offset": 30811470,
+        "quality": 0.9764,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4f54ea9180f4c11ec3d0e92f556003be59cb0f0c",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 246.818773
+        },
+        "source_skip": 1752
+      },
+      {
+        "gain": 1.0,
+        "offset": 31075470,
+        "quality": 0.9302,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-33a19df9d89a5dbb174b9f72e6ae79a07327b2b6",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 370.090659
+        },
+        "source_skip": 5112
+      },
+      {
+        "gain": 0.944570779800415,
+        "offset": 31339470,
+        "quality": 0.971,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-401653718e521b65712da594a53d22184f4a207a",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 439.877249
+        },
+        "source_skip": 1992
+      },
+      {
+        "gain": 0.7445565462112427,
+        "offset": 31603470,
+        "quality": 0.9781,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1c8e05059b270f870342a03e19b93882d6dd1e1b",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 523.41096
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 1.0992555618286133,
+        "offset": 31867470,
+        "quality": 0.9276,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-c36674326c6d0b6ae8bf5d20b52b6ddd005719bb",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 784.471362
+        },
+        "source_skip": 5112
+      },
+      {
+        "gain": 1.5287528038024902,
+        "offset": 32131470,
+        "quality": 0.9306,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-598c11bd6fb25e33c599836428e03336ad5a5031",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 988.419421
+        },
+        "source_skip": 3192
+      },
+      {
+        "gain": 0.9452762603759766,
+        "offset": 32395470,
+        "quality": 0.8613,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-804a72a49c07eed754e377b354f8e54a4805476d",
+          "looped": true,
+          "name": "Скрипки · ансамбль",
+          "root_hz": 1175.392087
+        },
+        "source_skip": 6792
+      }
+    ]
+  },
+  {
+    "gm": 60,
+    "id": 1013,
+    "name": "Валторна",
+    "tags": "french horn brass медные духовые",
+    "zones": [
+      {
+        "gain": 0.691188633441925,
+        "offset": 32659470,
+        "quality": 0.9696,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bec79afe2bde69ed445c52da977b83e31cc81ed7",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 54.749177
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.6992456912994385,
+        "offset": 32923470,
+        "quality": 0.9522,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-48ea1921e88607d0aea8aece16be6bc2456f6a4e",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 65.309012
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 1.0,
+        "offset": 33187470,
+        "quality": 0.985,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e09ff9550c6ed4b660baeaba5497040ca7add35e",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 98.073319
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.8222931623458862,
+        "offset": 33451470,
+        "quality": 0.991,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-62c15504278f9c2dfaa0006530d34a5a3d92ecb0",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 116.256618
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7070558071136475,
+        "offset": 33715470,
+        "quality": 0.9994,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-37655b24ac23b96a47a6bb75c091bedef6913632",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 174.209733
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.403804212808609,
+        "offset": 33979470,
+        "quality": 0.9998,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-5ea35c7b0bf50d85195ba726380e611817f4ba9a",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 219.886342
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.5427227020263672,
+        "offset": 34243470,
+        "quality": 0.9995,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9f89dc248404a1a1e0240035ac5fa55c89e9c9cd",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 261.184924
+        },
+        "source_skip": 1512
+      },
+      {
+        "gain": 0.49333471059799194,
+        "offset": 34507470,
+        "quality": 0.9994,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0d13acd769ecdfc234c416fe859a4eda9aac2f22",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 588.057303
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.417987585067749,
+        "offset": 34771470,
+        "quality": 0.9997,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-3061198e82995900230e9ddde1138a076d8dca9f",
+          "looped": true,
+          "name": "Валторна",
+          "root_hz": 698.830841
+        },
+        "source_skip": 5832
+      }
+    ]
+  },
+  {
+    "gm": 60,
+    "id": 1014,
+    "name": "Валторна · сурдина",
+    "tags": "french horn mute brass медные духовые",
+    "zones": [
+      {
+        "gain": 0.6976078748703003,
+        "offset": 35035470,
+        "quality": 0.9667,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9bed2009ef1ad61bb047ffff007e9674e5bb5c2b",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 116.793977
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.6348392367362976,
+        "offset": 35299470,
+        "quality": 0.9898,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-180bcb12dd3a0a91ba48f4debedac07ffa8337c4",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 155.581934
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5682737231254578,
+        "offset": 35563470,
+        "quality": 0.9983,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-98069bd0f4e11c92fcf60111a5241bec80ea15a5",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 174.633198
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.5854672789573669,
+        "offset": 35827470,
+        "quality": 0.9991,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-b1f101c95251d1ee49d406b42f1fcbbf135be5e9",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 261.65811
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.6745048761367798,
+        "offset": 36091470,
+        "quality": 0.9968,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-db7e653fe45dff1de4c95a6e6775254d616a61ee",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 415.321042
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.6957526206970215,
+        "offset": 36355470,
+        "quality": 0.9983,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-b9902d63efe083c06a8ad85ca7b95eba9ddca138",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 466.146158
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.6618423461914062,
+        "offset": 36619470,
+        "quality": 0.9979,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-30214f0dc1d1e8577b05fd6161de79cd448657b2",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 587.305219
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5380192399024963,
+        "offset": 36883470,
+        "quality": 0.9986,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e0266dd22c5d6bc387ac2c736f4747cb341e1a01",
+          "looped": true,
+          "name": "Валторна · сурдина",
+          "root_hz": 698.418007
+        },
+        "source_skip": 312
+      }
+    ]
+  },
+  {
+    "gm": 57,
+    "id": 1015,
+    "name": "Тенор-тромбон",
+    "tags": "tenor trombone brass медные духовые",
+    "zones": [
+      {
+        "gain": 1.0,
+        "offset": 37147470,
+        "quality": 0.9768,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e81b27ce12cc7921533136f7c822ad66bde17b48",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 58.268475
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 1.0,
+        "offset": 37411470,
+        "quality": 0.9815,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-232b246c39891a738c246a41685a2ed5a7c7470d",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 69.273409
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 1.0,
+        "offset": 37675470,
+        "quality": 0.9925,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1ed2a84fb7bb34ab7cb80dd9e60adedf3e544a2b",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 77.768979
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 1.0,
+        "offset": 37939470,
+        "quality": 0.9974,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bfed422b95827132a8cd27cdf5f6bc3073dbc293",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 116.523872
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.8753417134284973,
+        "offset": 38203470,
+        "quality": 0.9972,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-879dbfba0ad741de2c7b34688ce7a6c763b54da2",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 146.782899
+        },
+        "source_skip": 1512
+      },
+      {
+        "gain": 0.6581853628158569,
+        "offset": 38467470,
+        "quality": 0.9983,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-34359f397938e10a675d5906f21cd90392cad15b",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 174.571363
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.5259451270103455,
+        "offset": 38731470,
+        "quality": 0.9992,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-8e546c8995c15c63c856099030ae45c5abbc8924",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 277.154867
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.5027813911437988,
+        "offset": 38995470,
+        "quality": 0.9985,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-f328088a8745a2c01d1d39c78db9a65599f86bca",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 311.119397
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5001710653305054,
+        "offset": 39259470,
+        "quality": 0.9997,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-aad935618350cdffb0af783043d3b63e00b6092a",
+          "looped": true,
+          "name": "Тенор-тромбон",
+          "root_hz": 349.219742
+        },
+        "source_skip": 552
+      }
+    ]
+  },
+  {
+    "gm": 56,
+    "id": 1016,
+    "name": "Труба",
+    "tags": "trumpet brass медные духовые",
+    "zones": [
+      {
+        "gain": 0.9999999403953552,
+        "offset": 39523470,
+        "quality": 0.9837,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-ee1895af491c7c332439dae630de17e1a83a4abd",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 174.037662
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 1.0,
+        "offset": 39787470,
+        "quality": 0.984,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-85310d01faf50dbd83ed4a65ac7bed50d97904e1",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 219.463054
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 1.0000001192092896,
+        "offset": 40051470,
+        "quality": 0.9911,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0b2c29a0d8744377dd839065be025a47b7bde77e",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 310.920502
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8344229459762573,
+        "offset": 40315470,
+        "quality": 0.9941,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a301819024fe8d1fb8cdf86f9b5d0d8121c8c073",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 392.988223
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.7959321141242981,
+        "offset": 40579470,
+        "quality": 0.9957,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-f6b2753da2ae19e4748a91b0ed412decf3973fda",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 466.194158
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.5345732569694519,
+        "offset": 40843470,
+        "quality": 0.9982,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-815560ece9f2e8d0ad6a33ba24a014345ea59814",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 588.463315
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.6189703941345215,
+        "offset": 41107470,
+        "quality": 0.9961,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bbdc0773c636c611b953ed1383f8cf1eb6b53b38",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 881.483391
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.6822865605354309,
+        "offset": 41371470,
+        "quality": 0.9956,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9e43868b7c7e47a8ee107c68c6072756ef0f6bc1",
+          "looped": true,
+          "name": "Труба",
+          "root_hz": 1045.293734
+        },
+        "source_skip": 1752
+      }
+    ]
+  },
+  {
+    "gm": 59,
+    "id": 1017,
+    "name": "Труба · Harmon",
+    "tags": "trumpet harmon mute brass сурдина медные духовые",
+    "zones": [
+      {
+        "gain": 1.0,
+        "offset": 41635470,
+        "quality": 0.9277,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-f56faa2b68ad2d8423b051820ce6104afaa1526c",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 232.589523
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8670592904090881,
+        "offset": 41899470,
+        "quality": 0.9799,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-3a9526c98636a9b629c99493fc9f493ad1ab27a4",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 262.276653
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8558592200279236,
+        "offset": 42163470,
+        "quality": 0.9757,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1327865c91e16194188b70ab794076649e44b80b",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 311.11053
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 1.0000001192092896,
+        "offset": 42427470,
+        "quality": 0.9588,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-f7820867c8299e237d3fd423c7febcc49c604cb8",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 415.123165
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 1.0,
+        "offset": 42691470,
+        "quality": 0.9537,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-501b6c74ec9dd3d76c01bab747b12117ccc54e2c",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 466.145338
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.8586088418960571,
+        "offset": 42955470,
+        "quality": 0.9678,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4f7d4d7e3464a930b79e976676e305deba4eb55b",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 588.003029
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.7993132472038269,
+        "offset": 43219470,
+        "quality": 0.9708,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-566757e99d7aa371cec3c4f8081dc1378c43f056",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 698.420327
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.974341869354248,
+        "offset": 43483470,
+        "quality": 0.9538,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9391555a51d531dd298e7afb0ae8b6026043cf0e",
+          "looped": true,
+          "name": "Труба · Harmon",
+          "root_hz": 880.92178
+        },
+        "source_skip": 312
+      }
+    ]
+  },
+  {
+    "gm": 59,
+    "id": 1018,
+    "name": "Труба · прямая сурдина",
+    "tags": "trumpet straight mute brass медные духовые",
+    "zones": [
+      {
+        "gain": 1.0,
+        "offset": 43747470,
+        "quality": 0.9043,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a0f42b26ba04a6ca0aca33bd1fe5ff02b7c0efb4",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 232.914802
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 1.0,
+        "offset": 44011470,
+        "quality": 0.9183,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-bb3c6729338636cad866683ee187299c4c043d80",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 261.216418
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7957521677017212,
+        "offset": 44275470,
+        "quality": 0.9518,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-fd7b0821e97c618d32bd65b5583a90b9b2f2017f",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 293.120569
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.8777405023574829,
+        "offset": 44539470,
+        "quality": 0.9902,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-8b3be474037b6443329ecd598ebd3fed9eedc5b5",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 392.163409
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.84754478931427,
+        "offset": 44803470,
+        "quality": 0.9918,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a43365376086015ef25bb0c73a622ba2dc2d9b82",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 466.021313
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 1.0,
+        "offset": 45067470,
+        "quality": 0.9813,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-5a063a3589a8dd94fc17cf56c9eab9883109f5bc",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 587.096272
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 1.0,
+        "offset": 45331470,
+        "quality": 0.9898,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9bcc1cfb3b0c77c091c6d62e38a17e8b7a89bef9",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 697.856876
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.8391653895378113,
+        "offset": 45595470,
+        "quality": 0.975,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-420cce95d3e3a60c56242c931b605c63bf2858e5",
+          "looped": true,
+          "name": "Труба · прямая сурдина",
+          "root_hz": 880.241102
+        },
+        "source_skip": 552
+      }
+    ]
+  },
+  {
+    "gm": 58,
+    "id": 1019,
+    "name": "Туба",
+    "tags": "tuba bass brass медные духовые",
+    "zones": [
+      {
+        "gain": 1.0,
+        "offset": 45859470,
+        "quality": 0.8986,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-37e4efffdbe853674f4e351c2b8bf74d1b11df42",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 43.43582
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.7174070477485657,
+        "offset": 46123470,
+        "quality": 0.9905,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-3a917152f57e9348c9dbbfaa3e072647bd76c5f7",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 58.228243
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.7017307281494141,
+        "offset": 46387470,
+        "quality": 0.977,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-05b0d63ed94c2e597e954e94560b9ee8e7734769",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 77.760226
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.6940904855728149,
+        "offset": 46651470,
+        "quality": 0.9892,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-f27dc8f1744b21398611c102dbfea93f16ef5683",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 87.269841
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.5488508343696594,
+        "offset": 46915470,
+        "quality": 0.9941,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-7a41908c8cfefea0f379f67857639f067f27879d",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 146.367794
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.43172740936279297,
+        "offset": 47179470,
+        "quality": 0.9951,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-21cb8dd2903fb4dc30911222417ca4168cc003c7",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 174.094137
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.4101199507713318,
+        "offset": 47443470,
+        "quality": 0.9994,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-917db331de98546d72391faa46f6453375778397",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 233.891879
+        },
+        "source_skip": 1512
+      },
+      {
+        "gain": 0.9246191382408142,
+        "offset": 47707470,
+        "quality": 0.9861,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-0376412b204d1bdb841d36bf4d9a1030f6b9cda0",
+          "looped": true,
+          "name": "Туба",
+          "root_hz": 293.440868
+        },
+        "source_skip": 0
+      }
+    ]
+  },
+  {
+    "gm": 70,
+    "id": 1020,
+    "name": "Фагот",
+    "tags": "bassoon reed woodwind деревянные духовые",
+    "zones": [
+      {
+        "gain": 0.7590022683143616,
+        "offset": 47971470,
+        "quality": 0.9992,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-40be07cae85c8038a0bc2790f55391ba05bfd9ca",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 58.268663
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.595280110836029,
+        "offset": 48235470,
+        "quality": 0.9996,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-6b6c81a47d6e77853dd711a471e97ee631ae7f78",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 87.30682
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.6039459109306335,
+        "offset": 48499470,
+        "quality": 0.9994,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1c0cbd04167c64567abd3e292c2ba20602f22cea",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 109.997153
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.6225793957710266,
+        "offset": 48763470,
+        "quality": 0.9994,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-d216c128e16b6e82e203e65cb3e5374873125b95",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 116.563172
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.5683189630508423,
+        "offset": 49027470,
+        "quality": 0.9997,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-95a39a3c70c033e7167792f0e9d7f592a252044f",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 196.044327
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.46270033717155457,
+        "offset": 49291470,
+        "quality": 0.9961,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-567d185f861d30cde23a3843f86fc907cf130720",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 311.295048
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.4995030164718628,
+        "offset": 49555470,
+        "quality": 0.9992,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-c88e1744e0298c353479a08c607fe13469cef2b6",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 415.253759
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.4567303955554962,
+        "offset": 49819470,
+        "quality": 0.9985,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-b0056a9582d14d97ca93d3c0b3b67637ad444bfe",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 439.924078
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.4344029128551483,
+        "offset": 50083470,
+        "quality": 0.9992,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1302bf15411e3bc017686c9094c6bfa1563ed176",
+          "looped": true,
+          "name": "Фагот",
+          "root_hz": 622.355153
+        },
+        "source_skip": 3192
+      }
+    ]
+  },
+  {
+    "gm": 71,
+    "id": 1021,
+    "name": "Кларнет",
+    "tags": "clarinet reed woodwind деревянные духовые",
+    "zones": [
+      {
+        "gain": 0.5714804530143738,
+        "offset": 50347470,
+        "quality": 0.9963,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e435f825232aff390c93e0462d9e93e9e488d7ed",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 147.029895
+        },
+        "source_skip": 4392
+      },
+      {
+        "gain": 0.6767858862876892,
+        "offset": 50611470,
+        "quality": 0.9973,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-090db5da13fb0ec67673b6a656887644c923d341",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 174.702675
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.4929826855659485,
+        "offset": 50875470,
+        "quality": 0.9978,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4ab307dd0c82ce0900eb7439bdb8d0a1008d4034",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 233.180472
+        },
+        "source_skip": 3432
+      },
+      {
+        "gain": 0.36964744329452515,
+        "offset": 51139470,
+        "quality": 0.9995,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-1a445b0610a060c571574916d140344fc60922b2",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 350.056517
+        },
+        "source_skip": 3672
+      },
+      {
+        "gain": 0.35845819115638733,
+        "offset": 51403470,
+        "quality": 0.9996,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-c80415402c31b050eb51796e17fba541a24a57a0",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 466.595546
+        },
+        "source_skip": 3672
+      },
+      {
+        "gain": 0.49787378311157227,
+        "offset": 51667470,
+        "quality": 0.9994,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9efaf747591d3c39b7b6e87a077963a1ac71ae45",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 588.077369
+        },
+        "source_skip": 1032
+      },
+      {
+        "gain": 0.6843568682670593,
+        "offset": 51931470,
+        "quality": 0.9968,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4250227b229f8f94ea73ecb3ff4e996bfa1cf91b",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 933.58264
+        },
+        "source_skip": 2712
+      },
+      {
+        "gain": 0.4427327811717987,
+        "offset": 52195470,
+        "quality": 0.9996,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-d2c1fa23c73a15d50b581b6f83aa9e56e7e01a0c",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 1177.701698
+        },
+        "source_skip": 4152
+      },
+      {
+        "gain": 0.4881555140018463,
+        "offset": 52459470,
+        "quality": 0.9916,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-5e103799bb30ef1afa405511230c852b942a9d7c",
+          "looped": true,
+          "name": "Кларнет",
+          "root_hz": 1396.41265
+        },
+        "source_skip": 1752
+      }
+    ]
+  },
+  {
+    "gm": 73,
+    "id": 1022,
+    "name": "Флейта",
+    "tags": "flute woodwind деревянные духовые",
+    "zones": [
+      {
+        "gain": 1.0169178247451782,
+        "offset": 52723470,
+        "quality": 0.9855,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-18b1fa490327f38057a2edbaca4f000cffbf633d",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 261.424747
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.5621024966239929,
+        "offset": 52987470,
+        "quality": 0.9969,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-66390898fca3d96f65bbc2bffd26c55af56db11e",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 329.664384
+        },
+        "source_skip": 4152
+      },
+      {
+        "gain": 0.5260204672813416,
+        "offset": 53251470,
+        "quality": 0.9991,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-75a6dbb605779e3eaef2a265b6857142211a5837",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 439.992656
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.42829662561416626,
+        "offset": 53515470,
+        "quality": 0.9991,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-850db1f598b5ba7a88ec2f929f8b832fb83cdd66",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 523.272904
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.44045764207839966,
+        "offset": 53779470,
+        "quality": 0.9986,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-67357c844a8c88034431d83438bd8ddea729e805",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 659.262752
+        },
+        "source_skip": 1512
+      },
+      {
+        "gain": 0.36629876494407654,
+        "offset": 54043470,
+        "quality": 0.9975,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-c781084689262db0267e3b888ac9a9244f32dbd7",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 1046.408435
+        },
+        "source_skip": 1512
+      },
+      {
+        "gain": 0.35343942046165466,
+        "offset": 54307470,
+        "quality": 0.9998,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-cc70b43ccea6a87ac5677483c206b7905d510874",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 1318.480086
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.5336183309555054,
+        "offset": 54571470,
+        "quality": 0.9961,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-cbcfcd8aef190cf811e141bf9c602953a4c2d935",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 1759.899011
+        },
+        "source_skip": 2232
+      },
+      {
+        "gain": 0.4931862950325012,
+        "offset": 54835470,
+        "quality": 0.9934,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-8b69c3cd65834619ad9c1389b3c9f8d50fab15f5",
+          "looped": true,
+          "name": "Флейта",
+          "root_hz": 2093.081517
+        },
+        "source_skip": 1752
+      }
+    ]
+  },
+  {
+    "gm": 68,
+    "id": 1023,
+    "name": "Гобой",
+    "tags": "oboe reed woodwind деревянные духовые",
+    "zones": [
+      {
+        "gain": 0.4840541481971741,
+        "offset": 55099470,
+        "quality": 0.9969,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-46e3ba91c7ed6e5f0e952e1c57738e91bd8dfbb1",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 233.422979
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.651375412940979,
+        "offset": 55363470,
+        "quality": 0.9961,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-807d1b60150381bcbbfa7adba01f6c9d1d9e56f2",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 293.973262
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.4362410604953766,
+        "offset": 55627470,
+        "quality": 0.997,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-2024bd3888a256f86d7b9c1fdf7f06fc0877135e",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 349.758815
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.4672459363937378,
+        "offset": 55891470,
+        "quality": 0.9973,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-a647e2253125834b891e8eedb594a3902c8a1def",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 466.391716
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.5920719504356384,
+        "offset": 56155470,
+        "quality": 0.9974,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-c2d464efea3547555666a781f4873c7f80dd1393",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 588.01802
+        },
+        "source_skip": 72
+      },
+      {
+        "gain": 0.41960474848747253,
+        "offset": 56419470,
+        "quality": 0.9989,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-4f2c0ca39a4604d8493367eaf953e8756bc0bf90",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 699.559572
+        },
+        "source_skip": 1272
+      },
+      {
+        "gain": 0.541653573513031,
+        "offset": 56683470,
+        "quality": 0.9973,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-d41287e7cd6043ce9081ff49dd03c6e4ddc6730d",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 932.144109
+        },
+        "source_skip": 0
+      },
+      {
+        "gain": 0.4649904668331146,
+        "offset": 56947470,
+        "quality": 0.9966,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9374b432947c30aa361dafae72ea0ef9b1cc730b",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 1175.277078
+        },
+        "source_skip": 552
+      },
+      {
+        "gain": 0.6427963376045227,
+        "offset": 57211470,
+        "quality": 0.9956,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-55038a3b147179cef644aa58b390160ed37dcee5",
+          "looped": true,
+          "name": "Гобой",
+          "root_hz": 1397.307493
+        },
+        "source_skip": 0
+      }
+    ]
+  },
+  {
+    "gm": 72,
+    "id": 1024,
+    "name": "Флейта-пикколо",
+    "tags": "piccolo flute woodwind деревянные духовые",
+    "zones": [
+      {
+        "gain": 0.5684719681739807,
+        "offset": 57475470,
+        "quality": 0.981,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e2f56b2c8691ccda1d60a2f0eeff73dd7bf23e32",
+          "looped": true,
+          "name": "Флейта-пикколо",
+          "root_hz": 784.024676
+        },
+        "source_skip": 312
+      },
+      {
+        "gain": 0.4891418516635895,
+        "offset": 57739470,
+        "quality": 0.9897,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-512edafd9a2c4825dad35a887eb742bdd161f9b9",
+          "looped": true,
+          "name": "Флейта-пикколо",
+          "root_hz": 1043.756155
+        },
+        "source_skip": 1992
+      },
+      {
+        "gain": 0.4955315589904785,
+        "offset": 58003470,
+        "quality": 0.9926,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-302dc7f46b3d9d5bb6de189c05333cd19885c131",
+          "looped": true,
+          "name": "Флейта-пикколо",
+          "root_hz": 1571.957577
+        },
+        "source_skip": 3672
+      },
+      {
+        "gain": 0.4197591543197632,
+        "offset": 58267470,
+        "quality": 0.9939,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-e6b815988705c811e736ecdc00c252195cae7521",
+          "looped": true,
+          "name": "Флейта-пикколо",
+          "root_hz": 2101.108402
+        },
+        "source_skip": 792
+      },
+      {
+        "gain": 0.3960339426994324,
+        "offset": 58531470,
+        "quality": 0.9907,
+        "sample": {
+          "frames": 132000,
+          "key": "vsco1-9509e21a166a0d6ccef2cb5841817685f7c86123",
+          "looped": true,
+          "name": "Флейта-пикколо",
+          "root_hz": 3134.017709
+        },
+        "source_skip": 1272
+      }
+    ]
+  }
+]

@@ -1,0 +1,25 @@
+# Lada 1.2 verification guide
+
+Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) before packaging. The following cases describe what the tests cover and how to interpret the results.
+
+| Area | Check |
+| --- | --- |
+| Pitch | Every division from 2 to 600, negative steps, ratios, cent offsets and five unequal grids |
+| Score | Undo, stale revisions, portable projects, sample round trips and independent plug-in state |
+| Playback | Tempo changes, looping, voice limits, MIDI input, bends, pressure and CC74 |
+| Editor | Window sizing, selection, transport, 50,000 notes in 600 EDO and concurrent MCP clients |
+| English | Patch and tuning names, dialog labels, guide search and preservation of user text |
+| MCP | Direct and review-only schemas, dry runs, proposal acceptance, media responses and stale drafts |
+| Offline files | Guide navigation, images, search, A/B audio alignment and downloadable project data |
+| Packaging | Signatures, architecture slices, checksums and clean archive extraction |
+
+## Release smoke test
+
+Run this after the full app packaging script. The offline listening edition requires the system AAC encoder on macOS. See [the listening build](../scripts/listening/README.md) for the browser checks.
+
+```sh
+python3 -I scripts/listening/build.py dist/Lada.app/Contents/MacOS/edo target/listen dist/Lada-listen.html
+python3 -I scripts/release-smoke.py
+```
+
+The release test checks packaged projects against the editor, reopens the 23 score examples, inspects MIDI exports and verifies the example WAV measurements. FL Studio hardware and instrument results have [separate compatibility notes](ROLL-QA.md).

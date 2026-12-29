@@ -1,0 +1,369 @@
+use super::*;
+use crate::{temperament::Temperament, tuning};
+type Event = (usize, u8, u8, u8);
+
+fn note(id: u32, step: i32, start: u32, duration: u32) -> Note {
+    Note {
+        id,
+        step,
+        start,
+        duration,
+        velocity: 100,
+        fine: 0.,
+        bend: vec![],
+        modulation: Default::default(),
+    }
+}
+fn project(notes: Vec<Note>) -> Project {
+    let mut p = Project::blank();
+    p.edo = 24;
+    p.loop_on = false;
+    p.next_note = notes.len() as u32 + 1;
+    p.tracks[0].notes = notes;
+    p.validate().unwrap();
+    p
+}
+fn block(
+    e: &mut Engine,
+    ppq: f64,
+    n: usize,
+    playing: bool,
+    bpm: f64,
+    input: &[Input],
+) -> Vec<Event> {
+    let mut msgs = Vec::new();
+    let mut left = vec![0.; n];
+    let mut right = left.clone();
+    e.process(
+        Clock {
+            rate: 48000.,
+            bpm,
+            ppq,
+            playing: playing as i32,
+            reset: 0,
+            tone: 0,
+            bypass: 0,
+        },
+        &mut left,
+        &mut right,
+        input,
+        &mut |i, status, x, y| msgs.push((i as usize, status, x, y)),
+    );
+    assert!(msgs.iter().all(|m| m.0 < n && m.2 < 128 && m.3 < 128));
+    msgs
+}
+fn input(offset: i32, key: i32, velocity: i32) -> Input {
+    Input {
+        offset,
+        key,
+        id: key,
+        velocity,
+    }
+}
+fn messages(events: &[Event], kind: u8) -> Vec<(usize, u8, u8)> {
+    events
+        .iter()
+        .filter(|m| m.1 & 240 == kind)
+        .map(|m| (m.0, m.1 & 15, m.2))
+        .collect()
+}
+#[test]
+fn every_row_of_every_edo_and_named_temperament() {
+    let equal = (2..=600).map(|n| Grid::new(n, None).unwrap());
+    let unequal = [
+        Temperament::Slendro,
+        Temperament::Pelog,
+        Temperament::Meantone,
+        Temperament::Pythagorean,
+        Temperament::Just,
+    ]
+    .map(|t| Grid::new(t.rows(), Some(t)).unwrap());
+    for grid in equal.chain(unequal) {
+        for s in -5 * grid.rows..=4 * grid.rows {
+            let pitch = midi(grid, 440., s, 0.);
+            let (k, clip) = key(pitch, &[], 2);
+            assert!(!clip);
+            let cents =
+                (f64::from(k) - 69. + 2. * (f64::from(wheel(pitch, k, 2)) - 8192.) / 8192.) * 100.;
+            assert!((cents - grid.cents(s)).abs() <= 0.01221);
+        }
+    }
+    assert!(tuning::POPULAR.contains(&159))
+}
+#[test]
+fn offsets_wheel_before_on_and_off_before_retuning() {
+    let p = project(vec![note(1, 1, 1, 2), note(2, 0, 3, 7)]);
+    let (_, mut e) = pair(p, Options::default());
+    let m = block(&mut e, 0., 300, true, 120., &[]);
+    assert_eq!(
+        m,
+        [
+            (25, 224, 0, 48),
+            (25, 144, 70, 100),
+            (75, 128, 70, 0),
+            (75, 224, 0, 64),
+            (75, 144, 69, 100),
+            (250, 128, 69, 0)
+        ]
+    );
+}
+#[test]
+fn continuous_host_loop_and_chase_at_arbitrary_buffers() {
+    let mut p = project(vec![note(1, 1, 0, 100), note(2, 0, 180, 120)]);
+    p.loop_on = true;
+    p.loop_start = 60;
+    p.loop_end = 240;
+    let (_, mut e) = pair(p, Options::default());
+    let mut events = vec![];
+    let mut frame = 0;
+    for n in [19, 491, 1, 177, 500, 2377, 385, 333, 1717, 3000, 1192, 1400] {
+        let m = block(&mut e, frame as f64 / 24000., n, true, 120., &[]);
+        events.extend(m.into_iter().map(|(i, a, b, c)| (i + frame, a, b, c)));
+        frame += n
+    }
+    assert_eq!(
+        messages(&events, 144),
+        [
+            (0, 0, 70),
+            (4500, 0, 69),
+            (6000, 0, 70),
+            (9000, 0, 69),
+            (10500, 0, 70)
+        ]
+    );
+    assert_eq!(
+        messages(&events, 128),
+        [
+            (2500, 0, 70),
+            (6000, 0, 69),
+            (7000, 0, 70),
+            (10500, 0, 69),
+            (11500, 0, 70)
+        ]
+    );
+    let jump = block(&mut e, 0.2, 80, true, 120., &[]);
+    assert_eq!(messages(&jump, 144), [(0, 0, 69)]);
+    let stop = block(&mut e, 0., 128, false, 120., &[]);
+    assert_eq!(messages(&stop, 128), [(0, 0, 69)]);
+}
+#[test]
+fn host_tempo_change_and_bar_offset() {
+    let p = project(vec![note(1, 0, 2, 6)]);
+    let (_, mut e) = pair(
+        p,
+        Options {
+            bar: 2,
+            ..Default::default()
+        },
+    );
+    let a = block(&mut e, 4. - 1. / 960., 100, true, 120., &[]);
+    let b = block(&mut e, 4. + 3. / 960., 300, true, 60., &[]);
+    assert_eq!(messages(&a, 144), [(75, 0, 69)]);
+    assert_eq!(messages(&b, 128), [(250, 0, 69)]);
+    assert!(messages(&b, 144).is_empty());
+}
+#[test]
+fn gate_and_live_input_dont_double_trigger_the_roll() {
+    let p = project(vec![note(1, 3, 0, 400)]);
+    for run in [Run::Gate, Run::Keys] {
+        let (_, mut e) = pair(
+            p.clone(),
+            Options {
+                run,
+                ..Default::default()
+            },
+        );
+        let m = block(
+            &mut e,
+            6.,
+            512,
+            true,
+            128.,
+            &[input(9, 69, 97), input(507, 69, 0)],
+        );
+        let k = if run == Run::Gate { 71 } else { 69 };
+        assert_eq!(messages(&m, 144), [(9, 0, k)]);
+        assert_eq!(messages(&m, 128), [(507, 0, k)]);
+    }
+}
+#[test]
+fn independent_bends_for_chords_and_shared_channels() {
+    let mut p = project(vec![note(1, 0, 0, 960), note(2, 1, 0, 480)]);
+    let (a, mut e) = pair(p.clone(), Options::default());
+    let m = block(&mut e, 0., 128, true, 120., &[]);
+    assert_eq!(messages(&m, 128), [(0, 0, 69)]);
+    assert_eq!(a.status.steals.load(Relaxed), 1);
+    let mut t = Track::new(2, "Второй".into(), 2);
+    t.notes.push(p.tracks[0].notes.pop().unwrap());
+    p.tracks.push(t);
+    p.next_track = 3;
+    for routing in [Routing::Voices, Routing::Tracks] {
+        let (a, mut e) = pair(
+            p.clone(),
+            Options {
+                routing,
+                first: 2,
+                ..Default::default()
+            },
+        );
+        let m = block(&mut e, 0., 13000, true, 120., &[]);
+        assert_eq!(messages(&m, 144), [(0, 1, 69), (0, 2, 70)]);
+        assert_eq!(messages(&m, 128), [(12000, 2, 70)]);
+        assert_eq!(a.status.steals.load(Relaxed), 0);
+    }
+}
+#[test]
+fn slide_uses_key_with_headroom_and_marks_impossible_curves() {
+    let mut p = project(vec![note(1, 1, 0, 960)]);
+    p.tracks[0].notes[0].bend = vec![Bend {
+        at: 0.5,
+        cents: 350.,
+    }];
+    let (a, mut e) = pair(p.clone(), Options::default());
+    assert_eq!(a.clipped, 0);
+    let m = block(&mut e, 0., 13000, true, 120., &[]);
+    assert_eq!(messages(&m, 144), [(0, 0, 71)]);
+    let values: Vec<_> = m
+        .iter()
+        .filter(|m| m.1 == 224)
+        .map(|m| u16::from(m.2) + 128 * u16::from(m.3))
+        .collect();
+    assert!(values.windows(2).all(|a| a[0] < a[1]));
+    assert_eq!(values.first(), Some(&2048));
+    assert_eq!(values.last(), Some(&16383));
+    p.tracks[0].notes[0].bend[0].cents = 405.;
+    assert_eq!(pair(p, Options::default()).0.clipped, 1);
+}
+#[test]
+fn edit_storm_panic_seek_and_bypass_do_not_leave_notes() {
+    let mut p = project(vec![note(1, 0, 0, 1200)]);
+    let (mut a, mut e) = pair(p.clone(), Options::default());
+    a.command(Command::Start(0)).unwrap();
+    let old = block(&mut e, 0., 256, false, 120., &[]);
+    assert_eq!(messages(&old, 144), [(0, 0, 69)]);
+    for i in 1..=1000 {
+        p.tracks[0].notes[0].step = i % 11;
+        a.publish(&p, Options::default());
+    }
+    let m = block(&mut e, 0., 256, false, 120., &[]);
+    assert_eq!(messages(&m, 128), [(0, 0, 69)]);
+    assert_eq!(messages(&m, 144), [(0, 0, 74)]);
+    a.status.panic.store(true, Release);
+    let m = block(&mut e, 0., 256, false, 120., &[]);
+    assert_eq!(messages(&m, 128), [(0, 0, 74)]);
+    let again = block(&mut e, 0., 256, true, 120., &[]);
+    assert_eq!(messages(&again, 144), [(0, 0, 74)]);
+    let mut events = vec![];
+    e.process(
+        Clock {
+            rate: 48000.,
+            bpm: 120.,
+            ppq: 0.,
+            playing: 1,
+            reset: 0,
+            tone: 1,
+            bypass: 1,
+        },
+        &mut [0.; 512],
+        &mut [0.; 512],
+        &[],
+        &mut |i, s, a, b| events.push((i as usize, s, a, b)),
+    );
+    assert_eq!(messages(&events, 128), [(0, 0, 74)]);
+    assert!(messages(&events, 144).is_empty());
+}
+
+#[test]
+fn preview_moves_like_the_score_even_while_the_host_is_stopped() {
+    let mut n = note(1, 1, 0, 480);
+    n.bend = vec![
+        Bend {
+            at: 0.,
+            cents: -50.,
+        },
+        Bend {
+            at: 1.,
+            cents: 100.,
+        },
+    ];
+    n.modulation = serde_json::from_value(serde_json::json!({
+        "slide":[{"at":1.0,"value":28.0}],
+        "pressure":[{"at":0.5,"value":94.0}]
+    }))
+    .unwrap();
+    let p = project(vec![n.clone()]);
+    let (_, mut playback) = pair(p.clone(), Options::default());
+    let expected = block(&mut playback, 0., 12500, true, 120., &[]);
+    let (mut editor, mut e) = pair(p.clone(), Options::default());
+    let gesture = || crate::synth::Audition {
+        step: 1,
+        fine: None,
+        velocity: Some(100),
+        seconds: Some(0.25),
+        bend: n.bend.clone(),
+        modulation: n.modulation.clone(),
+    };
+    editor.tap(p.grid(), 440., gesture(), 0, 1, 0.).unwrap();
+    let actual = block(&mut e, 0., 12500, false, 120., &[]);
+    assert_eq!(messages(&actual, 0x90), [(0, 0, 70)]);
+    assert!(messages(&actual, 0xe0).len() > 200);
+    assert_eq!(expected, actual);
+    for _ in 0..4 {
+        for _ in 0..PREVIEWS {
+            editor.tap(p.grid(), 440., gesture(), 0, 1, 0.).unwrap();
+        }
+        assert!(editor.tap(p.grid(), 440., gesture(), 0, 1, 0.).is_err());
+        editor.status.panic.store(true, Release);
+        let all = block(&mut e, 0., 64, false, 120., &[]);
+        assert!(all.contains(&(0, 0xb0, 120, 0)));
+        assert!(messages(&all, 0x90).is_empty());
+    }
+}
+
+#[test]
+fn ordinary_edits_do_not_interrupt_a_held_external_key() {
+    let mut p = project(vec![]);
+    let (mut editor, mut e) = pair(p.clone(), Options::default());
+    let mut input = Input {
+        key: 70,
+        velocity: 109,
+        id: 8,
+        offset: 8,
+    };
+    block(&mut e, 0., 64, false, 120., &[input]);
+    p.title = "Новый заголовок".into();
+    editor.publish(&p, Options::default());
+    assert!(block(&mut e, 0., 64, false, 120., &[]).is_empty());
+    input.velocity = 0;
+    let v = block(&mut e, 0., 64, false, 120., &[input]);
+    assert_eq!(messages(&v, 0x80), [(8, 0, 70)]);
+}
+
+#[test]
+fn comparing_tunings_never_replaces_the_host_score() {
+    let p = project(vec![note(1, 0, 0, 960), note(2, 1, 960, 960)]);
+    let mut q = p.clone();
+    q.edo = 12;
+    q.tracks[0].notes[1].step = 7;
+    let (mut ed, mut eng) = pair(p.clone(), Options::default());
+    ed.audition(&p, q.clone(), Options::default(), 960, 1200)
+        .unwrap();
+    let local = block(&mut eng, 0., 6400, false, 120., &[]);
+    assert_eq!(messages(&local, 144), [(0, 0, 76)]);
+    assert_eq!(messages(&local, 128), [(6000, 0, 76)]);
+    assert!(!ed.status.running.load(Acquire));
+    assert_eq!(eng.plan.p.edo, 24);
+    q.loop_on = true;
+    q.loop_start = 960;
+    q.loop_end = 1200;
+    ed.audition(&p, q.clone(), Options::default(), 960, 1200)
+        .unwrap();
+    let looped = block(&mut eng, 0., 6400, false, 120., &[]);
+    assert_eq!(messages(&looped, 144), [(0, 0, 76), (6000, 0, 76)]);
+    assert!(ed.status.excerpt.load(Acquire));
+    let host = block(&mut eng, 0., 300, true, 120., &[]);
+    assert_eq!(messages(&host, 128), [(0, 0, 76)]);
+    assert_eq!(messages(&host, 144), [(0, 0, 69)]);
+    assert!(ed.audition(&p, q, Options::default(), 960, 1200).is_err());
+    assert_eq!(eng.plan.p.edo, 24);
+}

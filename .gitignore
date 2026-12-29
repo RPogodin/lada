@@ -1,0 +1,32 @@
+# Local SDK, toolchains and test workspaces
+/.toolchain/
+/.target/
+/target/
+/dist/
+/output/
+/.research/
+/.qa/
+/tmp/
+/.playwright-mcp/
+/.playwright-cli/
+/vendor/
+/vendor-vst3/
+/.cargo/config.toml
+node_modules/
+__pycache__/
+*.pyc
+
+# Built from the pinned CC0 sample manifest or installed from a release
+/assets/acoustic/bank.pcm
+/assets/acoustic/bank.pcm.*
+
+# Local sessions and editor files
+*.dat
+.DS_Store
+*.tmp
+.env
+.env.*
+*.dSYM/
+*.xcuserstate
+.idea/
+.vscode/

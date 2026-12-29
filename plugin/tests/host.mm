@@ -1,0 +1,444 @@
+// Isolated test host. Load the signed bundle through the VST3 ABI, just like
+// a host. Do not link the plugin or reach into its C++ or Rust objects.
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include "public.sdk/source/vst/hosting/eventlist.h"
+#include "public.sdk/source/common/memorystream.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "pluginterfaces/gui/iplugview.h"
+#include <vector>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+static void check(bool yes, const char *op) {
+    if (!yes) {
+        fprintf(stderr, "FAIL %s\n", op);
+        exit(2);
+    }
+}
+static NSString *output;
+static void spin(double dt) {
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:dt];
+    do {
+        @autoreleasepool {
+            NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.005]
+                                                   inMode:NSDefaultRunLoopMode
+                                                  dequeue:YES];
+            if (event)
+                [NSApp sendEvent:event];
+        }
+    } while ([until timeIntervalSinceNow] > 0);
+}
+static id js(WKWebView *web, NSString *expr) {
+    __block id answer = nil;
+    __block bool done = false;
+    [web callAsyncJavaScript:expr
+        arguments:@{}
+        inFrame:nil
+        inContentWorld:WKContentWorld.pageWorld
+        completionHandler:^(id obj, NSError *error) {
+            if (error)
+                fprintf(stderr, "JS: %s\n", error.description.UTF8String);
+            answer = obj;
+            done = true;
+        }];
+    for (int i = 0; i < 600 && !done; i++)
+        spin(.04);
+    if (!done) fprintf(stderr, "Timed out on JS: %.160s\n", expr.UTF8String);
+    check(done, "JS timeout");
+    return answer;
+}
+static void capture(WKWebView *web, NSString *name) {
+    spin(0.3);
+    __block BOOL done = NO;
+    [web takeSnapshotWithConfiguration:nil
+                     completionHandler:^(NSImage *image, NSError *error) {
+                         check(image != nil, "snapshot");
+                         NSData *bytes = [[[NSBitmapImageRep alloc] initWithData:image.TIFFRepresentation]
+                             representationUsingType:NSBitmapImageFileTypePNG
+                                          properties:@{}];
+                         check([bytes writeToFile:[output stringByAppendingPathComponent:name]
+                                       atomically:YES],
+                               "write snapshot");
+                         done = YES;
+                     }];
+    for (int i = 0; i < 240 && !done; i++)
+        spin(.04);
+    check(done, "snapshot timeout");
+}
+static HostApplication *host;
+static IPluginFactory *factory;
+static PClassInfo info{};
+struct Instance {
+    IComponent *component = nullptr;
+    IAudioProcessor *dsp = nullptr;
+    IEditController *controller = nullptr;
+    IPlugView *view = nullptr;
+    NSWindow *window = nil;
+    WKWebView *web = nil;
+    double rate = 48000;
+    bool active = false;
+    Instance() {
+        check(factory->createInstance(info.cid, IComponent::iid, (void **)&component) == kResultOk, "create");
+        check(component->initialize(host) == kResultOk, "init");
+        check(component->queryInterface(IAudioProcessor::iid, (void **)&dsp) == kResultOk, "processor");
+        check(component->queryInterface(IEditController::iid, (void **)&controller) == kResultOk,
+              "controller");
+        component->activateBus(kAudio, kOutput, 0, true);
+        component->activateBus(kEvent, kInput, 0, true);
+        component->activateBus(kEvent, kOutput, 0, true);
+        ProcessSetup s{kRealtime, kSample32, 1024, rate};
+        check(dsp->setupProcessing(s) == kResultOk, "setup");
+    }
+    void start() {
+        if (active)
+            return;
+        check(component->setActive(true) == kResultOk, "active");
+        check(dsp->setProcessing(true) == kResultOk, "processing");
+        active = true;
+    }
+    void stop() {
+        if (!active)
+            return;
+        dsp->setProcessing(false);
+        component->setActive(false);
+        active = false;
+    }
+    void hide() {
+        if (view) {
+            check(view->removed() == kResultOk, "view detach");
+            view->release();
+            view = nullptr;
+            web = nil;
+            [window close];
+            window = nil;
+        }
+    }
+    void show() {
+        view = controller->createView(ViewType::kEditor);
+        check(view != nullptr, "create view");
+        ViewRect rect{};
+        check(view->getSize(&rect) == kResultOk, "size");
+        window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, rect.getWidth(), rect.getHeight())
+                                             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable
+                                               backing:NSBackingStoreBuffered
+                                                 defer:NO];
+        window.releasedWhenClosed = NO;
+        window.title = @"Lada Roll · test host";
+        [window center];
+        if (getenv("LADA_ROLL_VISIBLE")) {
+            [window makeKeyAndOrderFront:nil];
+            [NSApp activateIgnoringOtherApps:YES];
+        } else {
+            [window orderBack:nil];
+        }
+        check(view->attached((__bridge void *)window.contentView, kPlatformTypeNSView) == kResultOk,
+              "attach");
+        for (NSView *v in window.contentView.subviews)
+            if ([v isKindOfClass:WKWebView.class])
+                web = (WKWebView *)v;
+        check(web != nil, "webview");
+        spin(.4);
+        for (int i = 0; i < 100; i++) {
+            if (!web.isLoading &&
+                [js(web, @"return !!(window.LADA_VST && typeof p==='object' && vstUnit)") boolValue])
+                return;
+            spin(.06);
+        }
+        id diag =
+            js(web,
+               @"return [document.body.innerText.slice(-250),document.querySelector('#toast').textContent]");
+        fprintf(stderr, "%s\n", [diag description].UTF8String);
+        check(false, "boot");
+    }
+    void resize(int w, int h) {
+        ViewRect rect{0, 0, w, h};
+        view->checkSizeConstraint(&rect);
+        [window setContentSize:NSMakeSize(rect.getWidth(), rect.getHeight())];
+        view->onSize(&rect);
+        spin(.2);
+    }
+    void save(MemoryStream &state) {
+        check(component->getState(&state) == kResultOk, "save");
+        check(state.getSize() > 64, "VST chunk");
+        printf("State %lld bytes\n", (long long)state.getSize());
+    }
+    void load(MemoryStream &state) {
+        state.seek(0, IBStream::kIBSeekSet, nullptr);
+        check(component->setState(&state) == kResultOk, "restore");
+    }
+    void play(NSString *label, bool midi = false, bool requireTone = true) {
+        start();
+        EventList in(256), out(4096);
+        float l[1024]{}, r[1024]{};
+        float *stereo[] = {l, r};
+        AudioBusBuffers buffer{};
+        buffer.numChannels = 2;
+        buffer.channelBuffers32 = stereo;
+        ProcessContext context{};
+        context.sampleRate = rate;
+        context.tempo = 120;
+        context.timeSigNumerator = 4;
+        context.timeSigDenominator = 4;
+        ProcessData data{};
+        data.processMode = kRealtime;
+        data.symbolicSampleSize = kSample32;
+        data.numOutputs = 1;
+        data.outputs = &buffer;
+        data.inputEvents = &in;
+        data.outputEvents = &out;
+        data.processContext = &context;
+        int notes = 0, offs = 0, bends = 0, detuned = 0;
+        double power = 0, peak = 0;
+        NSMutableData *audio = [NSMutableData data];
+        for (int i = 0; i < 97000;) {
+            bool playing = i < 96000;
+            context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
+                            ProcessContext::kTimeSigValid | (playing ? ProcessContext::kPlaying : 0);
+            context.projectTimeSamples = i;
+            context.projectTimeMusic = i / 24000.;
+            data.numSamples = std::min(playing ? 96000 - i : 97000 - i, 257);
+            out.clear();
+            check(dsp->process(data) == kResultOk, "process");
+            for (int j = 0; j < out.getEventCount(); j++) {
+                Event e{};
+                out.getEvent(j, e);
+                check(e.sampleOffset >= 0 && e.sampleOffset < data.numSamples, "offset");
+                if (e.type == Event::kNoteOnEvent)
+                    ++notes;
+                if (e.type == Event::kNoteOffEvent)
+                    ++offs;
+                if (e.type == Event::kLegacyMIDICCOutEvent && e.midiCCOut.controlNumber == kPitchBend) {
+                    ++bends;
+                    int b = e.midiCCOut.value + 128 * e.midiCCOut.value2;
+                    if (abs(b - 8192) > 100)
+                        ++detuned;
+                }
+            }
+            for (int k = 0; k < data.numSamples; k++) {
+                check(std::isfinite(l[k]) && std::isfinite(r[k]), "finite");
+                power += l[k] * l[k];
+                peak = std::max(peak, std::abs((double)l[k]));
+            }
+            [audio appendBytes:l length:data.numSamples * sizeof(float)];
+            i += data.numSamples;
+        }
+        printf("%s peak %.5f rms %.5f notes %d offs %d bends %d nonzero %d\n", label.UTF8String, peak,
+               sqrt(power / 97000), notes, offs, bends, detuned);
+        check([audio
+                  writeToFile:[output stringByAppendingPathComponent:[label stringByAppendingString:@".f32"]]
+                   atomically:YES],
+              "audio file");
+        if (midi)
+            check(notes > 0 && notes == offs && detuned > 0 && power < 1e-10, "MIDI only");
+        else if (requireTone)
+            check(peak > .00001 && notes == 0, "audible audio");
+        stop();
+    }
+    ~Instance() {
+        hide();
+        stop();
+        controller->release();
+        dsp->release();
+        component->terminate();
+        component->release();
+    }
+};
+static NSMutableDictionary *decode(MemoryStream &s) {
+    NSData *d = [NSData dataWithBytes:s.getData() + 8 length:s.getSize() - 8];
+    NSMutableDictionary *obj =
+        [NSPropertyListSerialization propertyListWithData:d
+                                                  options:NSPropertyListMutableContainers
+                                                   format:nil
+                                                    error:nil];
+    check(obj != nil, "inspect state");
+    return obj;
+}
+static void encode(NSMutableDictionary *obj, MemoryStream &s) {
+    NSData *d = [NSPropertyListSerialization dataWithPropertyList:obj
+                                                           format:NSPropertyListBinaryFormat_v1_0
+                                                          options:0
+                                                            error:nil];
+    uint32_t head[2] = {0x0152414c, (uint32_t)d.length};
+    s.write(head, sizeof(head), nullptr);
+    s.write((void *)d.bytes, (int32)d.length, nullptr);
+}
+// Optional local integration fixtures. Never export a synthesizer state in a distribution.
+static void fixture(MemoryStream &buf, NSString *name) {
+    if (!getenv("LADA_ROLL_FIXTURES"))
+        return;
+    NSData *s = [NSData dataWithBytes:buf.getData() length:buf.getSize()];
+    check([s writeToFile:[output stringByAppendingPathComponent:[name stringByAppendingString:@".state"]]
+              atomically:YES],
+          "state fixture");
+}
+static void test(NSString *which) {
+    Instance a, b;
+    MemoryStream initial;
+    a.save(initial);
+    auto d = decode(initial);
+    NSMutableDictionary *root = [NSJSONSerialization JSONObjectWithData:d[@"sheet"]
+                                                                options:NSJSONReadingMutableContainers
+                                                                  error:nil];
+    NSMutableDictionary *project = root[@"sheet"][@"project"];
+    check([project[@"edo"] intValue] == 24, "default EDO");
+    project[@"title"] = @"50-cent steps";
+    NSMutableArray *notes = project[@"tracks"][0][@"notes"];
+    for (int i = 0; i < 4; i++) {
+        [notes addObject:@{
+            @"id" : @(i + 1),
+            @"step" : @(i),
+            @"velocity" : @102,
+            @"start" : @(i * 960),
+            @"duration" : @800
+        }];
+    }
+    project[@"next_note"] = @5;
+    d[@"sheet"] = [NSJSONSerialization dataWithJSONObject:root options:0 error:nil];
+    MemoryStream seed;
+    encode(d, seed);
+    fixture(seed, @"reference");
+    a.load(seed);
+    a.play(@"monitor");
+    MemoryStream empty;
+    b.save(empty);
+    check([decode(empty)[@"sheet"] isEqual:decode(initial)[@"sheet"]], "instance isolation");
+    d[@"destination"] = @"midi";
+    MemoryStream midi;
+    encode(d, midi);
+    fixture(midi, @"midi");
+    b.load(midi);
+    b.play(@"midi", true);
+    if ([which isEqual:@"headless"])
+        return;
+    if ([which isEqual:@"ui"]) {
+        a.show();
+        capture(a.web, @"roll.png");
+        check([js(a.web, @"document.querySelector('#tuning').click();return "
+                         @"document.querySelectorAll('[data-edo]').length") intValue] == 24,
+              "edo presets");
+        check([js(a.web, @"document.querySelector('[data-grid=pelog]').click();return "
+                         @"document.querySelectorAll('[data-grid]').length") intValue] >= 5,
+              "unequal presets");
+        capture(a.web, @"presets.png");
+        js(a.web, @"document.querySelector('#form').requestSubmit();return true");
+        spin(.5);
+        check(
+            [js(a.web,
+                @"return p.temperament==='pelog'&&p.edo===7&&Math.abs(toHz(1)-440*Math.pow(2,141/1227))<.001")
+                boolValue],
+            "pelog");
+        js(a.web, @"document.querySelector('#lrOptions').click();return true");
+        capture(a.web, @"routing.png");
+        js(a.web, @"document.querySelector('#lrRoute').value='voices';document.querySelector('#form')."
+                  @"requestSubmit();return true");
+        spin(.4);
+        check([js(a.web, @"return vstStatus.options.routing==='voices'") boolValue], "routing");
+        a.resize(840, 500);
+        if (getenv("LADA_ROLL_VISIBLE")) {
+            // WebKit throttles JS timers in occluded host windows. Run the
+            // deadline from the native host and keep pumping AppKit events.
+            bool painted = false;
+            for (int i = 0; i < 100 && !painted; ++i) {
+                spin(.04);
+                painted = [js(a.web, @"return W===Math.round(roll.getBoundingClientRect().width)&&W<800&&"
+                                      "p.temperament==='pelog'&&rows.length===64&&!repaint") boolValue];
+            }
+            if (!painted) {
+                id layout = js(a.web, @"return [W,roll.getBoundingClientRect().width,p.temperament,"
+                                      "rows.length,!!repaint,document.visibilityState]");
+                fprintf(stderr, "Compact layout: %s\n", [layout description].UTF8String);
+            }
+            check(painted, "visible compact roll width, rows and animation frame");
+        }
+        capture(a.web, @"compact.png");
+        check([js(a.web, @"document.querySelector('#tuning').click();"
+            "const button=document.querySelector('#form [type=submit]').getBoundingClientRect();"
+            "return button.bottom<=innerHeight&&button.top>=0&&"
+            "[5,7,9,12].every(n=>document.querySelector('[data-edo=\"'+n+'\"]'))") boolValue],
+            "visible submit button and added EDOs");
+        js(a.web, @"document.querySelector('#cancel').click();return true");
+        a.hide();
+        a.show();
+        check([js(a.web, @"return p.temperament==='pelog'&&vstStatus.options.routing==='voices'") boolValue],
+              "reopen");
+        MemoryStream saved;
+        a.save(saved);
+        b.load(saved);
+        b.play(@"pelog");
+        a.hide();
+        return;
+    }
+    const bool directVST = [which isEqual:@"omni-vst"];
+    auto name = ([which isEqual:@"omni"] || directVST) ? @"Omnisphere" : @"DLS";
+    a.show();
+    NSString *code = [NSString
+        stringWithFormat:
+            @"let v=vstUnits.find(u=>u.name.includes('%@')&&u.id.startsWith('%@')); if(!v)return "
+            @"vstUnits.map(u=>u.name);vstSetUnit(await rpc('vstChoose',{id:v.id}));return vstUnit.name",
+            name, directVST ? @"v3-" : @"au-"];
+    id resolved = js(a.web, code);
+    printf("Chosen %s\n", [resolved description].UTF8String);
+    check([resolved isKindOfClass:NSString.class] && [resolved containsString:name], "unit");
+    spin(3.0);
+    a.play(which, false, false);
+    spin(.9);
+    a.play([which stringByAppendingString:@"-warm"], false, false);
+    if ([which isEqual:@"omni"] || directVST) {
+        check([js(a.web, @"await rpc('vstShow');return true") boolValue], "AU view");
+        spin(.6);
+        check(a.window.childWindows.count > 0, "instrument window");
+        printf("Hosted UI size %.0f x %.0f\n", a.window.childWindows.firstObject.frame.size.width,
+               a.window.childWindows.firstObject.frame.size.height);
+    }
+    spin(.4);
+    a.play([which stringByAppendingString:@"-shown"], false, false);
+    printf("Status %s\n", [[js(a.web, @"return vstUnit.notice||vstWarning()||'OK'") description] UTF8String]);
+    MemoryStream saved;
+    a.save(saved);
+    check(decode(saved)[@"unit"] != nil, "AU state");
+    fixture(saved, which);
+    a.hide();
+    b.load(saved);
+    spin(2.0);
+    b.play([which stringByAppendingString:@"-restored"], false, true);
+}
+int main(int argc, char **argv) {
+    @autoreleasepool {
+        setbuf(stdout, nullptr);
+        check(argc == 4, "arguments: bundle output mode");
+        output = [NSString stringWithUTF8String:argv[2]];
+        NSString *mode = [NSString stringWithUTF8String:argv[3]];
+        if (![mode isEqual:@"headless"]) {
+            [NSApplication sharedApplication];
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+            [NSApp finishLaunching];
+        }
+        NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[1]] isDirectory:YES];
+        CFBundleRef bundle = CFBundleCreate(nullptr, (__bridge CFURLRef)url);
+        check(bundle && CFBundleLoadExecutable(bundle), "load bundle");
+        auto fn = [bundle](CFStringRef name) { return CFBundleGetFunctionPointerForName(bundle, name); };
+        auto entry = (bool (*)(CFBundleRef))fn(CFSTR("bundleEntry"));
+        auto leave = (bool (*)())fn(CFSTR("bundleExit"));
+        auto get = (IPluginFactory * (*)()) fn(CFSTR("GetPluginFactory"));
+        check(entry && leave && get && entry(bundle), "factory exports");
+        factory = get();
+        check(factory && factory->getClassInfo(0, &info) == kResultOk, "factory");
+        host = new HostApplication;
+        test(mode);
+        host->release();
+        factory->release();
+        leave();
+        CFRelease(bundle);
+        printf("PASS %s\n", mode.UTF8String);
+    }
+    return 0;
+}

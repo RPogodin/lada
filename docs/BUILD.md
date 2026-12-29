@@ -1,0 +1,87 @@
+# Build Lada from source
+
+Run commands from the repository root. The desktop app and VST3 target **macOS 13 or later**. Install Xcode Command Line Tools, Git, Rust 1.89 or newer with Cargo, and Python 3 for the packaging and test scripts. The editor uses system AppKit, WebKit, AudioToolbox and CoreMIDI. No Node installation or web server is required to run it.
+
+## Get the source and samples
+
+Git contains the source, lockfile, recording manifest, docs and test suite. The 24 acoustic instruments use a separate pinned PCM file from the release. Both downloads for musicians include that file already.
+
+```sh
+git clone https://github.com/RPogodin/lada.git
+cd lada
+source scripts/env.sh
+scripts/get-acoustic.sh
+cargo fetch --locked
+cargo build --locked
+```
+
+The sample script checks `assets/acoustic/SHA256SUMS` and leaves an existing bank in place. If the release is unavailable, use the [rebuild procedure](ACOUSTIC.md#credits-and-reproducibility). For a binary built outside the usual Cargo target tree, set `LADA_ACOUSTIC` to the directory containing `bank.pcm`. Packaged apps and plug-ins use their own resources.
+
+## Start a development session
+
+Use a fresh workspace for experiments so the editor and MCP client share a disposable score. These commands create a session, print the tool schemas and open the GUI.
+
+```sh
+session=$(mktemp -d)
+target/debug/edo tools --review-only
+target/debug/edo --workspace "$session" gui
+```
+
+The executable is named `edo`. Run `edo --help` for the command list. A client starts `edo --workspace DIR mcp --review-only`. For repeatable language checks, set `LADA_LANG=en` or `LADA_LANG=ru` before launching a process. Remove this override to test the saved preference.
+
+## Verify the engine
+
+Use the locked dependency versions. The plug-in feature enables the Rust scheduler and instance-state tests without requiring an installed DAW. Some tests exercise local communication and temporary audio files.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets --features plugin -- -D warnings
+cargo test --locked --features plugin -- --include-ignored
+python3 -I scripts/docs-smoke.py target/debug/edo
+```
+
+The documentation test executes the call sequence in the [MCP worked example](MCP.md#worked-example) in a temporary directory. The source bank and SDK do not belong in a commit.
+
+## Verify the interface
+
+Optional developer tests use Node, Playwright with its WebKit browser, and the MCP JavaScript SDK v1. Install them outside the source tree. The following commands assume a recent Node installation with npm and npx.
+
+```sh
+deps=$(mktemp -d)
+npm install --prefix "$deps" playwright @modelcontextprotocol/sdk@1
+"$deps/node_modules/.bin/playwright" install webkit
+export LADA_PW="$deps/node_modules/playwright"
+export MCP_SDK="$deps/node_modules/@modelcontextprotocol/sdk/dist/esm"
+node scripts/mcp-smoke.mjs
+LADA_LANG=ru node scripts/ui-smoke.cjs
+LADA_GUIDE=1 LADA_PICTURES=1 node scripts/english-smoke.cjs
+```
+
+The English check writes real editor screenshots under `output/playwright/en` when pictures are enabled. The Russian test includes the large-score and multi-client checks. Both drive an isolated Rust process over local pipes.
+
+## Package the Universal app
+
+Install both Rust targets on a Mac. The script compiles each architecture and combines them with `lipo`. It uses an ad hoc signature and performs local signature checks. The build does not use a Developer ID or submit to Apple.
+
+```sh
+rustup target add x86_64-apple-darwin aarch64-apple-darwin
+scripts/package-mac.sh
+codesign --verify --strict dist/Lada.app
+node scripts/guide-smoke.cjs dist/Lada-guide.html
+```
+
+Use `LADA_ONLY_APP=1 scripts/package-mac.sh` to skip rendering examples. `LADA_LANG=ru target/debug/edo guide > Lada-guide-ru.html` writes the Russian help as a self-contained file. For the VST3 wrapper, SDK and plug-in host tests see [Build Lada Roll](../plugin/BUILD.md).
+
+## Source layout
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/` | Rust score, tuning, synthesis, audio, project history, export and MCP |
+| `src/desktop/` | Editor commands, plug-in state and scheduling |
+| `native/` | AppKit window, menus, MIDI and system integrations |
+| `ui/` | Shared WebKit piano roll, dialogs, offline reader and English catalog |
+| `plugin/` | VST3 entry point, AU and VST3 hosting, integration tests |
+| `assets/` | Timbre data and reproducible acoustic catalog |
+| `tests/` and `scripts/` | Integration tests, reproducible builds and packaging |
+
+The [project license](../LICENSE) covers Lada. Consult [dependency notices](NOTICE.txt) and the [sample credits](ACOUSTIC.md#credits-and-reproducibility) when redistributing a build.

@@ -1,0 +1,422 @@
+//! Per-instance VST3 bridge. No shared active.json or application event loop.
+//! The audio callback owns a separate handle, even while FL saves a document.
+mod engine;
+use super::*;
+use engine::{Clock, Command, Input, Options};
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
+
+struct Session(std::path::PathBuf);
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+struct Control {
+    desk: Desktop,
+    editor: engine::Editor,
+    options: Options,
+    changed: u64,
+    excerpt: Option<Value>,
+    _session: Session,
+}
+struct Audio {
+    mixer: realtime::Mixer,
+    engine: engine::Engine,
+    phase: f64,
+    delay: [f32; 2],
+    source: [f32; 512],
+    cursor: usize,
+}
+impl Audio {
+    // Non-transport tools in the existing editor (patch library, A/B etc.)
+    // render at the standalone rate. Monitor them through the host, never by
+    // opening a second audio device. The sequencer itself runs at host rate.
+    fn monitor(&mut self, rate: f64, left: &mut [f32], right: &mut [f32]) {
+        let ratio = 48000. / rate;
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            while self.phase >= 1. {
+                if self.cursor == self.source.len() {
+                    self.mixer.fill(&mut self.source);
+                    self.cursor = 0
+                }
+                self.delay = [self.source[self.cursor], self.source[self.cursor + 1]];
+                self.cursor += 2;
+                self.phase -= 1.;
+            }
+            if self.cursor == self.source.len() {
+                self.mixer.fill(&mut self.source);
+                self.cursor = 0
+            }
+            let b = self.phase as f32;
+            *l += self.delay[0] * (1. - b) + self.source[self.cursor] * b;
+            *r += self.delay[1] * (1. - b) + self.source[self.cursor + 1] * b;
+            self.phase += ratio;
+        }
+    }
+}
+impl Control {
+    fn create() -> Result<(Self, Audio)> {
+        let path = std::env::temp_dir().join(format!("lada-vst3-{}", workspace::unique()));
+        std::fs::DirBuilder::new()
+            .create(&path)
+            .map_err(|e| e.to_string())?;
+        let temp = Session(path.clone());
+        let w = Workspace::open_with(path, || {
+            let mut p = Project::blank();
+            p.title = crate::language::label("Новая партия").into();
+            p.edo = 24;
+            p.bpm = 140.;
+            p.bars = 4;
+            p.loop_end = p.length();
+            p
+        })?;
+        let (player, mixer) = realtime::pair();
+        let desk = Desktop::new(w, player)?;
+        let options = Options::default();
+        let (editor, engine) = engine::pair(desk.doc.project.clone(), options);
+        Ok((
+            Self {
+                desk,
+                editor,
+                options,
+                changed: 0,
+                excerpt: None,
+                _session: temp,
+            },
+            Audio {
+                mixer,
+                engine,
+                phase: 0.,
+                delay: [0.; 2],
+                source: [0.; 512],
+                cursor: 512,
+            },
+        ))
+    }
+    fn publish(&mut self) {
+        self.excerpt = None;
+        self.editor.publish(&self.desk.doc.project, self.options);
+        self.changed = self.changed.wrapping_add(1)
+    }
+    fn encode(&self) -> Result<String> {
+        let mut data = Vec::new();
+        self.desk
+            .workspace
+            .bundle(&self.desk.doc.project, &mut data)?;
+        Ok(format!(
+            r#"{{"version":1,"options":{},"sheet":{}}}"#,
+            serde_json::to_string(&self.options).map_err(|e| e.to_string())?,
+            String::from_utf8(data).map_err(|e| e.to_string())?
+        ))
+    }
+    fn restore(&mut self, bytes: &[u8]) -> Result<()> {
+        if bytes.len() > 201 * 1024 * 1024 {
+            return Err("Слишком большой проект".into());
+        }
+        let v: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if v["version"] != 1 {
+            return Err("Неизвестный формат Lada Roll".into());
+        }
+        let options = parse::<Options>(&v["options"])?.check()?;
+        let w = &self.desk.workspace;
+        let archive =
+            w.decode_bundle(&serde_json::to_vec(&v["sheet"]).map_err(|e| e.to_string())?)?;
+        archive.install(w, &archive.project)?;
+        let d = w.update(
+            self.desk.doc.revision,
+            "FL Studio",
+            "Загружено из проекта",
+            false,
+            |_| Ok(archive.project),
+        )?;
+        self.desk.playing = false;
+        self.desk.audition = None;
+        self.desk.seek = 0;
+        self.desk.doc = d;
+        self.desk.modified = None;
+        self.options = options;
+        let _ = self.desk.player.silence();
+        self.publish();
+        Ok(())
+    }
+    fn status(&self) -> Value {
+        let status = &self.editor.status;
+        json!({"options":self.options,"bpm":status.bpm.load(Relaxed) as f64/100.,
+            "host":status.follows.load(Relaxed),"clipped":self.editor.clipped,"missing":self.editor.missing,
+            "steals":status.steals.load(Relaxed)})
+    }
+    fn request(&mut self, req: &Value) -> Result<Value> {
+        let old = self.desk.doc.revision;
+        let a = &req["args"];
+        let method = req["method"].as_str().unwrap_or("");
+        let mut result = match method {
+            "vstOptions" => {
+                let o = parse::<Options>(a)?.check()?;
+                if o != self.options {
+                    self.options = o;
+                    self.publish();
+                }
+                self.status()
+            }
+            "vstPanic" => {
+                self.editor.status.panic.store(true, Release);
+                let _ = self.desk.player.silence();
+                Value::Null
+            }
+            "vstInfo" => self.status(),
+            "preview" if a["instrument"].is_null() => {
+                let p = &self.desk.doc.project;
+                let grid = if a["edo"].is_null() {
+                    p.grid()
+                } else {
+                    crate::temperament::Grid::new(parse(&a["edo"])?, parse(&a["temperament"])?)?
+                };
+                let index = p
+                    .tracks
+                    .iter()
+                    .position(|t| Some(t.id as u64) == a["track"].as_u64())
+                    .unwrap_or(0);
+                self.editor.tap(
+                    grid,
+                    p.reference_hz,
+                    parse(a)?,
+                    index as u8,
+                    a["token"].as_u64().unwrap_or(0) as u32,
+                    a["wheel"].as_f64().unwrap_or(0.),
+                )?;
+                Value::Null
+            }
+            "off" => {
+                self.editor.command(Command::Off(parse(&a["token"])?))?;
+                self.desk.command(req)?
+            }
+            "tryTuning" => {
+                self.desk.doc.check(parse(&a["revision"])?)?;
+                let edits = parse(
+                    &json!([{"op":"settings","edo":a["edo"],"temperament":a["temperament"],"keep_pitch":a["keep"]==true}]),
+                )?;
+                let original = &self.desk.doc.project;
+                let mut other = crate::edit::edited(original, edits)?;
+                other.loop_on = false;
+                self.desk.player.silence()?;
+                self.desk.playing = false;
+                self.editor.audition(
+                    original,
+                    other,
+                    self.options,
+                    parse(&a["from"])?,
+                    parse(&a["to"])?,
+                )?;
+                self.excerpt = None;
+                Value::Null
+            }
+            "transport" if a["action"] == "audition" => {
+                let t: Transport = parse(a)?;
+                self.desk.doc.check(t.revision)?;
+                let original = &self.desk.doc.project;
+                let plan = t.validate(original)?.ok_or("Проверьте фрагмент")?;
+                let part = plan.passage;
+                let mut other = original.clone();
+                if !part.mix {
+                    for track in &mut other.tracks {
+                        track.mute = track.id != part.track;
+                        track.solo = false;
+                        track.notes.retain(|n| plan.ids.contains(&n.id));
+                    }
+                }
+                other.loop_on = part.repeat;
+                other.loop_start = part.from;
+                other.loop_end = part.to;
+                self.desk.player.silence()?;
+                self.desk.playing = false;
+                self.editor
+                    .audition(original, other, self.options, part.from, part.to)?;
+                let mut info = json!(part);
+                info["key"] = json!(workspace::unique());
+                if !part.mix {
+                    info["ids"] = json!(plan.ids);
+                }
+                let out = json!({"at":part.from,"playing":true,"audition":info});
+                info.as_object_mut().unwrap().remove("ids");
+                self.excerpt = Some(info);
+                out
+            }
+            "transport" => {
+                let t: Transport = parse(a)?;
+                self.desk.doc.check(t.revision)?;
+                let position = self.editor.status.position.load(Relaxed);
+                let start = t.at.unwrap_or(position);
+                let at = if start >= self.desk.doc.project.length() {
+                    0
+                } else {
+                    start
+                };
+                let active = self.editor.status.running.load(Acquire);
+                let (cmd, is_playing, at) = match t.action {
+                    Action::Stop => (Command::Stop(0), false, 0),
+                    Action::Pause => (Command::Stop(position), false, position),
+                    Action::Play => (Command::Start(at), true, at),
+                    Action::Seek => (Command::Seek(at), active, at),
+                    _ => return Err("Проверьте транспорт".into()),
+                };
+                self.desk.playing = false;
+                self.desk.audition = None;
+                self.excerpt = None;
+                self.desk.player.silence()?;
+                self.editor.command(cmd)?;
+                json!({"at":at,"playing":is_playing})
+            }
+            "recordStart" => {
+                self.desk.doc.check(parse(&a["revision"])?)?;
+                let at: u32 = parse(&a["at"])?;
+                self.editor.command(Command::Start(at))?;
+                json!({"at":at,"playing":true,"lead_frames":0})
+            }
+            "poll" => {
+                let mut v = self.desk.command(req)?;
+                let s = &self.editor.status;
+                if !self.desk.playing || s.follows.load(Relaxed) {
+                    v["playing"] = json!(s.running.load(Acquire));
+                    v["at"] = json!(s.position.load(Relaxed));
+                    v["lead_frames"] = json!(0);
+                    if s.excerpt.load(Acquire) {
+                        v["audition"] = json!(self.excerpt);
+                    }
+                }
+                v["plugin"] = self.status();
+                v
+            }
+            "midiDevices" => json!([]),
+            "midiConnect" | "dawOpen" | "dawPlay" => {
+                return Err("Используйте вход и выход VST3 в FL Studio".into());
+            }
+            _ => self.desk.command(req)?,
+        };
+        if self.desk.doc.revision != old {
+            self.publish()
+        }
+        if method == "boot" {
+            result["plugin"] = self.status()
+        }
+        Ok(result)
+    }
+}
+fn cstr(s: String) -> *mut c_char {
+    CString::new(s).map_or(ptr::null_mut(), CString::into_raw)
+}
+use std::ptr;
+fn guarded<T: Default>(f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_default()
+}
+// All FFI pointers are owned by the native component, never by the view.
+// The native wrapper serializes Control calls and stops processing before free.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_new(out: *mut *mut Audio, path: *const c_char) -> *mut Control {
+    guarded(|| {
+        if !path.is_null() {
+            let path = unsafe { CStr::from_ptr(path) }.to_string_lossy();
+            let _ = crate::acoustic::PLUGIN_ASSETS
+                .set(Path::new(path.as_ref()).join("assets/acoustic/bank.pcm"));
+        }
+        let Ok((c, a)) = Control::create() else {
+            return ptr::null_mut();
+        };
+        unsafe { *out = Box::into_raw(Box::new(a)) };
+        Box::into_raw(Box::new(c))
+    })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_drop(c: *mut Control, a: *mut Audio) {
+    guarded(|| unsafe {
+        if !a.is_null() {
+            drop(Box::from_raw(a))
+        }
+        if !c.is_null() {
+            drop(Box::from_raw(c))
+        }
+    })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_free(s: *mut c_char) {
+    if !s.is_null() {
+        unsafe { drop(CString::from_raw(s)) }
+    }
+}
+#[unsafe(no_mangle)]
+extern "C" fn lr_html() -> *mut c_char {
+    guarded(|| {
+        cstr(
+            html()
+                .replacen("<body>", "<body class=\"vst\">", 1)
+                .replacen(
+                    "</style>",
+                    concat!(include_str!("../../plugin/roll.css"), "</style>"),
+                    1,
+                )
+                .replacen(
+                    "</script>",
+                    concat!("\n", include_str!("../../plugin/roll.js"), "\n</script>"),
+                    1,
+                ),
+        )
+    })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_rpc(
+    c: *mut Control,
+    req: *const c_char,
+    changed: *mut bool,
+) -> *mut c_char {
+    guarded(|| unsafe {
+        let req: Value = serde_json::from_slice(CStr::from_ptr(req).to_bytes()).unwrap_or_default();
+        let c = &mut *c;
+        let rev = c.changed;
+        let reply = match c.request(&req) {
+            Ok(v) => json!({"id":req["id"],"value":v}),
+            Err(err) => json!({"id":req["id"],"error":crate::language::diagnostic(&err)}),
+        };
+        *changed = rev != c.changed;
+        cstr(reply.to_string())
+    })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_save(c: *mut Control) -> *mut c_char {
+    guarded(|| unsafe { (*c).encode().map_or(ptr::null_mut(), cstr) })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_load(c: *mut Control, state: *const u8, len: usize) -> bool {
+    guarded(|| unsafe { (*c).restore(std::slice::from_raw_parts(state, len)).is_ok() })
+}
+type Sink = extern "C" fn(*mut c_void, u32, u8, u8, u8);
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_process(
+    audio: *mut Audio,
+    clock: *const Clock,
+    l: *mut f32,
+    r: *mut f32,
+    n: usize,
+    events: *const Input,
+    count: usize,
+    context: *mut c_void,
+    sink: Sink,
+) -> bool {
+    guarded(|| unsafe {
+        let a = &mut *audio;
+        let left = std::slice::from_raw_parts_mut(l, n);
+        let right = std::slice::from_raw_parts_mut(r, n);
+        let clock = *clock;
+        if !(1000.0..=2000000.).contains(&clock.rate) {
+            return false;
+        }
+        let input = std::slice::from_raw_parts(events, count);
+        a.engine
+            .process(clock, left, right, input, &mut |i, status, x, y| {
+                sink(context, i, status, x, y)
+            });
+        if clock.bypass == 0 {
+            a.monitor(clock.rate, left, right)
+        }
+        true
+    })
+}
