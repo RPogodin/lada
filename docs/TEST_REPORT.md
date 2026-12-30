@@ -10,6 +10,7 @@ Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) bef
 | Editor | Window sizing, selection, transport, 50,000 notes in 600 EDO and concurrent MCP clients |
 | Continuum | Both languages at 840 × 500, freehand and reverse drawing, Z locking, region erasing, cuts, pen pressure samples, exact values, per-axis zoom and reduced motion |
 | Expression | Eight independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
+| Wave keyboard | Check short taps in one audio block, eight voices, independent releases, Hold, scale mapping, simulated MIDI sustain, focus loss and a VST3 draft with the host stopped |
 | Lada Wave | Render all 192 patches, check finite peaks and distinct output, compare pitch offsets on a custom partial and verify the pitch transient, LFO and stereo motion |
 | Wave editor | Exercise five pages at 840 × 500, 1024 × 720 and 1366 × 840 in both languages. Test Shift, envelope handles, morph, stars, draft history and project undo |
 | Wave MCP | Check both profiles with the SDK, branch two sounds, submit them and compare the stored render byte for byte with the 24 EDO chord audition |

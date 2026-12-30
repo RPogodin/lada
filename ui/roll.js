@@ -1746,6 +1746,7 @@ window.ladaMidi = (status, key, velocity, when = performance.now()) => {
     type = status >> 4,
     manager = managerChannel();
   if ((channel === 9 && manager < 0) || !p) return;
+  if (dialog.open) waveMidi?.(channel, type, key, velocity);
   const code = 'midi' + channel + '-' + key;
   if (type === 13) return changeTouch(channel, 0, key, when);
   if (type === 11 && key === 74) return changeTouch(channel, 1, velocity, when);

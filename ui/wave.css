@@ -459,21 +459,39 @@
   flex: 1;
   gap: 2px;
   min-width: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 #waveKeys button {
   flex: 1;
+  min-width: 0;
   height: 48px;
   border-radius: 4px;
   padding: 0;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 0;
   background: #2e323a;
   border: 1px solid #ffffff0a;
-  color: var(--dim);
-  font: 11px var(--mono);
+  color: #b7bfcc;
+  font: 11px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
 }
-#waveKeys span {
-  padding-bottom: 6px;
+#waveKeys span,
+#waveKeys kbd {
   pointer-events: none;
+}
+#waveKeys kbd {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: 600 11px/1 var(--mono);
+  color: #e0e6f0;
+}
+#waveKeys button:nth-child(11) {
+  margin-left: 4px;
 }
 #waveKeys .inKey {
   background: #444c58;
@@ -481,15 +499,49 @@
 }
 #waveKeys .root {
   color: var(--green);
-  border-top: 3px solid var(--green);
+  box-shadow: inset 0 2px 0 var(--green);
 }
 #waveKeys button:hover {
   background: #565f6d;
 }
 #waveKeys button.on {
-  color: #18241f;
+  color: var(--green);
+  background: #253f39;
+  border-color: #69b49c;
+}
+#waveKeys button.on kbd {
+  color: var(--green);
+}
+#waveKeys button.pressed {
+  color: #15241d;
   background: var(--green);
+  border-color: var(--green);
   font-weight: 600;
+}
+#waveKeys button.pressed kbd {
+  color: inherit;
+}
+#waveScale.on,
+#waveHold.on {
+  background: #243d37;
+  border-color: #518b76;
+}
+#waveHold span:empty {
+  display: none;
+}
+#waveHold span {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 950px) {
+  #waveKeys button {
+    font-size: 10px;
+  }
+  #waveDesk .studioFoot {
+    gap: 5px;
+  }
+  #waveDesk .studioFoot button {
+    padding-inline: 7px;
+  }
 }
 .waveReadout {
   display: grid;

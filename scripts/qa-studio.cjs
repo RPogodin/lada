@@ -22,7 +22,11 @@ module.exports = async function checkStudio(page, shot) {
   await page.waitForFunction(
     () => $('#shape_a').width > 20 && $('#shape_a').getContext('2d').getImageData(1, 1, 1, 1).data[3],
   );
+  await page.click('#waveHold');
+  for (const key of ['m', 'w', 'z']) await page.keyboard.press(key);
+  await page.mouse.move(0, 0);
   await shot('wave');
+  await page.click('#waveHold');
   await require('./qa-wave.cjs')(page);
   await page.uncheck('#labAuto');
   assert.equal(await page.locator('#waveResults [data-voice]').count(), 192);

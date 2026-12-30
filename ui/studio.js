@@ -41,7 +41,7 @@ function studioFooter(ctx, extra = '') {
     <button id="labApply" class="primary">${uiText('Применить')}</button>
   </footer>`;
 }
-function studioSession({ t, notes, rev }, getEdits, label, step) {
+function studioSession({ t, notes, rev }, getEdits, label, step, beforePlay) {
   const owner = $('#labApply'),
     mode = $('#labMode'),
     auto = $('#labAuto');
@@ -72,6 +72,7 @@ function studioSession({ t, notes, rev }, getEdits, label, step) {
     if (revision !== rev) return studioStale();
     const key = original ? 'labOriginal' : 'labPlay';
     if (toggle && last === key) return stop();
+    beforePlay?.();
     clearTimeout(timer);
     clearTimeout(pending);
     const id = ++session,

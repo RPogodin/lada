@@ -10,6 +10,7 @@ pub mod plugin;
 mod presets;
 mod preview;
 mod studio;
+mod wave_keys;
 use preview::PreviewOutput;
 mod registers;
 mod repeats;
@@ -93,6 +94,7 @@ pub fn html() -> String {
                 include_str!("../ui/voice.js"),
                 include_str!("../ui/studio.js"),
                 include_str!("../ui/wave-desk.js"),
+                include_str!("../ui/wave-keys.js"),
                 include_str!("../ui/wave.js"),
                 include_str!("../ui/channel-fx.js"),
                 include_str!("../ui/rack.js"),
@@ -560,6 +562,7 @@ impl Desktop {
                     Ok(json!(patch.waveforms()))
                 }
             }
+            "waveKey" | "waveKeyUp" | "waveQuiet" => self.wave_key(method, a, out.bpm()),
             "hearSound" => self.hear_sound(a, out),
             "duplexStart" => {
                 self.duplex

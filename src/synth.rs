@@ -1014,6 +1014,14 @@ impl Render {
         self.loop_at = None;
         self.stop = self.stop.min(self.cursor);
     }
+    /// A fast mouse tap may enqueue both edges before the next audio block.
+    /// Keep a short attack audible, then use the patch's own release.
+    pub(crate) fn release_key(&mut self) {
+        self.loop_at = None;
+        self.stop = self
+            .stop
+            .min(self.cursor.max(self.start + u64::from(RATE) / 12));
+    }
     /// Fade even an existing reverb tail when comparing alternate takes.
     pub(crate) fn dismiss(&mut self) {
         self.release();

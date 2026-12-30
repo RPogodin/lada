@@ -381,6 +381,12 @@ struct Instance {
             check(first > 1e-4 && before < 1e-6 && leftOn > 1e-4 && rightOn > 1e-4,
                   "independent VST3 and AU returns");
         }
+        if ([label isEqual:@"wave-quiet"]) {
+            auto samples = static_cast<const float *>(audio.bytes);
+            for (int i = 4096; i < 97000; ++i)
+                check(samples[i] == 0.f, "no Wave draft left ringing");
+            check(!notes && !offs, "draft release never sends host notes");
+        }
         if ([label isEqual:@"continuum-midi"])
             check(offs==4 && notes==4 && bends>50 && levels>50 && shelves>10,"pitch, CC11 and CC80 streams");
         if (preview && midi)
@@ -640,6 +646,19 @@ static void test(NSString *which) {
                               "getImageData(1,1,1,1).data[3]);") boolValue],
                   "Wave receives visible oscillator frames");
             capture(b.web, [which stringByAppendingString:@"-scan.png"]);
+            check(
+                [js(b.web, @"$('#waveHold').click();"
+                            "for(const k of ['KeyZ','KeyV','KeyQ'])"
+                            "dialog.dispatchEvent(new KeyboardEvent('keydown',{code:k}));"
+                            "await rpc('vstInfo');return $('#dialogError').hidden &&"
+                            "document.querySelectorAll('#waveKeys .pressed').length===3 && !current().wave;")
+                    boolValue],
+                "Wave chord plays from the draft before Apply");
+            b.play(@"wave-draft", false, true, true);
+            check([js(b.web, @"$('#waveHold').click();await rpc('vstInfo');"
+                              "return !$('#waveKeys .pressed')&&!current().wave;") boolValue],
+                  "hold releases the draft without touching the score");
+            b.play(@"wave-quiet", false, false, true);
             check(
                 [js(b.web, @"await $('#labApply').onclick();await queue;return !!current().wave;") boolValue],
                 "Wave on dedicated track");

@@ -4,6 +4,18 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-31
+
+### Added
+
+- **[Play a Wave draft](docs/EDITOR.md#play-a-draft)** with up to eight notes at once. Hold the on-screen keys, drag across them or play **Z–/** and **Q–P**. **Shift** gives a softer attack. The standalone app also accepts velocity and sustain from a connected MIDI keyboard.
+- Turn on **Hold** with **H** and build a chord one note at a time. With **Auto play** enabled, compare presets and hear a new attack after each edit. Press **Esc** to release all keys.
+- Use **Scale** or **S** to try only the pitches in the current scale. The project keeps its original notes.
+
+### Changed
+
+- Wave now follows the length of your key presses. Even a click shorter than an audio block has an audible attack. The plug-in monitors draft keys locally while the host is stopped, without duplicating notes at the MIDI output.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added
@@ -190,7 +202,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/RPogodin/lada/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/RPogodin/lada/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/RPogodin/lada/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/RPogodin/lada/compare/v1.9.0...v1.10.0

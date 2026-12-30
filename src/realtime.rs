@@ -14,6 +14,8 @@ use std::sync::{
 };
 
 const PREVIEWS: usize = 24;
+/// Independent Wave draft keys. Keep them out of the MIDI, MPE and dialog ranges.
+pub(crate) const WAVE_KEYS: std::ops::Range<u32> = 9300..9308;
 const FADE: u32 = 240;
 const DECLICK: u32 = 144;
 
@@ -75,6 +77,7 @@ enum Command {
     Stop,
     Preview(Play),
     Off(u32),
+    EndWaveKeys,
     Faders(Controls),
     Wheel(std::ops::Range<u32>, f64),
     Glides {
@@ -207,6 +210,9 @@ impl Player {
             cue: None,
             tap: Some(tap),
         }))
+    }
+    pub(crate) fn end_wave_keys(&mut self) -> Result<()> {
+        self.push(Command::EndWaveKeys)
     }
     pub fn off(&mut self, token: u32) -> Result<()> {
         self.push(Command::Off(token))
@@ -358,13 +364,24 @@ impl Mixer {
                     self.sound = Some(audio);
                 }
                 Command::Stop => self.switch(None),
+                Command::EndWaveKeys => {
+                    // A panel can close during the release tail of a long pad.
+                    // Leave the transport and other preview sources alone.
+                    for p in &mut self.previews {
+                        if WAVE_KEYS.contains(&p.token) {
+                            p.render.dismiss();
+                        }
+                    }
+                }
                 Command::Off(token) => {
                     for p in &mut self.previews {
                         if p.token == token {
                             if let Some(tap) = &p.tap {
                                 tap.cancel();
                             }
-                            if token >= 9800 {
+                            if WAVE_KEYS.contains(&token) {
+                                p.render.release_key();
+                            } else if token >= 9800 {
                                 p.render.dismiss();
                                 if token == mix::TOKEN {
                                     p.token = u32::MAX;
@@ -418,6 +435,10 @@ impl Mixer {
                         play.render.hand_off_to(&song.render);
                     }
                     for old in self.previews.iter_mut().chain(&mut self.fading) {
+                        if WAVE_KEYS.contains(&play.token) && old.token == play.token {
+                            // Revoice a held key after an edit without stacking attacks.
+                            old.render.dismiss();
+                        }
                         old.render.hand_off_to(&play.render);
                     }
                     if self.previews.len() == PREVIEWS {

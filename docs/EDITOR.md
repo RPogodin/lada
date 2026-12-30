@@ -21,6 +21,16 @@ Use **Warm Current · Wave** in the project menu to open the first-launch arrang
 
 Choose **One note**, **Phrase** or **In the mix** beside **Play**. When notes are selected, **Selection** uses the time between the first attack and the last release. **Original** replays the same interval with the saved sound. Turn off **Auto play** to browse silently. **Apply** writes the patch to the track in a single undo step. Closing the window discards the draft.
 
+### Play a draft
+
+Hold a key for a long note, drag across the keyboard for a run or play several notes together. Use the two physical rows **Z–/** and **Q–P**. Holding **Shift** while striking a computer key gives a softer attack. Field editing keeps the typing keys. The readout shows the last note you played.
+
+- Press **H** for **Hold**. In the 19 EDO demo, play **Z**, **M** and **W**. Keep **Auto play** on and press **↑ / ↓** or change a control. Wave strikes the chord again with each new sound. With **Auto play** off, changes take effect on the next key press.
+- Press a held pitch again to remove it. Switch **Hold** off to release the chord. **Esc** clears sounding keys before closing the editor. Switching windows also releases them. Each key has a 30-second safety limit. A ninth voice replaces the oldest.
+- If the project has a scale, press **S** for **Scale**. The typing rows and on-screen keys now follow its steps. Incoming MIDI notes snap to the nearest scale pitch. This changes audition only. Switching the layout releases sounding keys.
+
+In the standalone app, connect your MIDI keyboard before opening Wave. Velocity and sustain (CC64) are available on draft sounds. Lada Roll sends the on-screen and typing keys to its audio output. These keys never trigger a second part on the DAW's MIDI output. A host may reserve typing shortcuts. Host MIDI keeps its normal routing.
+
 ### Find a sound
 
 The 192 presets come from 48 designs across eight families. Filter by family or search by name, preset number or oscillator shape. Try `glass keys`. Use **↑ / ↓** to step through the results. Click the star beside a preset, or press **F** on the focused row, to keep it in Favorites. Use the star beside the family menu to show just those sounds. The standalone app keeps favorites in the workspace. Lada Roll keeps them for the current plug-in session.

@@ -94,7 +94,7 @@ async function wavePanel() {
         <div class="waveReadout"><span id="waveNote"></span><output id="wavePitch"></output></div>
       </div>
     </section></div>
-    ${studioFooter(ctx)}
+    ${studioFooter(ctx, waveKeyControls())}
   </div>`,
     1112,
   );
@@ -113,65 +113,20 @@ async function wavePanel() {
     serial = 0,
     graph = [],
     grab = null;
-  let manual = null;
+  const initialPitch = () =>
+    ctx.notes[0]?.step ?? (voice?.group === 'bass' ? -2 * p.edo : (t.notes[0]?.step ?? 0));
   const ses = studioSession(
     ctx,
     () => [{ op: 'wave', track: t.id, name: name.value.trim() || 'Lada Wave', patch }],
     'Lada Wave',
-    () =>
-      manual ??
-      (voice?.group === 'bass' && !ctx.notes.length
-        ? -2 * p.edo
-        : (ctx.notes[0]?.step ?? t.notes[0]?.step ?? 0)),
+    () => keyboard.step() ?? initialPitch(),
+    () => keyboard.quiet(),
   );
   const save = waveHistory(
     () => ({ id: voice.id, name: name.value, patch }),
     (snapshot) => loadVoice(snapshot, true, true),
   );
-  const piano = $('#waveKeys');
-  function keys() {
-    const center =
-      manual ?? ctx.notes[0]?.step ?? (voice?.group === 'bass' ? -2 * p.edo : (t.notes[0]?.step ?? 0));
-    const count = Math.min(25, p.edo + 1),
-      first = clamp(center - Math.floor(count / 2), -5 * p.edo, 4 * p.edo - count + 1);
-    piano.innerHTML = Array.from({ length: count }, (_, i) => {
-      const k = first + i,
-        root = mod(k - p.tonic, p.edo) === 0;
-      const title = lab('Step ', 'Шаг ') + signed(k) + ' · ' + fmt(toHz(k), 2) + lab(' Hz', ' Гц');
-      return `<button data-tone="${k}" title="${title}" class="${root ? 'root' : p.scale.length && inScale(k) ? 'inKey' : ''}" aria-label="${title}"><span>${p.edo === 12 && !tune.preset ? pitch(k).name : mod(k, p.edo)}</span></button>`;
-    }).join('');
-    display(center);
-  }
-  function display(k) {
-    const { name, cents } = pitch(k);
-    $('#waveNote').textContent = name + (cents ? ' ' + signed(cents) + '¢' : '');
-    $('#wavePitch').textContent = fmt(toHz(k), 1) + lab(' Hz', ' Гц');
-    for (const key of piano.children) {
-      const on = +key.dataset.tone === k;
-      key.classList.toggle('on', on);
-      key.tabIndex = on ? 0 : -1;
-      key.setAttribute('aria-pressed', String(on));
-    }
-  }
-  function strike(k) {
-    manual = clamp(k, -5 * p.edo, 4 * p.edo);
-    if (!piano.querySelector('[data-tone="' + manual + '"]')) keys();
-    display(manual);
-    ses.hear(false, false, manual);
-  }
-  piano.onclick = (e) => {
-    const key = e.target.closest('button');
-    if (key) strike(+key.dataset.tone);
-  };
-  const transpose = (delta) => strike(+piano.querySelector('.on').dataset.tone + delta);
-  piano.onkeydown = (e) => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    e.preventDefault();
-    transpose(e.key === 'ArrowLeft' ? -1 : 1);
-    piano.querySelector('.on').focus({ preventScroll: true });
-  };
-  $('#waveLower').onclick = () => transpose(-p.edo);
-  $('#waveHigher').onclick = () => transpose(p.edo);
+  const keyboard = waveKeys(ctx, ses, initialPitch, () => patch);
   const colors = ['#86edc1', '#96bfff'];
   function graphs() {
     if (!root.isConnected) return;
@@ -229,7 +184,7 @@ async function wavePanel() {
     if (done) {
       mark();
       save();
-      ses.audition();
+      keyboard.audition();
     }
   }
   function shape(k, v) {
@@ -626,9 +581,9 @@ async function wavePanel() {
     highlight();
     page(tab);
     const drawing = refreshPlots();
-    keys();
+    keyboard.show();
     if (!restoring) save();
-    if (play) ses.audition(35);
+    if (play) keyboard.audition(35);
     return drawing;
   }
   function highlight() {
@@ -715,7 +670,7 @@ async function wavePanel() {
   $('#wavePrev').onclick = () => next(-1);
   $('#waveNext').onclick = () => next(1);
   root.onkeydown = (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing || e.defaultPrevented) return;
     if (e.key === 'Escape' && e.target === find && find.value) {
       e.preventDefault();
       find.value = '';
