@@ -28,6 +28,17 @@ The test host loaded the packaged Intel slice and each Omnisphere 2.8.5f instrum
 
 This run tested the embedded instruments with standard tuning and pitch bend. It did not exercise FL Studio, Apple Silicon hardware or custom tuning file import.
 
+## Lada Roll 1.4.0 in the isolated host
+
+The same recall procedure on the Intel slice gave these readings. The controller checks also exercised two keys mapped to one pitch, independent releases, a 350-cent interval and chord entry while the transport was stopped.
+
+| Signal path | Step 0, Hz | Step 1, Hz | Step 2, Hz | Step 3, Hz | Max error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Omnisphere AU | 438.960 | 452.748 | 465.399 | 478.858 | 4.10 ¢ |
+| Omnisphere VST3 | 440.960 | 452.708 | 465.934 | 478.923 | 3.77 ¢ |
+
+These are pitch-bend measurements through the plug-in. See [the file tests](BUILD.md#check-external-tuning-formats) for the separate AnaMark and Scala checks.
+
 ## Routing caveat
 
 Connecting two separate FL Studio wrappers through port 37 produced silence on the receiving channel in this FL Studio version. The isolated VST3 host received four note-ons, four note-offs and four pitch bends, two of them nonzero. Use [direct hosting](FL-STUDIO.md#connect-omnisphere) for this configuration.

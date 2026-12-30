@@ -24,9 +24,57 @@ impl Mapping {
             .ok()
             .map(|i| self.keys[i].1)
     }
-    fn text(&self, edo: i32) -> String {
+    /// Expand the exact KBM pattern on all 128 keys. A packed bank can
+    /// start at any project row, so anchor the pattern at a known key.
+    fn tun(&self, p: &Project) -> String {
+        let degree = |key: u8| {
+            let offset = i32::from(key) - i32::from(self.middle);
+            let size = self.pattern.len() as i32;
+            if size == 0 {
+                offset
+            } else {
+                offset.div_euclid(size) * p.edo + self.pattern[offset.rem_euclid(size) as usize]
+            }
+        };
+        let (step, key) = self.keys[0];
+        let anchor = step - degree(key);
+        export::tun::table(p, "Use only with matching Map MIDI", |key| {
+            // Extremely small divisions can otherwise put unused keys
+            // dozens of octaves outside an instrument's playback range.
+            (anchor + degree(key)).clamp(-5 * p.edo, 4 * p.edo)
+        })
+    }
+
+    /// Two real keys for a tuner check. Prefer an interval that would
+    /// change if the synth ignored the tuning and played 12 EDO.
+    fn check_keys(&self, p: &Project) -> String {
+        let first = *self.keys.iter().min_by_key(|(row, _)| row.abs()).unwrap();
+        let second = self
+            .keys
+            .iter()
+            .copied()
+            .filter(|&key| key != first)
+            .min_by_key(|&(row, _)| {
+                let gap = (p.cents(row) - p.cents(first.0)).abs();
+                let error = (gap - (gap / 100.).round() * 100.).abs();
+                (
+                    row.abs() > 3 * p.edo,
+                    -(error * 100.).round() as i32,
+                    row.abs(),
+                )
+            });
+        std::iter::once(first)
+            .chain(second)
+            .map(|(row, key)| format!("MIDI {key} = {:.3} Hz", p.step_hz(row, 0.)))
+            .collect::<Vec<_>>()
+            .join("   ")
+    }
+
+    fn text(&self, p: &Project) -> String {
+        let edo = p.edo;
         let mut out = format!(
-            "! Lada {edo} EDO, {} mapping\n! Mapping size, first and last MIDI key\n{}\n0\n127\n! Middle key, reference key, reference frequency in Hz\n{}\n{}\n{:.12}\n! Scale degrees per octave\n{edo}\n",
+            "! Lada {}, {} mapping\n! Mapping size, first and last MIDI key\n{}\n0\n127\n! Middle key, reference key, reference frequency in Hz\n{}\n{}\n{:.12}\n! Scale degrees per octave\n{edo}\n",
+            export::tuning_name(p),
             self.kind,
             self.pattern.len(),
             self.middle,
@@ -61,7 +109,7 @@ pub fn keyboard(p: &Project) -> String {
         pattern: vec![],
         kind: "linear",
     }
-    .text(p.edo)
+    .text(p)
 }
 
 fn repeating(p: &Project, steps: &[i32], pattern: Vec<i32>) -> Option<Mapping> {
@@ -194,10 +242,13 @@ pub(crate) fn package(
         let mut info = map.describe(p);
         let kbm_name = format!("{prefix}.kbm");
         let scl_name = format!("{prefix}.scl");
+        let tun_name = format!("{prefix}.tun");
         write(&path.join(&scl_name), scl.as_bytes())?;
-        write(&path.join(&kbm_name), map.text(p.edo).as_bytes())?;
+        write(&path.join(&kbm_name), map.text(p).as_bytes())?;
+        write(&path.join(&tun_name), map.tun(p).as_bytes())?;
         info["scl"] = json!(scl_name);
         info["kbm"] = json!(kbm_name);
+        info["tun"] = json!(tun_name);
         info["parts"] = json!([]);
         details.push(info);
     }
@@ -224,19 +275,47 @@ pub(crate) fn package(
             .push(json!({"file":filename,"track":t.id,"name":t.name,"instrument":t.instrument}));
     }
     let info = json!({"version":1,"title":p.title,"edo":p.edo,"a4_hz":p.reference_hz,
-      "ppq":PPQ,"from":from,"to":to,"maps":details,"tuning":"SCL + matching KBM required. Pitch Bend carries fine and curves only."});
+      "ppq":PPQ,"from":from,"to":to,"maps":details,"temperament":p.temperament,
+      "tuning":"Load the matching TUN or the SCL + KBM pair. Pitch Bend carries fine and curves only."});
     write(
         &path.join("mapping.json"),
         &serde_json::to_vec_pretty(&info).map_err(|e| e.to_string())?,
     )?;
-    write(&path.join("README.txt"),format!("Lada · {} EDO · A4 = {} Гц
+    let grid = |en| match p.temperament {
+        Some(t) => crate::language::text(t.name(), en).to_owned(),
+        None => format!("{} EDO", p.edo),
+    };
+    let checks = maps
+        .iter()
+        .enumerate()
+        .map(|(i, map)| format!("Map {:02}   {}", i + 1, map.check_keys(p)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let guide = format!(
+        "Lada by Mar Zinger · {} · A4 = {} Hz
 
-1. Разместите MIDI-файлы в одной позиции. Для каждого файла нужен отдельный многоканальный инструмент с поддержкой SCL и KBM.
-2. Загрузите в него пару .scl и .kbm с тем же номером Map, что и у MIDI. Если номеров несколько, одна партия может быть разделена между картами по высоте. Запускайте все её части одновременно.
-3. Оставьте MIDI-каналы раздельными. Сетка EDO задаётся картой. Pitch Bend и RPN 0 нужны для индивидуальных поправок и изгибов.
-4. Тембр выбирается на принимающем инструменте. Точные базовые частоты для сверки приведены в mapping.json.
-5. Если синтезатор принимает только .scl, воспользуйтесь обычным экспортом MIDI из Lada с внешней настройкой 12 EDO и A4 = 440 Гц либо экспортируйте WAV.
-",p.edo,p.reference_hz).as_bytes())?;
+1. Place all MIDI parts at the same time in your DAW. Use a separate instrument for each file. A wide part may span several maps.
+2. Match the Map number on each MIDI file. Load either its .tun or its .scl and .kbm together. Keep the synth reference at its default 440 Hz. The files include the project's reference.
+3. Preserve MIDI channels. For fine offsets or bends, the synth needs independent channel pitch bends and RPN 0 for the bend range.
+4. Choose the sound on your synth. Check the frequencies of the recorded keys in mapping.json.
+5. For a synth without these tuning options, export ordinary MIDI from Lada and use 12 EDO at 440 Hz, or export WAV.
+
+Lada by Mar Zinger · {} · A4 = {} Гц
+
+1. Разместите все MIDI-файлы в одной позиции. Для каждого нужен отдельный инструмент. Партия с широким диапазоном может быть разбита на несколько карт.
+2. Подберите к каждому MIDI файл .tun или пару .scl и .kbm с тем же номером Map. Оставьте базовую настройку синтезатора на 440 Гц. Опора проекта уже учтена в файлах.
+3. Сохраните разделение MIDI-каналов. Для индивидуальных поправок и изгибов синтезатору нужны независимый Pitch Bend по каналам и поддержка RPN 0 для диапазона.
+4. Выберите тембр в синтезаторе. Частоты использованных клавиш для сверки есть в mapping.json.
+5. Если синтезатор не поддерживает эти настройки, экспортируйте обычный MIDI из Lada и задайте 12 EDO при 440 Гц либо экспортируйте WAV.
+
+Play these keys with pitch bend centered and no vibrato.
+Проверьте эти клавиши с колесом высоты по центру и без вибрато.
+
+{checks}
+",
+        grid(true), p.reference_hz, grid(false), p.reference_hz
+    );
+    write(&path.join("README.txt"), guide.as_bytes())?;
     progress(1.)
 }
 

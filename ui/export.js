@@ -81,9 +81,18 @@ function exportPanel() {
   const ranges = exportRanges();
   form(
     uiText('Экспорт'),
-    uiText`${window.LADA_VST ? uiText('<small>Для WAV с выбранным инструментом используйте File → Export в FL Studio. Проект .lada переносит ноты и строй. Патч синтезатора хранится в проекте FL.</small>') : ''}
+    uiText`${window.LADA_VST ? uiText('<small id="pluginExportHint">Для WAV с выбранным инструментом используйте File → Export в FL Studio. Проект .lada переносит ноты и строй. Патч синтезатора хранится в проекте FL.</small>') : ''}
     <label>Формат<select id="format">
-    ${window.LADA_VST ? '' : opt('wav', uiText('WAV · стерео, 48 кГц, 24 бита')) + opt('stems', uiText('Дорожки в отдельных WAV'))}${opt('mid1', uiText('MIDI · именованные дорожки, тип 1'))}${opt('mid', uiText('MIDI · общий поток, тип 0'))}${opt('midstems', uiText('Дорожки в отдельных MIDI'))}${opt('mpe', uiText('MPE · отдельный канал на ноту'))}${opt('scala', uiText('Scala · MIDI со шкалой и картой клавиш'))}${opt('scl', uiText('Scala · шкала .scl'))}${opt('kbm', uiText('Scala · клавиатура .kbm'))}${opt('lada', window.LADA_VST ? uiText('Lada · ноты и строй') : uiText('Lada · проект со звуками'))}</select></label>
+    ${window.LADA_VST ? '' : opt('wav', uiText('WAV · стерео, 48 кГц, 24 бита')) + opt('stems', uiText('Дорожки в отдельных WAV'))}
+    ${opt('mid1', uiText('MIDI · именованные дорожки, тип 1'))}
+    ${opt('mid', uiText('MIDI · общий поток, тип 0'))}
+    ${opt('midstems', uiText('Дорожки в отдельных MIDI'))}
+    ${opt('mpe', uiText('MPE · отдельный канал на ноту'))}
+    ${opt('scala', uiText('MIDI со строем · TUN или Scala'))}
+    ${opt('tun', uiText('Клавиши C–C · .tun для Omnisphere'))}
+    ${opt('scl', uiText('Scala · шкала .scl'))}
+    ${opt('kbm', uiText('Scala · клавиатура .kbm'))}
+    ${opt('lada', window.LADA_VST ? uiText('Lada · ноты и строй') : uiText('Lada · проект со звуками'))}</select></label>
     <div class="fields" id="scope"><label>Дорожки<select id="stem">${opt('', uiText('Весь микс'))}${p.tracks.map((t) => opt(t.id, t.name)).join('')}</select></label>
     <label>Участок<select id="range">${[...ranges].map(([id, [label]]) => opt(id, label)).join('')}</select></label></div>
     <small id="exportLength"></small>
@@ -125,9 +134,12 @@ function exportPanel() {
     544,
     uiText('Выбрать файл'),
   );
+  const showKeyboard = octavePanel($('#formatNote'));
   function info() {
     const f = $('#format').value;
-    $('#scope').hidden = ['lada', 'scl', 'kbm'].includes(f);
+    if (window.LADA_VST) $('#pluginExportHint').hidden = f === 'tun' || f === 'scala';
+    showKeyboard(f === 'tun');
+    $('#scope').hidden = ['lada', 'tun', 'scl', 'kbm'].includes(f);
     $('#exportLength').hidden = $('#scope').hidden;
     const [, from, to] = ranges.get($('#range').value);
     const audio = ['wav', 'stems'].includes(f);
@@ -173,7 +185,10 @@ function exportPanel() {
       midstems:
         uiText('Каждая партия с нотами получит свой файл MIDI типа 0 и до 15 каналов. Включаются заглушённые партии. Загружайте файлы на отдельные многоканальные инструменты.'),
       scala:
-        uiText('Загрузите в синтезатор .scl и .kbm с тем же номером Map, что и у MIDI. Каждая партия, включая заглушённые, получает свой файл. Pitch Bend передаёт только поправки и изгибы.'),
+        uiText('К каждому MIDI загрузите .tun или пару .scl и .kbm с тем же номером Map. Включены и заглушённые партии. Pitch Bend передаёт только поправки и изгибы.'),
+      tun:
+        octaveHint() + ' ' +
+        uiText('Загрузите .tun в синтезатор и играйте напрямую. С Lada Roll или обычным MIDI из Lada получится двойная настройка.'),
       scl: uiText('Шкала задаёт деления октавы. Загрузите к ней клавиатуру .kbm или задайте частоту A4 на инструменте.'),
       kbm: uiText('Линейная карта для шкалы текущего EDO. Клавиша MIDI 69 соответствует опорной A4, соседние клавиши идут через один шаг. Для переноса самой мелодии выберите комплект с MIDI.'),
       lada: uiText('Файл содержит всю мелодию и WAV-инструменты. История изменений хранится в рабочей папке.'),

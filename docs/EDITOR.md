@@ -274,10 +274,30 @@ For stems choose a new folder. Each part with notes in the region gets an aligne
 | Standard multichannel synth | MIDI | Pitch bend and RPN bend range |
 | Separate instruments in a DAW | MIDI per track | Align file starts and isolate the receiving ports |
 | Expressive synth | MPE per track | Lower zone, master channel 1, per-note ±48 |
-| Synth that reads tuning maps | Scala bundle | Use the matching .scl, .kbm and MIDI for each map |
+| Play the current scale on a synth | C to C keys | Load the stand-alone .tun and play the synth directly |
+| Transfer a score to a synth | Tuned MIDI | Match each MIDI file with its .tun or its .scl and .kbm pair |
 | Exact sound for a collaborator | WAV | Sample rate and loop length |
 
 A MIDI channel shares one pitch bend. Expressive notes may each need a separate channel. Standard MIDI export can use up to 15 melodic channels. If it runs out, split tracks or render WAV. MIDI carries a performance and approximate program choices. The receiver supplies its own sound.
+
+### Play a scale in Omnisphere
+
+1. Pick a root and a scale in Lada. For a first try in 24 EDO use **Five notes**. The unrestricted 24 EDO grid puts ordinary semitones under the twelve keys.
+2. In **Export → C to C keys**, click the keys to hear the tuning. Save the **.tun** file. MIDI 72 plays the root, MIDI 60 plays it one octave down. The file maps all 128 keys, including the ones beyond Lada's recording range.
+3. In Omnisphere 3, put the file in the **User** folder under **STEAM/Omnisphere/Settings Library/Presets/Tuning File**. Create the User folder if needed. Choose the file from **Main → Scale**. See [Spectrasonics' instructions](https://www.spectrasonics.net/support/knowledgebase/article/how+to+add+scales+into+omnisphere+3/54/19).
+4. Play directly into the synth at its default 440 Hz reference. For Lada Roll or ordinary Lada MIDI, return to standard 12 EDO so the pitch bends apply the tuning just once.
+
+![C to C export with the D key playing a 350-cent interval in 24 EDO](figures/tun.png)
+
+Check the pitch on a plain patch. With the **Higher** set in 24 EDO, root 0 and A4 at 440 Hz, MIDI 60 plays 220 Hz and MIDI 62 plays about 269.29 Hz. Compare these with the readout in Lada. If both are transposed, check the synth's root and octave. If only the interval is wrong, check which scale the current part has loaded.
+
+### Transfer a melody to a synth
+
+Choose **Export → Tuned MIDI**. Put all MIDI files at the same time in the DAW. Give each a separate instrument. For **Map 01** MIDI, load **Map 01.tun** or the matching **Map 01.scl** and **Map 01.kbm** pair. Pick a sound. The map already includes your project's reference pitch. Keep channels separate for fine offsets and pitch curves, which use pitch bend and RPN 0.
+
+The bundle uses pitches in the score, including notes outside the current scale. A part with more pitches than fit on one keyboard may span several maps. Play all its files together. Each part keeps the tempo and markers, including muted tracks. Check the recorded keys and their base frequencies in **mapping.json**. Spare .tun keys beyond the editor range repeat the nearest limit.
+
+For a quick check, play the keys listed in the bundle's **README.txt** through a tuner. Center the wheel and turn off vibrato. Lada picks a reference from the actual part and, when possible, another key that helps you hear a difference from 12 EDO.
 
 ## Work with a music agent
 

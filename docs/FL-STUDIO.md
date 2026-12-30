@@ -24,6 +24,8 @@ Leave **Test tone** selected and press **Test**. With no note selected, the test
 
 ![Synth and MIDI settings for host transport, routing and pitch bend](figures/routing.png)
 
+To play the synth directly in FL Studio without routing notes through Lada Roll, [export a C to C keyboard .tun](EDITOR.md#play-a-scale-in-omnisphere). To move a completed score into FL's own piano roll, [use the tuned MIDI bundle](EDITOR.md#transfer-a-melody-to-a-synth) with its matching maps. Return the synth to 12 EDO before routing Lada Roll to it again.
+
 ## Choose a channel layout
 
 A MIDI channel has one pitch bend at a time. Two simultaneous pitches that need different corrections must reach independent channels.

@@ -160,6 +160,14 @@ clang++ -std=c++20 -O1 -I.research/surge-tuning scripts/scala-check.cpp -o targe
 python3 -I scripts/scala-smoke.py target/release/edo target/scala-check
 ```
 
+Для независимой сверки TUN поместите [AnaMark Tuning Library](https://github.com/zardini123/AnaMark-Tuning-Library/tree/9d6160141f53235807ac65381ab3839a35ab4856) в `.research/ana-check`. Библиотека нужна только для теста. Проверка охватывает карты партий в 31 проекте и все 128 клавиш четырёх раскладок C–C. Файлы содержат две таблицы из [разделов 3.5 и 3.6 спецификации AnaMark](https://www.mark-henning.de/files/am/Tuning_File_V2_Doc.pdf). На результат в синтезаторе также влияют его собственная настройка, транспозиция и модуляции.
+
+```sh
+clang++ -std=c++17 -I.research/ana-check scripts/tun-check.cpp \
+  .research/ana-check/TUN_Scale.cpp .research/ana-check/TUN_StringTools.cpp -o target/tun-check
+python3 -I scripts/scala-smoke.py target/release/edo target/scala-check target/tun-check
+```
+
 ### Сверка громкости и пиков
 
 `edo levels` измеряет активную партитуру. С путём к `.lada` команда работает с указанным проектом без замены открытой сессии. Параметры измерителя соответствуют стерео 48 кГц. Для взвешивания, двух порогов и полифазной интерполяции в 4 раза использованы приложения 1 и 2 [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en). Мгновенное и кратковременное окна равны 400 мс и 3 с. Максимумы ищутся через 10 мс. Для интегральной громкости перекрытие окон 75%. В `tests/meter.rs` синтезируются стереосигналы по таблице 1 [EBU Tech 3341](https://tech.ebu.ch/docs/tech/tech3341.pdf). Это инженерные проверки, у программы нет сертификации измерительного прибора.

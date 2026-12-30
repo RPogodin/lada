@@ -2,11 +2,103 @@ use edo::{
     export::{self, Format},
     music::*,
     synth::Region,
+    temperament::Temperament,
     workspace::{Workspace, unique},
 };
 use midly::{MetaMessage, MidiMessage, Smf, TrackEventKind};
 use serde_json::Value;
 use std::{collections::HashMap, fs};
+
+/// Read both AnaMark tables as a consumer would. Legacy readers only
+/// understand the integer-cent fallback with the fixed MIDI 0 reference.
+fn tun_frequencies(path: &std::path::Path) -> Vec<f64> {
+    let text = fs::read_to_string(path).unwrap();
+    assert!(text.is_ascii() && text.ends_with("\r\n"));
+    let mut lines = text.split_terminator("\r\n");
+    assert!(lines.next().unwrap().starts_with(';'));
+    assert_eq!(lines.next(), Some("[Tuning]"));
+    let coarse: Vec<_> = (0..128)
+        .map(|key| {
+            lines
+                .next()
+                .unwrap()
+                .strip_prefix(&format!("note {key} = "))
+                .unwrap()
+                .parse::<i32>()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(lines.next(), Some(""));
+    assert_eq!(lines.next(), Some("[Exact Tuning]"));
+    let base: f64 = lines
+        .next()
+        .unwrap()
+        .strip_prefix("BaseFreq = ")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let hz = coarse
+        .into_iter()
+        .enumerate()
+        .map(|(key, rounded)| {
+            let cents: f64 = lines
+                .next()
+                .unwrap()
+                .strip_prefix(&format!("note {key} = "))
+                .unwrap()
+                .parse()
+                .unwrap();
+            let freq = base * (cents / 1200.).exp2();
+            let approx = 440. * ((f64::from(rounded) - 6900.) / 1200.).exp2();
+            assert!(freq.is_finite() && freq > 0.);
+            assert!((1200. * (freq / approx).log2()).abs() <= 0.50000001);
+            freq
+        })
+        .collect();
+    assert!(lines.next().is_none());
+    hz
+}
+
+#[test]
+fn tun_keyboard_matches_fingering_before_and_after_the_root() {
+    use Temperament::*;
+    let root = std::env::temp_dir().join(format!("lada-tun-{}", unique()));
+    let w = Workspace::open(root.clone()).unwrap();
+    let keys = [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4];
+    for (i, grid) in [
+        None,
+        Some(Just),
+        Some(Pythagorean),
+        Some(Meantone),
+        Some(Slendro),
+        Some(Pelog),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut p = Project::blank();
+        p.temperament = grid;
+        p.edo = grid.map_or(24, |t| t.rows());
+        p.tonic = p.edo - 1;
+        p.reference_hz = 432.125;
+        p.scale = if grid.is_none() {
+            vec![0, 7, 10, 14, 20]
+        } else {
+            vec![0, 1, 2, 3, 4]
+        };
+        p.title = "Пример [Exact Tuning]".into();
+        let path = root.join(format!("keyboard-{i}.tun"));
+        export::export(&w, &p, &path, Format::Tun, Region::default()).unwrap();
+        assert!(export::export(&w, &p, &path, Format::Tun, Region::default()).is_err());
+        let f = tun_frequencies(&path);
+        for k in 0..128 {
+            let step = p.tonic + p.scale[keys[k % 12]] + (k as i32 / 12 - 6) * p.edo;
+            assert!((1200. * (f[k] / p.step_hz(step, 0.)).log2()).abs() < 1e-7);
+        }
+        assert!((f[72] / f[60] - 2.).abs() < 1e-9);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
 
 fn part(edo: i32, steps: Vec<i32>) -> Project {
     let mut p = Project::blank();
@@ -48,6 +140,66 @@ fn part(edo: i32, steps: Vec<i32>) -> Project {
 }
 
 #[test]
+fn readme_checks_only_used_keys_and_picks_a_microtonal_interval() {
+    let root = std::env::temp_dir().join(format!("lada-tun-check-{}", unique()));
+    let w = Workspace::open(root.clone()).unwrap();
+    for (case, steps, expected) in [
+        ("one", vec![0], "Map 01   MIDI 69 = 440.000 Hz"),
+        (
+            "three",
+            vec![0, 4, 7],
+            "Map 01   MIDI 69 = 440.000 Hz   MIDI 76 = 538.584 Hz",
+        ),
+    ] {
+        let mut p = part(24, steps);
+        p.reference_hz = 440.;
+        let path = root.join(case);
+        export::export(&w, &p, &path, Format::Scala, Region::default()).unwrap();
+        let help = fs::read_to_string(path.join("README.txt")).unwrap();
+        assert_eq!(help.lines().last(), Some(expected));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn tuned_parts_keep_the_name_and_frequency_of_each_unequal_grid() {
+    use Temperament::*;
+    let root = std::env::temp_dir().join(format!("lada-grid-{}", unique()));
+    let w = Workspace::open(root.clone()).unwrap();
+    for (t, name) in [
+        (Just, "Just major"),
+        (Pythagorean, "Pythagorean"),
+        (Meantone, "1/4-comma meantone"),
+        (Slendro, "Slendro"),
+        (Pelog, "Pelog"),
+    ] {
+        let rows = t.rows();
+        let mut p = part(rows, (-5 * rows..=4 * rows).collect());
+        p.temperament = Some(t);
+        p.tonic = rows - 1;
+        p.scale = vec![0, 3];
+        let path = root.join(format!("grid-{t:?}.scala"));
+        export::export(&w, &p, &path, Format::Scala, Region::default()).unwrap();
+        let meta: Value =
+            serde_json::from_slice(&fs::read(path.join("mapping.json")).unwrap()).unwrap();
+        assert_eq!(meta["temperament"], serde_json::json!(t));
+        let map = &meta["maps"][0];
+        for kind in ["scl", "kbm", "tun"] {
+            let text = fs::read_to_string(path.join(map[kind].as_str().unwrap())).unwrap();
+            assert!(text.is_ascii() && text.contains(name) && !text.contains(" EDO"));
+        }
+        let help = fs::read_to_string(path.join("README.txt")).unwrap();
+        assert!(help.contains(t.name()) && help.contains(edo::language::text(t.name(), true)));
+        let tun = tun_frequencies(&path.join(map["tun"].as_str().unwrap()));
+        for n in &p.tracks[0].notes {
+            let expected = p.step_hz(n.step, 0.);
+            assert!((1200. * (tun[(n.step + 69) as usize] / expected).log2()).abs() < 1e-7);
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn tuning_is_applied_once_without_program_changes_or_note_loss() {
     let root = std::env::temp_dir().join(format!("lada-scala-{}", unique()));
     let w = Workspace::open(root.clone()).unwrap();
@@ -73,12 +225,16 @@ fn tuning_is_applied_once_without_program_changes_or_note_loss() {
             assert_eq!(map["kind"], kind);
             assert!(path.join(map["kbm"].as_str().unwrap()).is_file());
             assert!(path.join(map["scl"].as_str().unwrap()).is_file());
+            let tun = tun_frequencies(&path.join(map["tun"].as_str().unwrap()));
             let keys: HashMap<_, _> = map["keys"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .map(|v| (v["key"].as_u64().unwrap() as u8, v["hz"].as_f64().unwrap()))
                 .collect();
+            for (&key, &hz) in &keys {
+                assert!((1200. * (tun[key as usize] / hz).log2()).abs() < 1e-7);
+            }
             for track in map["parts"].as_array().unwrap() {
                 let file = fs::read(path.join(track["file"].as_str().unwrap())).unwrap();
                 let parsed = Smf::parse(&file).unwrap();

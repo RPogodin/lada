@@ -820,10 +820,18 @@ try {
   assert.equal((await call('score')).revision, restored.revision);
   const after = await call('undo', { revision: restored.revision });
   let master;
-  for (const format of ['wav', 'scl', 'kbm', 'mid', 'lada']) {
+  for (const format of ['wav', 'scl', 'kbm', 'tun', 'mid', 'lada']) {
     const file = await call('export', { name: 'take', revision: after.revision, format });
     assert.ok((await stat(file.path)).size > 40);
     if (format === 'wav') master = await readFile(file.path);
+    if (format === 'tun') {
+      assert.match(file.path, /take\.tun$/);
+      assert.match(await readFile(file.path, 'ascii'), /C to C keyboard[\s\S]*\[Exact Tuning\]/);
+    }
+  }
+  for (const variant of [{ track: 1 }, { from: 0 }, { to: 960 }, { cycle: true }]) {
+    const args = { name: 'invalid_tun', revision: after.revision, format: 'tun', ...variant };
+    assert.ok((await client.callTool({ name: 'export', arguments: args })).isError);
   }
   const normal = {
     name: 'levelled',
@@ -959,6 +967,7 @@ try {
   assert.equal(map.to, 3840);
   assert.equal(map.maps[0].parts[0].track, 1);
   assert.ok(mapped.files.some((f) => f.endsWith(map.maps[0].kbm)));
+  assert.ok(mapped.files.some((f) => f.endsWith(map.maps[0].tun)));
   assert.ok(mapped.files.some((f) => f.endsWith(map.maps[0].scl)));
   assert.ok(mapped.files.some((f) => f.endsWith(map.maps[0].parts[0].file)));
   assert.equal(parts.files.length, 1);

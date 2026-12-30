@@ -4,6 +4,16 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+### Added
+
+- **C to C keys** exports a playable AnaMark `.tun` for direct use in Omnisphere and other compatible synths. Click a key to audition its pitch in Lada or Lada Roll. The standalone map also works through CLI and MCP export.
+- **Tuned MIDI** includes a matching `.tun` for each map alongside the Scala pair. This keeps notes outside the selected scale and lets parts span more than one map. Existing `scala` commands still work.
+- Each bundle lists keys and frequencies from the actual part. Play them through a tuner to check the synth before recording.
+
+### Fixed
+
+- Exported tuning bundles include setup instructions in English and Russian. Scala keyboard files identify unequal tunings by name. Their scale descriptions use ASCII for compatibility with older readers.
+
 ## [1.4.0] - 2026-12-30
 
 ### Added

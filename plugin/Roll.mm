@@ -609,7 +609,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     NSString *ext = m[@"args"][@"format"] ?: @"lada";
     if ([ext isEqual:@"mid1"])
         ext = @"mid";
-    if (![@[ @"wav", @"mid", @"scl", @"kbm", @"scala", @"lada", @"stems", @"midstems", @"mpe" ]
+    if (![@[ @"wav", @"mid", @"tun", @"scl", @"kbm", @"scala", @"lada", @"stems", @"midstems", @"mpe" ]
             containsObject:ext])
         return;
     BOOL folder = save && [@[ @"mpe", @"midstems", @"stems", @"scala" ] containsObject:ext];

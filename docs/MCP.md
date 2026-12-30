@@ -297,4 +297,6 @@ For simultaneous live input and output, initialize an MCP session, send `sound_l
 
 ## Files and recovery
 
-`export` accepts a name without a path or extension and writes under the workspace’s `exports` directory. Formats include `wav`, `mid`, `mid1`, `stems`, `midstems`, `mpe`, `scl`, `kbm`, `scala` and `lada`. Check the revision returned with the file. A portable project includes its imported audio. Obtain the musician’s consent before sharing any such file outside the local workspace.
+`export` accepts a name without a path or extension and writes under the workspace’s `exports` directory. Formats include `wav`, `mid`, `mid1`, `stems`, `midstems`, `mpe`, `tun`, `scl`, `kbm`, `scala` and `lada`. Check the revision returned with the file. A portable project includes its imported audio. Obtain the musician’s consent before sharing any such file outside the local workspace.
+
+Use `format: "tun"` to [play the current scale directly](EDITOR.md#play-a-scale-in-omnisphere). It writes an AnaMark keyboard for all 128 keys. MIDI 72 is the project root. As with `scl`, `kbm` and `lada`, omit track and range. For [an existing part](EDITOR.md#transfer-a-melody-to-a-synth), use `format: "scala"` and read `mapping.json`. Each map includes `tun` alongside `scl`, `kbm` and `parts`. Load only the matching tuning for that map. The ordinary `mid` and `mid1` formats already encode the tuning with pitch bends.

@@ -2823,7 +2823,7 @@ async function run() {
     await click('#save');
     await page.waitForTimeout(200);
     assert.ok(fs.existsSync(path.join(dir, 'ui.lada')));
-    for (const format of ['mid1', 'midstems', 'kbm', 'scl', 'scala', 'mpe']) {
+    for (const format of ['mid1', 'midstems', 'kbm', 'scl', 'tun', 'scala', 'mpe']) {
       await click('#export');
       await page.selectOption('#format', format);
       await click('#form [type="submit"]');
@@ -2836,9 +2836,11 @@ async function run() {
     assert.ok(fs.readdirSync(path.join(dir, 'ui.midstems')).length >= 4);
     assert.ok(fs.readdirSync(path.join(dir, 'ui.mpe')).length >= 4);
     assert.ok(fs.readFileSync(path.join(dir, 'ui.kbm'), 'utf8').includes('linear'));
+    assert.ok(fs.readFileSync(path.join(dir, 'ui.tun'), 'ascii').includes('[Exact Tuning]'));
     const mapped = JSON.parse(fs.readFileSync(path.join(dir, 'ui.scala', 'mapping.json'), 'utf8'));
     assert.equal(mapped.edo, score().project.edo);
     assert.ok(mapped.maps[0].keys.length > 1);
+    assert.ok(fs.existsSync(path.join(dir, 'ui.scala', mapped.maps[0].tun)));
     await click('#export');
     await page.selectOption('#format', 'stems');
     await page.selectOption('#range', 'loop');

@@ -8,6 +8,8 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use std::{io::Write, path::Path};
 
+pub(crate) mod tun;
+
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
@@ -18,6 +20,7 @@ pub enum Format {
     Mpe,
     Scl,
     Kbm,
+    Tun,
     Scala,
     Lada,
     Stems,
@@ -31,6 +34,7 @@ impl Format {
             Self::Mpe => "mpe",
             Self::Scl => "scl",
             Self::Kbm => "kbm",
+            Self::Tun => "tun",
             Self::Scala => "scala",
             Self::Lada => "lada",
             Self::Stems => "stems",
@@ -92,6 +96,9 @@ pub fn monitored(
             .map_err(|e| e.to_string()),
         Format::Kbm => out
             .write_all(crate::scala::keyboard(p).as_bytes())
+            .map_err(|e| e.to_string()),
+        Format::Tun => out
+            .write_all(tun::keyboard(p).as_bytes())
             .map_err(|e| e.to_string()),
         Format::Lada => w.bundle(p, out),
         Format::Stems | Format::Midstems | Format::Mpe | Format::Scala => unreachable!(),
@@ -178,16 +185,25 @@ fn stems(
     }
     Ok(())
 }
+/// Use interoperable ASCII labels in tuning files even on Russian systems.
+/// The instructions in the same folder include both localized names.
+pub(crate) fn tuning_name(p: &Project) -> String {
+    match p.temperament {
+        Some(t) => crate::language::text(t.name(), true).replace('¼', "1/4"),
+        None => format!("{} EDO", p.edo),
+    }
+}
+
 pub fn scala(p: &Project) -> String {
     let mut scl = format!(
         "! {}edo.scl\n! Lada, reference A4 = {:.6} Hz\n{} equal divisions of 2/1\n {}\n!\n",
         p.edo, p.reference_hz, p.edo, p.edo
     );
-    if let Some(t) = p.temperament {
+    if p.temperament.is_some() {
         scl = format!(
             "! Lada, reference A4 = {:.6} Hz\n{}\n {}\n!\n",
             p.reference_hz,
-            t.name(),
+            tuning_name(p),
             p.edo
         );
     }

@@ -60,6 +60,26 @@ module.exports = async function checkOctave(page, mcp) {
   await click('#form [type=submit]');
   await idle();
   assert.equal(await page.evaluate(() => revision), original);
+  await click('#export');
+  await page.selectOption('#format', 'tun');
+  assert.ok(await page.locator('#scope').isHidden());
+  assert.equal(await fits(), true);
+  assert.match(await page.innerText('#formatNote'), en ? /twice/ : /двойная настройка/);
+  await key(62).click();
+  assert.match(await page.innerText('#octavePitch'), en ? /269\.29 Hz/ : /269,29 Гц/);
+  if (process.env.LADA_PICTURES) {
+    await page.locator('#dialog').screenshot({
+      path: (en ? 'output/playwright/en' : 'output/playwright') + '/tun.png',
+      animations: 'disabled',
+    });
+  }
+  await page.selectOption('#format', 'scala');
+  assert.ok(await page.locator('#octavePanel').isHidden());
+  assert.ok(await page.locator('#scope').isVisible());
+  assert.match(await page.innerText('#formatNote'), /\.tun/);
+  await click('#cancel');
+  await idle();
+  assert.equal(await page.evaluate(() => revision), original);
   const map = mcp('tuning', { octave: true, revision: original }).octave;
   const actual = await page.evaluate(() =>
     Array.from({ length: 128 }, (_, k) => {
@@ -142,7 +162,13 @@ module.exports = async function checkOctave(page, mcp) {
   );
   await page.keyboard.press('BracketRight');
   await page.waitForFunction(() => keyMap.origin === 0);
+  await page.keyboard.press('KeyD');
+  assert.equal(await page.evaluate(() => stepEntry), false);
+  await page.keyboard.press('Alt+KeyD');
+  assert.equal(await page.evaluate(() => stepEntry), true);
   await click('#hideKeys');
+  await page.keyboard.press('KeyD');
+  assert.equal(await page.evaluate(() => stepEntry), false);
   await page.evaluate(async () => {
     await settings({ scale: [] });
     await midiPanel();

@@ -59,6 +59,19 @@ LADA_GUIDE=1 LADA_PICTURES=1 node scripts/english-smoke.cjs
 
 The English check writes real editor screenshots under `output/playwright/en` when pictures are enabled. The Russian test includes the large-score and multi-client checks. Both drive an isolated Rust process over local pipes.
 
+## Check external tuning formats
+
+The optional compatibility test reads real exports using two independent MIT libraries. Put the three headers from [Surge Tuning Library](https://github.com/surge-synthesizer/tuning-library/tree/fce2d895f1a9c7a5d1a447db25a6eb1a9a3a62ed/include) in `.research/surge-tuning`. Place [AnaMark Tuning Library](https://github.com/zardini123/AnaMark-Tuning-Library/tree/9d6160141f53235807ac65381ab3839a35ab4856) in `.research/ana-check`. Both are development tools. Neither ships with the app.
+
+```sh
+clang++ -std=c++20 -O1 -I.research/surge-tuning scripts/scala-check.cpp -o target/scala-check
+clang++ -std=c++17 -I.research/ana-check scripts/tun-check.cpp \
+  .research/ana-check/TUN_Scale.cpp .research/ana-check/TUN_StringTools.cpp -o target/tun-check
+python3 -I scripts/scala-smoke.py target/debug/edo target/scala-check target/tun-check
+```
+
+The script checks mapped pitches against 31 projects and all 128 keys of four C to C keyboards. The writer follows the integer and exact tables in [sections 3.5 and 3.6 of the AnaMark specification](https://www.mark-henning.de/files/am/Tuning_File_V2_Doc.pdf). A file check cannot predict how a particular synth handles its own tuning, transposition or pitch modulation.
+
 ## Package the Universal app
 
 Install both Rust targets on a Mac. The script compiles each architecture and combines them with `lipo`. It uses an ad hoc signature and performs local signature checks. The build does not use a Developer ID or submit to Apple.

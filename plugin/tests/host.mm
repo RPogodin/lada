@@ -176,7 +176,7 @@ struct Instance {
         check(component->setState(&state) == kResultOk, "restore");
     }
     void play(NSString *label, bool midi = false, bool requireTone = true, bool preview = false,
-              int previewNotes = 6) {
+              int previewNotes = 6, double expectedPitch = -1) {
         start();
         EventList in(256), out(4096);
         float l[1024]{}, r[1024]{};
@@ -198,6 +198,7 @@ struct Instance {
         data.outputEvents = &out;
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
+        int wheel[16]{};
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
         for (int i = 0; i < 97000;) {
@@ -213,13 +214,23 @@ struct Instance {
                 Event e{};
                 out.getEvent(j, e);
                 check(e.sampleOffset >= 0 && e.sampleOffset < data.numSamples, "offset");
-                if (e.type == Event::kNoteOnEvent)
+                if (e.type == Event::kNoteOnEvent) {
+                    if (expectedPitch >= 0) {
+                        const int ch = e.noteOn.channel;
+                        check(ch >= 0 && ch < 16, "preview channel");
+                        const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
+                        check(std::abs(pitch - expectedPitch) < 0.001, "preview pitch at note-on");
+                    }
                     ++notes;
+                }
                 if (e.type == Event::kNoteOffEvent)
                     ++offs;
                 if (e.type == Event::kLegacyMIDICCOutEvent && e.midiCCOut.controlNumber == kPitchBend) {
                     ++bends;
                     int b = e.midiCCOut.value + 128 * e.midiCCOut.value2;
+                    const int ch = e.midiCCOut.channel;
+                    check(ch >= 0 && ch < 16, "preview pitch bend channel");
+                    wheel[ch] = b;
                     if (abs(b - 8192) > 100)
                         ++detuned;
                 }
@@ -418,7 +429,17 @@ static void test(NSString *which) {
                           "return current().notes.find(n=>n.id===4).step===6") boolValue],
               "temporary note shift stays out of project");
         b.resize(840, 500);
-        check([js(b.web, @"await settings({tonic:0,scale:[0,7,10,14,20]});vstPanel();"
+        check([js(b.web, @"await settings({tonic:0,scale:[0,7,10,14,20]});"
+                         "exportPanel();const mode=$('#format');mode.value='tun';mode.onchange();"
+                         "const d=$('#dialogBody');"
+                         "return $('#octaveKeys').children.length===13&&$('#scope').hidden&&"
+                         "$('#formatNote').innerText.includes('.tun')&&d.scrollHeight<=d.clientHeight+1&&"
+                         "d.scrollWidth<=d.clientWidth+1;") boolValue], "compact VST3 TUN export");
+        check([js(b.web, @"$('#octaveKeys [data-key=\"62\"]').click();await rpc('vstInfo');"
+                         "return $('#dialogError').hidden") boolValue], "TUN keyboard audition");
+        b.play(@"tun-preview", true, false, true, 1, 60.5);
+        js(b.web, @"$('#cancel').click();return true");
+        check([js(b.web, @"vstPanel();"
                          "const mode=$('#lrMode');mode.value='octave';$('#lrRoute').value='voices';"
                          "mode.onchange();const d=$('#dialogBody');"
                          "return $('#octaveKeys').children.length===13&&d.scrollHeight<=d.clientHeight+1&&"

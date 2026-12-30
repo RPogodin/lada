@@ -330,7 +330,7 @@ void lada_test_end(void *handle) {
     BOOL saving=[message[@"method"] isEqualToString:@"save"];
     NSString *ext=message[@"args"][@"format"]?:@"lada";
     if([ext isEqualToString:@"mid1"])ext=@"mid";
-    if(![@[@"wav",@"mid",@"scl",@"kbm",@"scala",@"lada",@"stems",@"midstems",@"mpe"] containsObject:ext])return;
+    if(![@[@"wav",@"mid",@"tun",@"scl",@"kbm",@"scala",@"lada",@"stems",@"midstems",@"mpe"] containsObject:ext])return;
     BOOL mpeFolder=[ext isEqualToString:@"mpe"];
     BOOL midiFolder=mpeFolder||[ext isEqualToString:@"midstems"];
     BOOL scalaFolder=[ext isEqualToString:@"scala"];

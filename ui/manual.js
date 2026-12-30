@@ -75,6 +75,8 @@ function ladaReader(host, books, api) {
         'Play an external synth': ['daw', 'MPE output', 'daw', 'CoreMIDI port'],
         'Save a portable project': ['versions', 'Versions', null, 'restore snapshot'],
         'Export audio': ['export', 'Export', 'master', 'wav lufs true peak stems'],
+        'Play a scale in Omnisphere': ['export', 'Export', 'tun', 'TUN AnaMark keyboard C–C'],
+        'Transfer a melody to a synth': ['export', 'Export', null, 'TUN Scala SCL KBM MIDI Map'],
         'Connect a local agent': ['connect', 'Connect MCP', null, 'setup'],
         'Build a part from takes': ['mcp', 'Review takes', 'assembly', 'comping phrases variants'],
         'Exchange audio with Sound': ['sound', 'Sound and WAV', null, 'chatgpt wav handoff'],
@@ -277,6 +279,8 @@ function ladaReader(host, books, api) {
           'перенос импорт из файла фрагмент скопировать дорожку',
         ],
         'Сохранение и экспорт': ['export', 'Экспорт', null, 'сохранить файл wav midi stems'],
+        'Сыграть лад в Omnisphere': ['export', 'Экспорт', 'tun-ru', 'TUN AnaMark клавиши C–C'],
+        'Перенести мелодию в другой синтезатор': ['export', 'Экспорт', null, 'TUN Scala SCL KBM MIDI Map'],
         'Повторяемый фрагмент для другой программы': [
           'export',
           'Экспорт петли',

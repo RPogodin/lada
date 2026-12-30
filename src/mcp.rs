@@ -358,7 +358,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "export",
         Export,
-        "Under exports/, name without path/extension. wav (48k stereo PCM24), mid (SMF 0), mid1 (named SMF 1), scl, kbm, scala (SCL+KBM+MIDI), lada, stems (dry WAV), midstems or mpe (lower zone ±48, 14 voices/part). Range except scl/kbm/lada. Track for wav/mid/mid1/mpe/scala. cycle:true for one repeatable wav or stems period, no tail, defaults to loop bounds. WAV only: optional master {lufs:-36..-8, peak:-6..-0.5 dBTP, limit_db:0..6 optional peak reduction, default 0}. Returns measured PCM levels.",
+        "Under exports/, name without path/extension. wav (48k stereo PCM24), mid (SMF 0), mid1 (named SMF 1), tun (direct C to C keyboard, MIDI 72=root), scl, kbm, scala (paired MIDI with TUN or SCL+KBM), lada, stems (dry WAV), midstems or mpe (lower zone ±48, 14 voices/part). Range except tun/scl/kbm/lada. Track for wav/mid/mid1/mpe/scala. cycle:true for one repeatable wav or stems period, no tail, defaults to loop bounds. WAV only: optional master {lufs:-36..-8, peak:-6..-0.5 dBTP, limit_db:0..6 optional peak reduction, default 0}. Returns measured PCM levels.",
         false,
         false
     );
@@ -1028,10 +1028,12 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             let a: Export = args(a)?;
             let d = w.read()?;
             d.check(a.revision)?;
-            if matches!(a.format, Format::Lada | Format::Scl | Format::Kbm)
-                && (a.from.is_some() || a.to.is_some() || a.track.is_some())
+            if matches!(
+                a.format,
+                Format::Lada | Format::Tun | Format::Scl | Format::Kbm
+            ) && (a.from.is_some() || a.to.is_some() || a.track.is_some())
             {
-                return Err("SCL, KBM and Lada are always exported for the full project".into());
+                return Err("TUN, SCL, KBM и Lada экспортируются для всего проекта".into());
             }
             let path = w.child("exports", &a.name, a.format.extension())?;
             if path.exists() {
