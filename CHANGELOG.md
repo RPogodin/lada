@@ -4,6 +4,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
 ### Added
 
 - Play **Z X C V B N** in **Five notes**, then click a scale to hear the same rhythm at different pitches. The six keys also work with the mouse. **Insert** keeps the notes at the cursor. **Draw** keeps the scale for writing by hand.
@@ -18,6 +20,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Fixed
 
+- Clicking the bar and beat display now opens the position field even if the transport refreshes during the click.
 - In Lada Roll, the cursor now stays on the next grid step after entering a chord while the host suspends audio processing. Moving the cursor just before auditioning a change no longer cancels the comparison.
 - MCP piano roll comparisons now flag a change between tunings with the same number of steps, such as just major and Pythagorean. The response includes the target temperament.
 
@@ -99,7 +102,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/RPogodin/lada/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/RPogodin/lada/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/RPogodin/lada/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/RPogodin/lada/compare/v1.3.0...v1.4.0

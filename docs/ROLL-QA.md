@@ -2,6 +2,20 @@
 
 The test system was an Intel Mac running macOS 26.2. The Universal bundle also contains an arm64 slice. These measurements describe the specific host, plug-ins and sounds tested. Patch modulation and the receiver’s bend implementation can change the results.
 
+## FL Studio 20 with the 1.7 changes
+
+FL Studio 20.0.5.91 rendered four adjacent 24 EDO pitches from the internal score. The projects use saved Lada Roll states from the earlier compatibility run. We checked which executable FL loaded on each pass. The Intel test build had a temporary name in the system VST3 folder, leaving the installed release untouched.
+
+| Signal path | Step 0, Hz | Step 1, Hz | Step 2, Hz | Step 3, Hz | Max error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 24 EDO target | 440.000 | 452.893 | 466.164 | 479.823 | — |
+| Test tone | 440.000 | 452.893 | 466.164 | 479.823 | < 0.1 ¢ |
+| Omnisphere AU | 439.985 | 453.990 | 466.218 | 479.824 | 4.19 ¢ |
+| Omnisphere VST3 | 439.945 | 454.159 | 465.681 | 480.826 | 4.83 ¢ |
+| DLSMusicDevice | 439.987 | 452.548 | 466.256 | 479.822 | 1.32 ¢ |
+
+The readings come from the left channel of 48 kHz, 24-bit stereo WAV files. Each measurement used 16,000 samples beginning 2,500 samples after the attack. Omnisphere ran **inside Lada Roll**. These measurements cover a single render per instrument and can vary with the patch. See the [routing caveat](#routing-caveat) for separate FL wrappers.
+
 ## FL Studio rendering baseline
 
 These measurements come from **Lada Roll 1.1** in FL Studio 20.0.5.91, before the 1.2 localization update. The test rendered four adjacent 24 EDO steps from A4 at 120 BPM to 48 kHz stereo PCM24. The Omnisphere version was 2.8.5f. The largest error is the absolute pitch difference from the grid over the four sustained notes.

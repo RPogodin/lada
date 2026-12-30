@@ -672,8 +672,9 @@ async function run() {
     await keys('Escape');
     await command('3.2.4');
     await page.waitForFunction(() => at === 9360);
-    await click('#goTo');
-    assert.equal(await page.inputValue('#commandQuery'), '003.2.4');
+    // Hold the pointer across multiple 40 ms transport polls.
+    await page.locator('#goTo').click({ position: { x: 51, y: 10 }, delay: 110 });
+    assert.equal(await page.locator('#dialog[open] #commandQuery').inputValue(), '003.2.4');
     await page.fill('#commandQuery', 'тик 1507');
     await keys('Enter');
     await page.waitForFunction(() => at === 1507);
