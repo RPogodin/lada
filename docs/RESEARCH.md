@@ -97,6 +97,16 @@ The [McLeod and Wyvill pitch method](https://quod.lib.umich.edu/cgi/p/pod/dod-id
 
 Those thresholds are engineering choices. The estimate works best for a clear fundamental around A4. Detuned layers, fades, very low bass, effects and a long release can defeat it. The displayed difference in cents compares intervals. Both notes can be shifted by an octave and still yield the intended interval, so check the two frequencies as well.
 
+## Why separate pitch from sound?
+
+Follow one pitch with your eyes while changing the volume of two overlapping notes. A free brush makes a bend easy to draw, but a second vertical gesture can accidentally change the melody. In Continuum Roll the pitch outline stays visible when a sound parameter is raised. Only one parameter is editable on Z at a time. Closing it restores pitch editing. We kept both views on the same notes so either pass can come first.
+
+Per-note curves in [Bitwig](https://www.bitwig.com/userguide/latest/working_with_note_events/) and [Live](https://www.ableton.com/en/manual/editing-mpe/) informed the choice to keep gestures attached across cuts and stretches. [Procreate's pressure and smoothing controls](https://help.procreate.com/articles/tIdR13-apple-pencil-pressure-and-smoothing) informed the separate brush smoothing and optional pen pressure settings. The coordinate dialog and point editor offer alternatives to dragging, following [W3C guidance on dragging movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements).
+
+The 20-cent unison window and 22-cent maximum bass adjustment are engine defaults chosen for listening tests. They do not predict what a listener will perceive. To compare, duplicate a passage, turn unison balance off on one copy and listen at the same monitor level. Try clean and detuned patches. Phase and envelope differences still matter. The best setting for a bass may flatten an intentional beating texture on a pad.
+
+A plug-in may expose automation or a limited set of MIDI controller assignments. [Steinberg's VST3 communication notes](https://steinbergmedia.github.io/vst3_dev_portal/pages/FAQ/Communication.html) describe how these controls reach the processor. A shared stereo return cannot recover individual voices. Lada explicitly offers a per-channel MIDI path when the receiver supports it.
+
 ## How to check it in your track
 
 1. Choose one patch and a comfortable root. Listen to the available sets with the host transport stopped.

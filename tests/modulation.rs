@@ -211,6 +211,7 @@ fn pressure_is_sample_accurate_across_tempo_changes_and_leaves_other_voice_alone
             Control { at: 1., value: 0. },
         ],
         slide: vec![],
+        ..Default::default()
     };
     let mut wet = render(&p, 0);
     let mut seek = render(&p, 768);

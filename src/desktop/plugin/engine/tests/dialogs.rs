@@ -35,6 +35,33 @@ fn ask(c: &mut Control, method: &str, mut args: Value) -> crate::Result<Value> {
 }
 
 #[test]
+fn live_brush_retunes_only_its_voice_and_reanchors_once_out_of_range() {
+    let (mut c, mut a) = setup();
+    let before = c.encode().unwrap();
+    let run = |a: &mut Audio| block(&mut a.engine, 0., 128, false, 120., &[]);
+    ask(
+        &mut c,
+        "preview",
+        json!({"token":8999,"track":1,"step":0,"velocity":77,"seconds":3}),
+    )
+    .unwrap();
+    assert_eq!(messages(&run(&mut a), 0x90), [(0, 2, 69)]);
+    ask(&mut c, "brush", json!({"cents":50.0})).unwrap();
+    let events = run(&mut a);
+    assert_eq!(events, [(0, 0xe2, 0, 80)]);
+    ask(&mut c, "brush", json!({"cents":-375.0})).unwrap();
+    assert_eq!(
+        run(&mut a),
+        [(0, 0x82, 69, 0), (0, 0xe2, 0, 72), (0, 0x92, 65, 77)]
+    );
+    ask(&mut c, "off", json!({"token":8999})).unwrap();
+    assert_eq!(messages(&run(&mut a), 0x80), [(0, 2, 65)]);
+    ask(&mut c, "brush", json!({"cents":700})).unwrap();
+    assert!(run(&mut a).is_empty());
+    assert!(ask(&mut c, "brush", json!({"cents":4801})).is_err());
+    assert_eq!(c.encode().unwrap(), before);
+}
+#[test]
 fn five_keys_keep_the_rhythm_on_a_muted_second_track_and_return_to_the_cursor() {
     let (mut c, mut a) = setup();
     c.desk.doc.project.tracks[1].mute = true;

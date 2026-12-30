@@ -11,6 +11,7 @@ pub mod bank;
 mod bounce;
 pub mod bridge;
 mod chat;
+pub mod continuum;
 pub mod contour;
 pub mod contrast;
 pub mod counterline;

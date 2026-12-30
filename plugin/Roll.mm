@@ -208,6 +208,7 @@ class Roll final : public SingleComponentEffect {
             @"lost" : @(dropped.load()),
             @"auError" : @(synth ? synth->error.load() : 0),
             @"latency" : @(latency.load()),
+            @"depth" : synth ? synth->bindings() : @[],
             @"out" : @(eventOutputs.size() && eventOutputs[0]->isActive())
         } mutableCopy];
         if (synth)
@@ -233,6 +234,7 @@ class Roll final : public SingleComponentEffect {
                 @"bypass" : @(bypass.load())
             } mutableCopy];
             if (synth) {
+                state[@"depth"] = synth->bindings();
                 NSDictionary *p = synth->state();
                 if (p)
                     state[@"unit"] = p;
@@ -277,6 +279,11 @@ class Roll final : public SingleComponentEffect {
             if (!sheet.length || !lr_load(control, (const uint8_t *)sheet.bytes, sheet.length))
                 return kResultFalse;
             select(d[@"destination"], d[@"unit"], true);
+            if (synth && d[@"depth"]) {
+                Change lock(*this);
+                if (!synth->assign(d[@"depth"]))
+                    problem = LadaLabel(@"Depth mapping unavailable. Using the stereo return.", @"Назначение глубины недоступно. Обрабатывается стереовыход.");
+            }
             setParamNormalized(gainId, std::clamp([d[@"level"] doubleValue], 0., 1.));
             setParamNormalized(bypassId, [d[@"bypass"] boolValue] ? 1. : 0.);
             ++restored;
@@ -459,13 +466,17 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
         }
     }
     float *l = work.data(), *r = l + capacity;
-    if (!lr_process(audio, &clock, l, r, n, events.data(), count, &target, &Roll::send)) {
+    if (!lr_process(audio, &clock, l, r, n, events.data(), count, &target, &Roll::send,
+                    synth && !muted ? synth->returnMask() : 0)) {
         clear();
         reset = true;
         return kResultOk;
     }
-    if (synth)
+    if (synth) {
         synth->render(l, r, n, muted);
+        if (!muted && synth->returnMask())
+            lr_return(audio, l, r, n, rate);
+    }
     // Measure the instrument return before the wrapper's gain automation.
     // The Rust side copies only the two requested test windows.
     lr_measure(audio, l, r, n, rate, !running && !sendMidi && !muted && count == 0);
@@ -532,6 +543,32 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     id ident = m[@"id"];
     if (!r->control) {
         [self reply:@{@"id" : ident, @"error" : LadaLabel(@"Session closed", @"Сессия закрыта")}];
+        return;
+    }
+    if ([method isEqual:@"vstDepth"]) {
+        auto error = LadaLabel(@"Choose an available instrument and a different target for each lane.",
+                               @"Выберите инструмент и разные параметры для каждой оси.");
+        auto *instrument = r->synth.get();
+        if (!instrument || ![r->destination isEqual:args[@"id"]]) {
+            [self reply:@{@"id" : ident, @"error" : error}];
+            return;
+        }
+        if (args[@"depth"]) {
+            bool accepted;
+            {
+                Lada::Roll::Change lock(*r);
+                accepted = instrument->assign(args[@"depth"]);
+                if (accepted)
+                    r->reset = true;
+            }
+            if (!accepted) {
+                [self reply:@{@"id" : ident, @"error" : error}];
+                return;
+            }
+            r->markChanged();
+        }
+        [self reply:@{@"id" : ident, @"value" : @{@"depth" : instrument->bindings(),
+                    @"targets" : args[@"depth"] ? @[] : instrument->targets()}}];
         return;
     }
     if ([method isEqual:@"vstUnits"] || [method isEqual:@"vstChoose"] || [method isEqual:@"vstShow"]) {

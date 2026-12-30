@@ -3,6 +3,7 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
 #import <CoreAudioKit/AUGenericView.h>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <vector>
@@ -42,6 +43,51 @@ static NSString *failure(NSString *action, OSStatus status) {
     return [NSString stringWithFormat:@"%@ · OSStatus %d", action, (int)status];
 }
 struct Hosted {
+    // Each extra dimension can process the stereo return (-2), travel as
+    // per-channel MIDI (-1), or feed an explicit VST3 parameter. The owner
+    // changes these bindings only under its non-realtime Change guard.
+    std::array<int64_t,5> links{-2,-2,-2,-2,-2};
+    virtual NSArray *targets() const { return @[]; }
+    uint32_t returnMask() const {
+        uint32_t mask = 0;
+        for (size_t i = 0; i < links.size(); ++i)
+            if (links[i] == -2)
+                mask |= 1u << i;
+        return mask;
+    }
+    NSArray *bindings() const {
+        NSMutableArray *out = [NSMutableArray array];
+        for (auto dest : links)
+            [out addObject:@(dest)];
+        return out;
+    }
+    bool assign(NSArray *values) {
+        if (![values isKindOfClass:NSArray.class] || values.count != links.size())
+            return false;
+        auto next = links;
+        NSMutableSet *ids = nil;
+        for (size_t i = 0; i < links.size(); ++i) {
+            NSNumber *item = values[i];
+            if (![item isKindOfClass:NSNumber.class])
+                return false;
+            auto id = item.longLongValue;
+            if (item.doubleValue != double(id) || id < -2 || id > UINT32_MAX)
+                return false;
+            if (id >= 0) {
+                if (!ids) {
+                    ids = [NSMutableSet set];
+                    for (NSDictionary *entry in targets())
+                        [ids addObject:entry[@"id"]];
+                }
+                if (![ids containsObject:item])
+                    return false;
+                [ids removeObject:item];
+            }
+            next[i] = id;
+        }
+        links = next;
+        return true;
+    }
     AudioUnit unit = nullptr;
     NSString *name = nil;
     NSString *key = nil;

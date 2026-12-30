@@ -51,6 +51,7 @@
   </aside>
   <section id="editor">
     <div class="strip toolbar">
+      <button id="inkToggle" class="withText" aria-controls="inkBar" aria-pressed="false" title="Continuum Roll · 6"><i data-icon="ribbon"></i><span>Continuum</span></button>
       <div class="group" id="tools">
         <button data-tool="draw" data-icon="pencil" title="Рисовать · 1"></button>
         <button data-tool="select" data-icon="select" title="Выделить · 2"></button>
@@ -79,6 +80,45 @@
       <button id="fit" data-icon="fit" title="Показать ноты дорожки · 0"></button>
       <button id="zoomIn" data-icon="plus" title="Увеличить по времени"></button>
       <button id="more" data-icon="more" title="Действия с нотами"></button>
+    </div>
+    <div id="inkBar" role="group" aria-label="Continuum Roll" hidden>
+      <div id="inkXY" class="inkGroup">
+        <select id="inkNib" aria-label="Кисть" title="Рисовать, провести прямую или поправить участок">
+          <option value="brush">Кисть</option>
+          <option value="line">Прямая</option>
+          <option value="shape">Правка</option>
+          <option value="cut">Разрез</option>
+        </select>
+        <select id="inkPitch" aria-label="Привязка высоты" title="Точность по высоте. Удерживайте Alt для свободного движения">
+          <option value="free">Свободно</option>
+          <option value="soft">Магнит</option>
+          <option value="steps">Ступени</option>
+          <option value="scale">По ладу</option>
+        </select>
+      </div>
+      <button id="inkTime" data-icon="snapX" aria-pressed="false" title="Привязать начало и конец ко времени"></button>
+      <button id="inkSettings" data-icon="sliders" title="Сетки, сглаживание и защита унисонов"></button>
+      <div class="inkGroup inkParameter">
+        <i data-icon="depth"></i>
+        <select id="inkAxis" aria-label="Параметр звука" title="Добавить или сменить параметр. Кривые сохраняются"></select>
+        <button id="inkFlat" data-icon="close" title="Закрыть параметр и вернуться к высоте · Esc" hidden></button>
+      </div>
+      <select id="inkScope" aria-label="Область правки звучания" hidden>
+        <option value="one">Мазок</option>
+        <option value="selected">Выбор</option>
+        <option value="slice">Срез</option>
+      </select>
+      <button id="inkRoute" data-icon="plug" title="Назначить выход параметра" hidden></button>
+      <button id="inkClear" data-icon="erase" title="Сбросить выбранный параметр" hidden></button>
+      <button id="inkPoints" data-icon="curve" title="Точные значения точек"></button>
+      <button id="inkAssist" class="withText" title="Помощники для мазков"><i data-icon="variations"></i><span>Помощь</span></button>
+      <div class="spacer"></div>
+      <span id="inkReadout" class="number"></span>
+      <div class="inkGroup inkCamera">
+        <select id="inkZoom" aria-label="Ось масштаба"><option>X</option><option>Y</option><option>Z</option></select>
+        <button id="inkMinus" data-icon="minus" title="Отдалить выбранную ось"></button>
+        <button id="inkPlus" data-icon="plus" title="Приблизить выбранную ось"></button>
+      </div>
     </div>
     <div id="intervalBar" hidden>
       <select id="intervalSource" title="Опора для карты созвучий" aria-label="Опора для карты созвучий"></select>

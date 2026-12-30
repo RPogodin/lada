@@ -45,6 +45,7 @@ fn note(id: u32, start: u32, duration: u32, step: i32) -> Note {
                     value: id as f64 % 90.,
                 },
             ],
+            ..Default::default()
         },
     }
 }

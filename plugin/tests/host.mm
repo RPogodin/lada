@@ -199,7 +199,7 @@ struct Instance {
         data.inputEvents = &in;
         data.outputEvents = &out;
         data.processContext = &context;
-        int notes = 0, offs = 0, bends = 0, detuned = 0;
+        int notes = 0, offs = 0, bends = 0, detuned = 0, levels = 0, shelves = 0;
         const bool pair = [label isEqual:@"test-pair"];
         const bool answer = [label isEqual:@"answer-24"];
         const bool nextNote = [label isEqual:@"next-24"];
@@ -323,6 +323,10 @@ struct Instance {
                     }
                     ++offs;
                 }
+                if (e.type == Event::kLegacyMIDICCOutEvent) {
+                    if(e.midiCCOut.controlNumber==11) ++levels;
+                    if(e.midiCCOut.controlNumber==80) ++shelves;
+                }
                 if (e.type == Event::kLegacyMIDICCOutEvent && e.midiCCOut.controlNumber == kPitchBend) {
                     ++bends;
                     int b = e.midiCCOut.value + 128 * e.midiCCOut.value2;
@@ -362,6 +366,8 @@ struct Instance {
             check([right writeToFile:[output stringByAppendingPathComponent:
                                                  [label stringByAppendingString:@"-right.f32"]]
                           atomically:YES], "right channel of the test pair");
+        if ([label isEqual:@"continuum-midi"])
+            check(offs==4 && notes==4 && bends>50 && levels>50 && shelves>10,"pitch, CC11 and CC80 streams");
         if (preview && midi)
             check(notes == previewNotes && offs == previewNotes &&
                       (previewNotes ? detuned > 0 : detuned == 0) && power < 1e-10,
@@ -560,6 +566,21 @@ static void test(NSString *which) {
     if ([which isEqual:@"headless"])
         return;
     if ([which isEqual:@"ui"]) {
+        {
+            Instance ink;
+            ink.load(midi);
+            ink.show();
+            ink.resize(840,500);
+            check([js(ink.web,
+                      @"await edit('Brush',[{op:'stroke',track:1,replace:1,points:[[0,-50],[200,0],[800,75]]},"
+                       "{op:'depth',track:1,ids:[1],axis:'level',points:[[0,5],[799,105]]},"
+                       "{op:'depth',track:1,ids:[1],axis:'low',points:[[0,20],[799,91]]}]);"
+                       "toggleContinuum();select([]);focusNotes(true);chooseDepth('level');"
+                       "await new Promise(r=>setTimeout(r,420));"
+                       "return ink.shapes.length===4 && $('#inkRoute').hidden;") boolValue],
+                  "per-note depth on the MIDI output");
+            ink.play(@"continuum-midi",true);
+        }
         {
             Instance fit;
             fit.load(midi);
@@ -888,6 +909,9 @@ static void test(NSString *which) {
         a.hide();
         return;
     }
+    const bool continuum = [which hasPrefix:@"continuum-"];
+    if (continuum)
+        which=[which substringFromIndex:10];
     const bool meter = [which hasPrefix:@"meter-"];
     if (meter)
         which = [which substringFromIndex:6];
@@ -913,6 +937,59 @@ static void test(NSString *which) {
     printf("Chosen %s\n", [resolved description].UTF8String);
     check([resolved isKindOfClass:NSString.class] && [resolved containsString:name], "unit");
     spin(3.0);
+    if (continuum) {
+        a.resize(840,500);
+        id view=js(a.web,
+                @"await edit('Continuum', ["
+                "{op:'stroke',track:1,replace:1,points:[[0,-50],[200,0],[360,38],[590,18],[800,56]]},"
+                "{op:'depth',track:1,axis:'level',points:[[0,115],[240,60],[640,95],[1340,30],[3020,88],[3680,121]]},"
+                "{op:'depth',track:1,axis:'low',points:[[0,64],[1610,50],[3680,70]]}]);"
+                "toggleContinuum();select([]);focusNotes(true);select([1]);chooseDepth('level');"
+                "const until=performance.now()+2400;"
+                "while(ink.tween&&performance.now()<until) await new Promise(r=>setTimeout(r,50));"
+                "return [ink.active,ink.axis,ink.tilt,ink.shapes.length,!$('#inkRoute').hidden,"
+                "$('#inkBar').scrollWidth,$('#inkBar').clientWidth,vstUnit.id,vstUnit.depth, $('#toast').innerText];");
+        printf("Continuum view %s\n",[view description].UTF8String);
+        capture(a.web,[@"continuum-" stringByAppendingFormat:@"%@.png",which]);
+        check([view[0] boolValue] && [view[1] isEqual:@"level"] && [view[2] doubleValue]==1,
+              "hosted depth projection");
+        check([view[3] intValue]==4, "four strokes in host");
+        check([view[4] boolValue],"native parameter routing is available");
+        check([view[5] intValue]<=[view[6] intValue]+1,"hosted 840x500 toolbar fits");
+        a.play([@"continuum-" stringByAppendingString:which]);
+        id options=js(a.web,
+                         @"const u=await rpc('vstDepth',{id:vstUnit.id});"
+                         "await inkRouting();const n=$('#inkParam').options.length;"
+                         "const d=$('#dialogBody');const ok=d.scrollWidth<=d.clientWidth+1;"
+                         "$('#cancel').click();return [u.targets.length,n,ok];");
+        check([options isKindOfClass:NSArray.class] && [options[1] intValue]==[options[0] intValue]+2 &&
+                  [options[2] boolValue], "native parameter menu");
+        printf("Automatable plug-in targets %d\n",[options[0] intValue]);
+        check([js(a.web,
+                   @"const id=vstUnit.id, u=await rpc('vstDepth',{id});"
+                    "const first=u.targets[0]?.id;"
+                    "if(first!==undefined){"
+                    "let bad=false;try{await rpc('vstDepth',{id,depth:[-2,first,first,-2,-2]});}catch{bad=true;}"
+                    "if(!bad)return false;"
+                    "const direct=await rpc('vstDepth',{id,depth:[-2,-2,-2,-2,first]});"
+                    "if(direct.depth[4]!==first)return false;}"
+                    "const r=await rpc('vstDepth',{id,depth:[-2,-2,-2,-2,-1]});"
+                    "if(r.depth[4]!==-1)return false;"
+                    "chooseDepth('');toggleContinuum();"
+                    "return current().notes[0].modulation.level.length>2 && current().notes[0].bend.length>2;")
+                   boolValue], "assign and validate isolated VST3 parameter and channel bindings");
+        MemoryStream brush;
+        a.save(brush);
+        check([decode(brush)[@"depth"][4] intValue]==-1,"routed parameter saved with host project");
+        a.hide();
+        b.load(brush);
+        spin(1.0);
+        b.play([@"continuum-loaded-" stringByAppendingString:which]);
+        MemoryStream savedAgain;
+        b.save(savedAgain);
+        check([decode(savedAgain)[@"depth"] isEqual:decode(brush)[@"depth"]],"bindings survive reload");
+        return;
+    }
     a.play(which, false, false);
     spin(.9);
     a.play([which stringByAppendingString:@"-warm"], false, false);

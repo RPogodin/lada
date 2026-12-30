@@ -94,6 +94,7 @@ function rememberPiano(changes, slow = false) {
   pianoTimer = setTimeout(flushPiano, 185);
 }
 function heightBy(delta) {
+  if(ink.active)return inkZoomBy('Y',delta>0 ? .8 : 1.25);
   const next = clamp(rowHeight + delta, 10, 42);
   if (rowHeight === next) return;
   rowHeight = next;
@@ -108,7 +109,7 @@ function pianoView() {
     row_height: rowHeight,
     expanded: localStep,
     radius: localStep === null ? 0 : pianoPrefs.radius,
-    visible_steps: rows.slice(Math.max(0, topIndex - pSteps() + 1), topIndex + 1),
+    visible_steps: ink.active ? inkRows(4) : rows.slice(Math.max(0, topIndex - pSteps() + 1), topIndex + 1),
   };
 }
 function expandRows(step) {

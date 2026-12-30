@@ -1,12 +1,17 @@
 // Free pitch gestures use the current vertical projection, including the
 // visible rows of a folded scale. Rust quantizes in musical coordinates.
 function contourPitch(y) {
+  if(ink.active)return rowAtCents(inkCents(y));
   const pos = clamp(topIndex + 0.5 - (y - TOP) / rowHeight, 0, rows.length - 1);
   const a = Math.floor(pos),
     b = Math.min(rows.length - 1, a + 1);
   return Math.round((rows[a] + (pos - a) * (rows[b] - rows[a])) * 1e5) / 1e5;
 }
 function contourY(s) {
+  if(ink.active){
+    const lo=Math.floor(s);
+    return inkY(stepCents(lo)+(s-lo)*(stepCents(lo+1)-stepCents(lo)));
+  }
   let lo = 0,
     hi = rows.length - 1;
   if (s <= rows[lo]) return yAt(rows[lo]) + rowHeight / 2;

@@ -161,10 +161,14 @@ impl Bridge<'_> {
             compact(&mut line);
             Some(modulation::absolute(&line, neutral))
         };
-        Some(Modulation {
-            pressure: bridge(&a.pressure, &b.pressure, 0.)?,
-            slide: bridge(&a.slide, &b.slide, 64.)?,
-        })
+        let mut out = Modulation {
+            blend: a.blend || b.blend,
+            ..Default::default()
+        };
+        for axis in modulation::Axis::ALL {
+            *axis.write(&mut out) = bridge(axis.read(a), axis.read(b), axis.initial())?;
+        }
+        Some(out)
     }
     fn note(&self, grid: crate::temperament::Grid) -> Option<Note> {
         let current = base(self.left, grid);

@@ -6,6 +6,11 @@ use serde_json::{Value, json};
 
 const FIGURES: &[(&str, &[u8])] = &[
     ("editor", include_bytes!("../docs/figures/editor.png")),
+    ("continuum", include_bytes!("../docs/figures/continuum.png")),
+    (
+        "continuum-ru",
+        include_bytes!("../docs/figures/continuum-ru.png"),
+    ),
     ("five", include_bytes!("../docs/figures/five.png")),
     ("five-ru", include_bytes!("../docs/figures/five-ru.png")),
     (
@@ -199,6 +204,7 @@ mod tests {
                 offline_figures(english).count()
             );
             for name in [
+                "continuum",
                 "five",
                 "variations",
                 "insert-after",
@@ -225,14 +231,19 @@ mod tests {
             // the one being viewed.
             let images = offline_figures(english)
                 .map(|(name, png)| {
+                    // The projection has a full canvas of translucent gradients.
                     // The taller plug-in routing sheet includes the host strip.
-                    let budget = if name == "routing" { 300 } else { 256 };
+                    let budget = match name {
+                        "continuum" | "continuum-ru" => 448,
+                        "routing" => 300,
+                        _ => 256,
+                    };
                     assert!(png.len() < budget * 1024, "{name}");
                     png.len().div_ceil(3) * 4
                 })
                 .sum::<usize>();
             assert!(html.len() - images < 512 * 1024);
-            assert!(html.len() < 6 * 1024 * 1024, "guide bytes {}", html.len());
+            assert!(html.len() < 7 * 1024 * 1024, "guide bytes {}", html.len());
         }
     }
 }

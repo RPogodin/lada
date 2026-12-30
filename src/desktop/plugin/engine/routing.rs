@@ -78,7 +78,7 @@ pub(super) fn check(plan: &Plan) -> Option<Warning> {
         let note = &p.tracks[h.track].notes[h.note];
         let pitch = Pitch {
             key: h.key,
-            moving: !note.bend.is_empty() || !note.modulation.is_empty(),
+            moving: !note.bend.is_empty() || note.modulation.has_controls(),
             wheel: wheel(h.pitch + note.bend_at_tick(at) / 100., h.key, o.bend),
         };
         tracks = tracks.max(h.track + 1);

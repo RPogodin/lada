@@ -64,6 +64,7 @@ impl Port {
                         }
                         if cc == 121 {
                             ch.touch = [0, 64];
+                            ch.depth = super::NEUTRAL_DEPTH;
                             ch.expression = 127;
                             self.controls.push((tick, 11, 127));
                             ch.bend = 0;
@@ -113,8 +114,9 @@ impl Port {
                 self.touch(tick, 1)
             }
             MidiMessage::Controller { controller, .. } if controller.as_int() == 121 => {
-                self.touch(tick, 0);
-                self.touch(tick, 1);
+                for i in 0..7 {
+                    self.touch(tick, i);
+                }
             }
             _ => {}
         }
@@ -123,6 +125,7 @@ impl Port {
 #[derive(Default)]
 pub(super) struct Input {
     pub ports: [Port; 16],
+    pub depth: u8,
     routes: usize,
 }
 impl Input {
@@ -186,6 +189,25 @@ impl Input {
             }
             _ => None,
         };
+        // Type 0/1 combines expression and level. In MPE a zone manager's
+        // CC11 still controls the entire part. Member CC11 is per-note.
+        if self.depth != 0
+            && let Some((cc, value)) = ctrl
+        {
+            let axis = match cc {
+                11 if self.depth == 1 || self.depth == 2 && self.ports[c].manager.is_some() => {
+                    Some(2)
+                }
+                80..=83 => Some(3 + usize::from(cc - 80)),
+                _ => None,
+            };
+            if let Some(index) = axis {
+                let port = &mut self.ports[c];
+                port.channel.depth[index - 2] = value;
+                port.touch(tick, index);
+                return Ok(());
+            }
+        }
         if let Some((6, count)) = ctrl
             && rpn == [0, 6]
             && matches!(c, 0 | 15)

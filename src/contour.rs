@@ -30,7 +30,7 @@ pub struct Drawing {
     pub max_error_cents: f64,
 }
 
-fn linear(a: Point, b: Point, t: u32) -> f64 {
+pub(crate) fn linear(a: Point, b: Point, t: u32) -> f64 {
     if t == b.0 {
         return b.1;
     }
@@ -114,7 +114,7 @@ impl Contour {
 // When the next sample falls outside it, use the previous exact sample.
 // Since both curves are linear between knots, the error is bounded on the
 // entire segment. This is linear even for an adversarial zigzag input.
-fn simplify(input: &[Point], tolerance: f64) -> Vec<Point> {
+pub(crate) fn simplify(input: &[Point], tolerance: f64) -> Vec<Point> {
     let mut anchor = input[0];
     let mut out = vec![anchor];
     let mut lo = f64::NEG_INFINITY;
@@ -157,7 +157,7 @@ fn center(low: f64, high: f64, grid: Grid) -> Option<(i32, i32)> {
     }
     (lo <= hi).then_some((lo, hi))
 }
-fn glide(line: &[Point], grid: Grid, velocity: u8) -> Result<Vec<Note>> {
+pub(crate) fn glide(line: &[Point], grid: Grid, velocity: u8) -> Result<Vec<Note>> {
     let mut expanded = vec![line[0]];
     for pair in line.windows(2) {
         let (a, b) = (pair[0], pair[1]);

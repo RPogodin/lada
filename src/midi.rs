@@ -27,12 +27,17 @@ pub struct Report {
     pub out_of_range: usize,
 }
 
+// Opt in to Lada's CC mapping only when the file explicitly declares it.
+// The payload contains no note data. Hosts can freely edit the MIDI events.
+pub(crate) const DEPTH_PROFILE: &[u8] = b"\x7dLada.Z\x01";
+const NEUTRAL_DEPTH: [u8; 5] = [127, 64, 64, 0, 0];
 #[derive(Clone, Copy)]
 struct Channel {
     program: u8,
     master: f64,
     touch: [u8; 2],
     manager_touch: [u8; 2],
+    depth: [u8; 5],
     bend: i16,
     rpn: [u8; 2],
     range: [u8; 2],
@@ -47,6 +52,7 @@ impl Default for Channel {
             master: 0.,
             touch: [0, 64],
             manager_touch: [0, 64],
+            depth: NEUTRAL_DEPTH,
             bend: 0,
             rpn: [127, 127],
             range: [2, 0],
@@ -57,10 +63,16 @@ impl Default for Channel {
     }
 }
 impl Channel {
-    fn combined(&self) -> [u8; 2] {
+    fn combined(&self) -> [u8; 7] {
+        let [level, low, high, compress, drive] = self.depth;
         [
             self.touch[0].saturating_add(self.manager_touch[0]).min(127),
             (self.touch[1] as i16 + self.manager_touch[1] as i16 - 64).clamp(0, 127) as u8,
+            level,
+            low,
+            high,
+            compress,
+            drive,
         ]
     }
     fn detune(&self) -> f64 {
@@ -349,10 +361,10 @@ fn expressive(
         report.simplified_curves += usize::from(limited);
         absolute(&small, base)
     };
-    let out = Modulation {
-        pressure: read(0, 0.),
-        slide: read(1, 64.),
-    };
+    let mut out = Modulation::default();
+    for axis in crate::modulation::Axis::ALL {
+        *axis.write(&mut out) = read(axis as usize, axis.initial());
+    }
     report.modulated_notes += usize::from(!out.is_empty());
     out
 }
@@ -548,6 +560,13 @@ pub fn import_with_mode(
                 } else {
                     p.beats_per_bar = n as u32;
                     meter = true;
+                }
+            }
+            TrackEventKind::Meta(MetaMessage::SequencerSpecific(data))
+                if tick == 0 && track == 0 =>
+            {
+                if let Some(&[mode @ 1..=3]) = data.strip_prefix(DEPTH_PROFILE) {
+                    input.depth = mode;
                 }
             }
             TrackEventKind::Midi { channel, message } => {

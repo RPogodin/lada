@@ -96,6 +96,47 @@ impl Spelling {
         (a / d, b / d)
     }
 }
+/// At the start or end of a stroke, consider a small nudge to a simple
+/// interval above the lowest audible voice on a different track.
+pub(crate) fn bass_correction(p: &Project, track: u32, tick: u32, cents: f64) -> f64 {
+    let bass = p
+        .tracks
+        .iter()
+        .filter(|t| {
+            t.id != track
+                && t.gain > 0.
+                && p.audible(t)
+                && t.automation.at(crate::automation::Lane::Expression, tick) > 0.
+        })
+        .flat_map(|t| t.notes.iter())
+        .filter(|n| {
+            n.start <= tick
+                && n.end() > tick
+                && crate::modulation::Axis::Level
+                    .value(&n.modulation, (tick - n.start) as f64 / n.duration as f64)
+                    > 0.
+        })
+        .map(|n| p.cents(n.step) + n.fine + n.bend_at_tick(tick))
+        .min_by(f64::total_cmp);
+    let Some(low) = bass.filter(|low| *low <= cents) else {
+        return 0.;
+    };
+    let error = tuning::RATIOS
+        .into_iter()
+        .filter(|(a, b)| {
+            [2, 3, 5, 7].into_iter().fold(*a * *b, |mut value, prime| {
+                while value % prime == 0 {
+                    value /= prime;
+                }
+                value
+            }) == 1
+        })
+        .map(|(a, b)| Spelling::new(cents - low, a, b).error)
+        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+        .unwrap_or(0.);
+    if error.abs() <= 22. { -error } else { 0. }
+}
+
 /// Shift a note by a constant offset. Keep its original step label where
 /// possible. If already near the fine control limit, respell on this grid.
 fn offset(n: &Note, grid: crate::temperament::Grid, adjustment: f64) -> Option<Note> {
@@ -268,11 +309,10 @@ fn freeze(out: &mut Project, at: u32, include_muted: bool, duration: u32) {
         t.notes.retain(|n| n.start <= at && n.end() > at);
         for n in &mut t.notes {
             let bend = n.bend_at_tick(at);
-            let controls = n.modulation.at((at - n.start) as f64 / n.duration as f64);
-            for (lane, value) in [&mut n.modulation.pressure, &mut n.modulation.slide]
-                .into_iter()
-                .zip(controls)
-            {
+            let phase = (at - n.start) as f64 / n.duration as f64;
+            for axis in crate::modulation::Axis::ALL {
+                let value = axis.value(&n.modulation, phase);
+                let lane = axis.write(&mut n.modulation);
                 if !lane.is_empty() {
                     *lane = vec![Control { at: 0., value }];
                 }

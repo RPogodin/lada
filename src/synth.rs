@@ -679,6 +679,8 @@ impl Render {
         mix: Option<crate::mix::Controls>,
     ) -> Result<Self> {
         p.validate()?;
+        let balanced = crate::continuum::balanced(p);
+        let p = balanced.as_ref().unwrap_or(p);
         let clock = p.clock();
         let frame = |tick: u32| (clock.seconds_at(tick as f64) * RATE as f64).round() as u64;
         let mut from = region.from;

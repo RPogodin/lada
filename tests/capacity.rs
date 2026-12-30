@@ -63,6 +63,7 @@ fn large_score() -> Project {
                 } else {
                     vec![]
                 },
+                ..Default::default()
             },
             id,
             start: 1_000_000 + i as u32 * 128,

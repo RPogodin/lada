@@ -744,6 +744,27 @@ try {
   assert.equal(audition.content[1].type, 'audio');
   assert.equal(audition.content[1].data === take.content[1].data, false);
   assert.equal((await call('score', { compact: true })).modulation_by_id, undefined);
+  // The drawing and all seven expression lanes share one session draft.
+  const pictureDraft = await call('edit', {
+    revision: yes.revision, dry_run: true,
+    edits: [
+      { op: 'stroke', track: 1, points: [[0, 0.125], [160, 53.75], [480, 98.5]] },
+      { op: 'depth', track: 1, ids: [8], axis: 'level', points: [[0, 127], [240, 40], [480, 0]] },
+      { op: 'depth', track: 1, ids: [8], axis: 'low', points: [[0, 64], [480, 101.5]] },
+    ],
+  });
+  const brush = {revision:yes.revision, draft_id:pictureDraft.draft_id, track:1, from:120, to:360};
+  const z = await call('piano_roll', {...brush, axis:'level'});
+  assert.equal(z.depth.neutral,127);
+  assert.deepEqual(z.depth.curves,[{track:1,id:8,points:[[120,83.5],[240,40],[360,20]]}]);
+  assert.equal(z.depth.curves_in_view,1);
+  const withoutZ = await call('piano_roll',brush);
+  assert.equal(withoutZ.depth,undefined);
+  assert.equal(z.axes.height,withoutZ.axes.height+160);
+  assert.equal((await call('piano_roll',{...brush,axis:'low'})).depth.neutral,64);
+  assert.ok((await client.callTool({name:'piano_roll',arguments:{...brush,axis:'invalid'}})).isError);
+  assert.equal((await client.callTool({name:'preview',arguments:brush})).content[1].type,'audio');
+  assert.equal((await call('score')).matching_notes,7);
   const arranged = await call('edit', {
     revision: yes.revision,
     edits: [

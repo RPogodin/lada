@@ -22,6 +22,7 @@ void lr_cancel_entry(LRControl *);
 char *lr_save(LRControl *);
 bool lr_load(LRControl *, const uint8_t *, size_t);
 bool lr_process(LRAudio *, const LRClock *, float *, float *, size_t, const LRInput *, size_t, void *,
-                LRSink);
+                LRSink, uint32_t);
+void lr_return(LRAudio *, float *, float *, size_t, double);
 void lr_measure(LRAudio *, const float *, const float *, size_t, double, bool);
 }

@@ -1,4 +1,4 @@
-# Lada 1.2 verification guide
+# Lada verification guide
 
 Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) before packaging. The following cases describe what the tests cover and how to interpret the results.
 
@@ -8,6 +8,9 @@ Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) bef
 | Score | Undo, stale revisions, portable projects, sample round trips and independent plug-in state |
 | Playback | Tempo changes, looping, voice limits, MIDI input, bends, pressure and CC74 |
 | Editor | Window sizing, selection, transport, 50,000 notes in 600 EDO and concurrent MCP clients |
+| Continuum | Both languages at 840 × 500, freehand and reverse drawing, Z locking, region erasing, cuts, pen pressure samples, exact values, per-axis zoom and reduced motion |
+| Expression | Seven independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
+| Agent drafts | Execute the ten MCP examples, inspect the clipped depth plot, listen to the draft and check the score revision |
 | English | Patch and tuning names, dialog labels, guide search and preservation of user text |
 | MCP | Direct and review-only schemas, dry runs, proposal acceptance, media responses and stale drafts |
 | Offline files | Guide navigation, images, search, A/B audio alignment and downloadable project data |

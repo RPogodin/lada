@@ -16,6 +16,12 @@ Click **Apply**, then **Five notes** at the bottom of the window. Play a short r
 
 The [offline listening edition](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip) works in a browser with AAC support. Unzip it, open `Lada-listen.html` and try **From bar 24**. Each of the 21 pieces includes an editable score and a synchronized 12 EDO comparison.
 
+## Draw pitch and sound in Continuum Roll
+
+In Lada and Lada Roll 1.10, press **6** and draw between the rows. Choose **Parameter + → Volume** and pull a stroke down to fade it in. Press **Esc** to return to pitch. Play the phrase, then reshape the slide while the fade stays in place. [Try the brush, grids and sound controls](docs/EDITOR.md#continuum-roll).
+
+![Continuum Roll in 24 EDO with a volume curve above each pitch line](docs/figures/continuum.png)
+
 ## Choose your setup
 
 | If you want to… | Start here |

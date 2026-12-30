@@ -99,6 +99,10 @@ pub enum Edit {
     Phrase(crate::sequence::Phrase),
     /// Draw a glide, stepped or scale-snapped line.
     Contour(crate::contour::Contour),
+    /// Continuum [tick,cents from reference]. Optional replace keeps the first ID.
+    Stroke(crate::continuum::Stroke),
+    /// Z [tick,value 0..127]. Omit ids for a track slice. [] resets selected curves.
+    Depth(crate::continuum::Depth),
     /// Replace by ID with complete notes.
     Revise {
         track: u32,
@@ -367,7 +371,7 @@ fn join(t: &mut Track, ids: Vec<u32>) -> Result<()> {
         return Err("Для объединения нужны неперекрывающиеся ноты одной высоты".into());
     }
     first.duration = notes.last().unwrap().end() - first.start;
-    let join_line = |get: fn(&Note) -> Vec<Bend>, mismatch: &str| -> Result<Vec<Bend>> {
+    let join_line = |get: &dyn Fn(&Note) -> Vec<Bend>, mismatch: &str| -> Result<Vec<Bend>> {
         let mut line = Vec::<Bend>::new();
         if notes.iter().any(|n| !get(n).is_empty()) {
             for n in &notes {
@@ -420,21 +424,23 @@ fn join(t: &mut Track, ids: Vec<u32>) -> Result<()> {
         }
         Ok(line)
     };
-    first.bend = join_line(|n| n.bend.clone(), "Изгибы не совпадают в месте соединения")?;
-    first.modulation.pressure = modulation::absolute(
-        &join_line(
-            |n| modulation::relative(&n.modulation.pressure, 0.),
-            "Давление не совпадает в месте соединения",
-        )?,
-        0.,
-    );
-    first.modulation.slide = modulation::absolute(
-        &join_line(
-            |n| modulation::relative(&n.modulation.slide, 64.),
-            "Яркость не совпадает в месте соединения",
-        )?,
-        64.,
-    );
+    first.bend = join_line(
+        &|n| n.bend.clone(),
+        "Изгибы не совпадают в месте соединения",
+    )?;
+    first.modulation.blend = notes.iter().any(|n| n.modulation.blend);
+    for axis in modulation::Axis::ALL {
+        let why = match axis {
+            modulation::Axis::Pressure => "Давление не совпадает в месте соединения",
+            modulation::Axis::Slide => "Яркость не совпадает в месте соединения",
+            _ => "Параметры мазков не совпадают в месте соединения",
+        };
+        let curve = join_line(
+            &|n| modulation::relative(axis.read(&n.modulation), axis.initial()),
+            why,
+        )?;
+        *axis.write(&mut first.modulation) = modulation::absolute(&curve, axis.initial());
+    }
     t.notes.retain(|n| !selected.contains(&n.id));
     t.notes.push(first);
     Ok(())
@@ -580,6 +586,8 @@ impl Edit {
                 let part = path.draw(p)?;
                 add_notes(p, path.track, part.notes)?;
             }
+            Self::Stroke(path) => path.apply(p)?,
+            Self::Depth(depth) => depth.apply(p)?,
             Self::Bend { track, ids, points } => {
                 if ids.is_empty()
                     || !fits_bend(&points)

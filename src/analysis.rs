@@ -75,7 +75,7 @@ pub fn score(d: &Document, q: Query) -> Result<Value> {
             "recordings":t.recordings().enumerate().map(|(i,z)|json!({"index":i,"name":z.name,
             "root_hz":z.root_hz,"looped":z.looped,"seconds":z.frames as f64/48000.})).collect::<Vec<_>>()})),
         "gain":t.gain,"pan":t.pan,"mute":t.mute,"solo":t.solo,"color":t.color,"notes":t.notes.len(),
-        "modulated_notes": t.notes.iter().filter(|n|!n.modulation.is_empty()).count()
+        "modulated_notes": t.notes.iter().filter(|n|n.modulation.has_controls()).count()
     })).collect();
     let all = q.gather(d)?;
     let start = q.offset.unwrap_or(0).min(all.len());
@@ -153,7 +153,7 @@ pub fn analyze(d: &Document, q: Query) -> Result<Value> {
             out_of_scale += 1;
         }
         let f = p.frequency_at(n, n.start);
-        if !n.modulation.is_empty() {
+        if n.modulation.has_controls() {
             modulated += 1;
         }
         let m = &n.modulation;
@@ -306,7 +306,9 @@ pub(crate) fn make_sound_brief(
                     );
                 }
                 if let Some(controls) = v.remove("modulation") {
-                    for axis in ["pressure", "slide"] {
+                    for axis in [
+                        "pressure", "slide", "level", "low", "high", "compress", "drive",
+                    ] {
                         if let Some(line) = controls[axis].as_array() {
                             v.insert(format!("{axis}_points"), json!(line.len()));
                         }

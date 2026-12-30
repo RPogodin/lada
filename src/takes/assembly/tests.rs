@@ -41,6 +41,7 @@ fn melody() -> Project {
                 at: 0.75,
                 value: 119.,
             }],
+            ..Default::default()
         },
     });
     p.validate().unwrap();

@@ -13,6 +13,45 @@ Lada opens **Warm Current**, an eight-bar piece in 19 EDO. Press **Space** and s
 
 Lada follows your Mac’s preferred language on first launch. Choose **EN** or **RU** at the bottom right to change the interface and guide. Existing project titles, track names and markers stay as written. Finish a recording, audio transfer or export before switching languages.
 
+## Continuum Roll
+
+Press **6** or click the ribbon next to the pencil in Lada or Lada Roll. Each stroke is a note in the same project. Switch back with **6** at any time. Both views share the selection, sound, transport and undo history.
+
+1. Choose **Brush** and **Free**. Draw from left to right, dipping slightly below a pitch before returning to it. Time runs to the right. Higher lines sound higher. Try a sustained sound to hear the entire motion.
+2. Open **Parameter +** and choose **Volume**. The bright ridge shows level. Its thin outline on the front plane shows the original pitch. Pull the beginning of the ridge down to fade in, then drag along it to shape the rest.
+3. Choose **Treble EQ**. Only this parameter occupies Z. The volume curve keeps playing. Click **×** or press **Esc** to fold Z away. Now reshape the pitch while both sound curves follow the note. Press **⇧Space** to hear your selection.
+
+![Six strokes in 24 EDO with the selected volume curve raised above its pitch outline](figures/continuum.png)
+
+### Shape a stroke
+
+- Click an empty spot for a steady note. Draw in either direction. Going back over the same time replaces the path. **Reshape** redraws part of a stroke. **Cut** splits at a click or removes a dragged section. A right-click in the pitch plane removes one stroke.
+- Use **Shift** to select several strokes. With the selection tool, drag a stroke to move it or drag an end to resize it. Hold **⌥** while dragging the body to copy it. Click repeatedly at a crossing to cycle between voices.
+- The center line carries one pitch. Width reflects attack velocity and the volume curve. Place two center lines as close as you want. New strokes share gain near unison on the same track, with the strongest correction at identical pitches. To hear deliberate doubling, select both and choose **Assist → Disable unison balance**.
+- Under **Grid and brush**, enable pen pressure to write volume while drawing with a supported stylus. Turn down smoothing to keep a narrow vibrato. **⌘Z** undoes a gesture.
+
+### Change one sound parameter
+
+Select volume, bass or treble EQ, compression, drive, pressure or brightness. Vertical movement sets a point. Drag across time to replace an interval. Start on the raised line or its pitch outline.
+
+| Scope | What changes |
+| --- | --- |
+| Stroke | Only the stroke under the pointer |
+| Selection | Selected strokes that intersect your gesture |
+| Slice | All sounding strokes on this track at the chosen time, including unselected ones |
+
+Use **↑** and **↓** to adjust the selected curves. Hold **⌥** for fine steps. Right-drag across a section to return it to neutral. With Z open, **Delete** resets just this parameter on the selection. The other curves and notes stay in place. The regular roll also has the same seven controls under **Curves**.
+
+### Zoom and snap
+
+Choose **X**, **Y** or **Z** by the zoom buttons and click **+** or **−**. Scroll to pan. Scroll with **⌘** or **Ctrl** for time, **⌥** for pitch, or both for depth. Press **0** to fit the selection or, with nothing selected, the track.
+
+Show or hide each grid in **Grid and brush**. Snap the ends to time separately. **Magnet** draws nearby pitches toward their rows. Use the project tuning or a fixed spacing in cents. Hold **⌥** while drawing for free positioning. **Assist** can pull the ends toward the scale or tune them by up to 22 cents to a nearby interval above the bass on another audible track. The bends between the two ends keep their shape.
+
+For exact input press **⌥6**. Time uses 960 ticks per quarter. Pitch is measured in cents from the project A4. Try 0 to 50 cents over 960 ticks for a quarter-tone glide. With Z open, enter values from 0 to 127. Equal start and end ticks place one control point. Use **H** on a selected stroke to edit its points.
+
+The brush rounds to one tick and 0.01 cent before smoothing. Each note stores up to 64 interior points per curve plus endpoints. A very wide or intricate path may become several adjoining notes, with a possible new attack at a boundary. Save a **.lada** copy to retain full precision and the unison setting.
+
 ## Start with five notes
 
 On an empty track, click **Five notes** at the bottom of the window. In an existing piece, click the scale name beside **EDO** and choose **Five notes**, or search for it with **⌘K**.

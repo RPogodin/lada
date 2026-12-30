@@ -2,6 +2,14 @@
 
 The test system was an Intel Mac running macOS 26.2. The Universal bundle also contains an arm64 slice. These measurements describe the specific host, plug-ins and sounds tested. Patch modulation and the receiver’s bend implementation can change the results.
 
+## Continuum Roll in the 1.10 test host
+
+The native VST3 test host loaded Lada Roll with Apple DLS, Omnisphere VST3 and Omnisphere Audio Unit. For each receiver it opened the compact editor, changed a sound curve, rendered audio, saved state and reloaded the instance. The restored state produced a finite, non-silent signal in each case.
+
+This installation of Omnisphere VST3 exposed eight eligible controls. The test assigned one, checked that duplicate assignments were refused and switched back to stereo processing. It does not establish how any individual patch responds. The Audio Unit path offers controller and stereo processing only.
+
+Reproduce with `scripts/test-roll-host.sh continuum-dls`, `continuum-omni-vst` and `continuum-omni` as separate runs on a Mac with those instruments installed. The native host tests do not exercise FL Studio's window management or shortcut handling.
+
 ## FL Studio 20 with the 1.7 changes
 
 FL Studio 20.0.5.91 rendered four adjacent 24 EDO pitches from the internal score. The projects use saved Lada Roll states from the earlier compatibility run. We checked which executable FL loaded on each pass. The Intel test build had a temporary name in the system VST3 folder, leaving the installed release untouched.

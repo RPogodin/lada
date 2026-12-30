@@ -139,6 +139,7 @@ struct Sender {
     sink: Arc<dyn Sink>,
     active: [Option<u8>; 16],
     touched: [bool; 16],
+    depth: [u8; 16],
     interrupted: bool,
     last: Instant,
 }
@@ -154,6 +155,13 @@ impl Sender {
                     self.active[c] = Some(key);
                 }
                 8 | 9 => self.active[c] = None,
+                11 => {
+                    for axis in crate::modulation::Axis::ALL.into_iter().skip(2) {
+                        if key == axis.cc() {
+                            self.depth[c] |= 1 << (axis as u8);
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -180,6 +188,11 @@ impl Drop for Sender {
             add(0xb0, 123, 0);
             add(0xd0, 0, 0);
             add(0xb0, 74, 64);
+            for axis in crate::modulation::Axis::ALL.into_iter().skip(2) {
+                if self.depth[c] & (1 << (axis as u8)) != 0 {
+                    add(0xb0, axis.cc(), axis.initial() as u8);
+                }
+            }
             add(0xe0, 0, 64);
         }
         if !out.is_empty() {
@@ -211,6 +224,7 @@ fn pump(
         sink,
         active: [None; 16],
         touched: [false; 16],
+        depth: [0; 16],
         interrupted: true,
         last: Instant::now(),
     };

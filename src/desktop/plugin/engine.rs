@@ -6,6 +6,7 @@ mod routing;
 mod voicing;
 use crate::desktop::scale::TOKEN as SCALE_TOKEN;
 use crate::keyboard::Octave;
+use crate::modulation::{Axis, dsp};
 use crate::{Result, automation::Lane, music::*, temperament::Grid};
 pub(super) use probe::Reading;
 use routing::Pitch;
@@ -130,6 +131,7 @@ impl Plan {
     }
 
     fn compile(p: Project, options: Options) -> Self {
+        let p = crate::continuum::balanced(&p).unwrap_or(p);
         let mut hits = Vec::with_capacity(p.count());
         let mut clipped = 0;
         let mut missing = 0;
@@ -239,6 +241,8 @@ enum Finished {
     Tap(Gesture),
     Scale(ScaleRun),
 }
+// Reserved by the canvas in both hosts. Live MIDI input stops at 8998.
+const BRUSH: u32 = 8999;
 #[derive(Debug)]
 pub enum Command {
     Start(u32),
@@ -253,6 +257,7 @@ pub enum Command {
         gesture: Option<Gesture>,
     },
     Scale(ScaleRun),
+    Brush(f64),
     Off(u32),
     Chord(voicing::Voicing),
 }
@@ -490,7 +495,7 @@ impl Editor {
             return Err("Проверьте кривую высоты".into());
         }
         n.modulation.validate()?;
-        let moving = !n.bend.is_empty() || !n.modulation.is_empty();
+        let moving = !n.bend.is_empty() || n.modulation.has_controls();
         let gesture = moving.then_some(Gesture {
             pitch,
             start: 0,
@@ -520,12 +525,15 @@ struct Voice {
     source: Source,
     channel: u8,
     key: u8,
+    velocity: u8,
     wheel: u16,
     until: u64,
     end: u32,
     serial: u64,
-    pressure: u8,
-    slide: u8,
+    controls: [u8; 7],
+    tone: dsp::Processor,
+    depth: dsp::Smoother,
+    last: f32,
     moving: bool,
     phase: f64,
     speed: f64,
@@ -566,6 +574,13 @@ struct Port<'a> {
     send: &'a mut Emit<'a>,
 }
 impl Port<'_> {
+    fn control(&mut self, axis: Axis, ch: u8, value: u8) {
+        if axis == Axis::Pressure {
+            self.message(0xd0, ch, value, 0);
+        } else {
+            self.message(0xb0, ch, axis.cc(), value);
+        }
+    }
     fn message(&mut self, code: u8, ch: u8, a: u8, b: u8) {
         (self.send)(self.offset, code | ch, a, b)
     }
@@ -670,8 +685,8 @@ impl Engine {
         }
         let ch = v.channel;
         port.message(0x80, ch, v.key, 0);
-        let reset = (v.pressure != 0, v.slide != 64);
-        self.release += v.last_sample();
+        let reset = v.controls;
+        self.release += v.last;
         v.source = Source::Idle;
         v.moving = false;
         if let Some(gesture) = self.gestures[i].take() {
@@ -682,11 +697,10 @@ impl Engine {
             .iter()
             .any(|x| x.source != Source::Idle && x.channel == ch)
         {
-            if reset.0 {
-                port.message(0xd0, ch, 0, 0)
-            }
-            if reset.1 {
-                port.message(0xb0, ch, 74, 64)
+            for axis in Axis::ALL {
+                if reset[axis as usize] != axis.initial() as u8 {
+                    port.control(axis, ch, axis.initial() as u8);
+                }
             }
         }
     }
@@ -757,9 +771,9 @@ impl Engine {
         let (end, moving) = if let Source::Score(h) = src {
             let hit = self.plan.hits[h];
             let n = &self.plan.p.tracks[hit.track].notes[hit.note];
-            (hit.end, !n.bend.is_empty() || !n.modulation.is_empty())
+            (hit.end, !n.bend.is_empty() || n.modulation.has_controls())
         } else {
-            (u32::MAX, gesture.is_some())
+            (u32::MAX, gesture.is_some() || src == Source::Preview(BRUSH))
         };
         // Compatible static notes can share one part. A conflicting wheel
         // must never retune a held note: explicitly release the old voice.
@@ -803,13 +817,13 @@ impl Engine {
             source: src,
             channel: ch,
             key,
+            velocity: vel,
             wheel: bend,
             until,
             end,
             serial: self.serial,
             moving,
-            pressure: 0,
-            slide: 64,
+            controls: Axis::ALL.map(|a| a.initial() as u8),
             speed: phase_step(pitch, port.rate),
             amplitude: vel as f32 / 127. * 0.17,
             ..Default::default()
@@ -818,10 +832,10 @@ impl Engine {
         port.message(0xe0, ch, (bend & 127) as u8, (bend >> 7) as u8);
         port.message(0x90, ch, key, vel);
         if moving {
-            self.expression(i, port)
+            self.expression(i, port, true)
         }
     }
-    fn expression(&mut self, i: usize, port: &mut Port) {
+    fn expression(&mut self, i: usize, port: &mut Port, initial: bool) {
         let v = &mut self.voices[i];
         let (base, bend, modulation, phase) = match v.source {
             Source::Score(h) => {
@@ -854,18 +868,26 @@ impl Engine {
             port.message(0xe0, v.channel, (value & 127) as u8, (value >> 7) as u8);
             v.speed = phase_step(pitch, port.rate)
         }
-        if !modulation.is_empty() {
-            let [pressure, slide] = modulation
-                .at(phase)
-                .map(|x| x.round().clamp(0., 127.) as u8);
-            if v.pressure != pressure {
-                port.message(0xd0, v.channel, pressure, 0);
-                v.pressure = pressure
+        if modulation.has_controls() {
+            let raw = Axis::ALL.map(|axis| axis.value(modulation, phase));
+            for axis in Axis::ALL {
+                let idx = axis as usize;
+                let next = raw[idx].round().clamp(0., 127.) as u8;
+                if v.controls[idx] != next
+                    || (initial && idx >= 2 && !axis.read(modulation).is_empty())
+                {
+                    port.control(axis, v.channel, next);
+                    v.controls[idx] = next;
+                }
             }
-            if v.slide != slide {
-                port.message(0xb0, v.channel, 74, slide);
-                v.slide = slide
-            }
+            v.depth.set(
+                dsp::from_controls(raw),
+                if initial {
+                    0
+                } else {
+                    (port.rate * 0.001).round() as u32
+                },
+            );
         }
     }
 
@@ -977,7 +999,7 @@ impl Engine {
         if self.control == 0 {
             for i in 0..self.voices.len() {
                 if self.voices[i].moving {
-                    self.expression(i, port)
+                    self.expression(i, port, false)
                 }
             }
             self.control = (port.rate * 0.001).round().max(1.) as u32
@@ -1103,6 +1125,38 @@ impl Engine {
                 self.scale = Some(run);
             }
             Command::Chord(v) => self.chord(v, port),
+            Command::Brush(cents) => {
+                let pitch = 69. + 12. * (self.plan.p.reference_hz / 440.).log2() + cents / 100.;
+                let range = self.plan.options.bend;
+                let Some(v) = self
+                    .voices
+                    .iter_mut()
+                    .find(|v| v.source == Source::Preview(BRUSH))
+                else {
+                    return;
+                };
+                // Do not retrigger envelopes for each pointer event. Cross a
+                // MIDI key boundary only when the configured range runs out.
+                let next_key = if (pitch - f64::from(v.key)).abs() > f64::from(range) {
+                    pitch.round().clamp(0., 127.) as u8
+                } else {
+                    v.key
+                };
+                let next = wheel(pitch, next_key, range);
+                let key_changed = v.key != next_key;
+                if key_changed {
+                    port.message(0x80, v.channel, v.key, 0);
+                    v.key = next_key;
+                }
+                if key_changed || v.wheel != next {
+                    port.message(0xe0, v.channel, (next & 127) as u8, (next >> 7) as u8);
+                    v.wheel = next;
+                }
+                v.speed = phase_step(pitch, port.rate);
+                if key_changed {
+                    port.message(0x90, v.channel, v.key, v.velocity);
+                }
+            }
             Command::Off(token) => {
                 if token == SCALE_TOKEN {
                     self.cancel_scale();
@@ -1369,7 +1423,14 @@ impl Engine {
                             v.phase -= 1.
                         }
                         v.level += (v.amplitude - v.level) * 0.024;
-                        value += v.last_sample()
+                        let dry = v.last_sample();
+                        let depth = v.depth.frame();
+                        v.last = if depth == dsp::UNITY {
+                            dry
+                        } else {
+                            v.tone.run([dry, 0.], depth, 48000. / port.rate as f32)[0]
+                        };
+                        value += v.last
                     }
                 }
                 value = value.clamp(-0.95, 0.95)
@@ -1400,7 +1461,7 @@ impl Engine {
     }
 }
 impl Voice {
-    fn last_sample(self) -> f32 {
+    fn last_sample(&self) -> f32 {
         let a = std::f32::consts::TAU * self.phase as f32;
         self.level * (a.sin() + 0.12 * (a * 2.).sin())
     }

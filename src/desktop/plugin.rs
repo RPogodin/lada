@@ -2,6 +2,7 @@
 //! The audio callback owns a separate handle, even while FL saves a document.
 mod comparisons;
 mod engine;
+mod return_fx;
 use super::*;
 use comparisons::{Excerpt, Instrument};
 use engine::{Clock, Command, Input, Options};
@@ -24,6 +25,7 @@ struct Control {
 }
 struct Audio {
     mixer: realtime::Mixer,
+    post: return_fx::Return,
     engine: engine::Engine,
     phase: f64,
     delay: [f32; 2],
@@ -88,6 +90,7 @@ impl Control {
             },
             Audio {
                 mixer,
+                post: return_fx::Return::new(),
                 engine,
                 phase: 0.,
                 delay: [0.; 2],
@@ -235,6 +238,14 @@ impl Control {
                 let p = &self.desk.doc.project;
                 let index = self.preview_track(parse(&a["track"])?)?;
                 self.editor.chord(p, &chord::notes(p, a)?, index)?;
+                Value::Null
+            }
+            "brush" => {
+                let cents: f64 = parse(&a["cents"])?;
+                if !(-6000.0..=4800.0).contains(&cents) {
+                    return Err("Проверьте высоту ноты".into());
+                }
+                self.editor.command(Command::Brush(cents))?;
                 Value::Null
             }
             "preview" if a["instrument"].is_null() => {
@@ -606,6 +617,7 @@ unsafe extern "C" fn lr_process(
     count: usize,
     context: *mut c_void,
     sink: Sink,
+    fx: u32,
 ) -> bool {
     guarded(|| unsafe {
         let a = &mut *audio;
@@ -616,13 +628,27 @@ unsafe extern "C" fn lr_process(
             return false;
         }
         let input = std::slice::from_raw_parts(events, count);
+        a.post.start(fx, clock.reset != 0 || clock.bypass != 0);
         a.engine
             .process(clock, left, right, input, &mut |i, status, x, y| {
-                sink(context, i, status, x, y)
+                if !a.post.capture(i, status, x, y) {
+                    sink(context, i, status, x, y)
+                }
             });
         if clock.bypass == 0 {
             a.monitor(clock.rate, left, right)
         }
         true
     })
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_return(audio: *mut Audio, l: *mut f32, r: *mut f32, n: usize, rate: f64) {
+    guarded(|| unsafe {
+        (*audio).post.render(
+            std::slice::from_raw_parts_mut(l, n),
+            std::slice::from_raw_parts_mut(r, n),
+            rate,
+        )
+    });
 }

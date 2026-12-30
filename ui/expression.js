@@ -29,7 +29,7 @@ function bendThumbnail(c, points, x, y, w, h) {
   c.strokeStyle = '#132620db';
   c.stroke();
 }
-function bendPanel() {
+function bendPanel(initialAxis='pitch') {
   const notes = selNotes(),
     n = notes[0];
   if (!n) return toast(uiText('Выберите ноту для редактирования кривых'));
@@ -53,8 +53,7 @@ function bendPanel() {
     dragging = null;
   const lines = {
     pitch: points,
-    pressure: relativeCurve(n.modulation?.pressure, 'pressure'),
-    slide: relativeCurve(n.modulation?.slide, 'slide'),
+    ...Object.fromEntries(depthNames.map(name=>[name,relativeCurve(n.modulation?.[name],name)])),
   };
   const changed = new Set();
   let axis = 'pitch';
@@ -63,10 +62,7 @@ function bendPanel() {
   const accent = () => (pitch() ? color(current()) : axis === 'pressure' ? '#9dbaff' : '#f6b3db');
   const editedControls = () => {
     lines[axis] = points;
-    return {
-      pressure: absoluteCurve(lines.pressure, 'pressure'),
-      slide: absoluteCurve(lines.slide, 'slide'),
-    };
+    return Object.fromEntries(depthNames.map(key=>[key,absoluteCurve(lines[key],key)]));
   };
   const choices = [30, 50, 100, 200, 400, 700, 1200];
   const extent = () => choices.find((c) => c >= Math.max(0, ...points.map((b) => Math.abs(b.cents)))) || 1200;
@@ -79,6 +75,7 @@ function bendPanel() {
     <button type="button" class="action on" data-curve="pitch">Высота</button>
     <button type="button" class="action" data-curve="pressure">Давление</button>
     <button type="button" class="action" data-curve="slide">Яркость</button>
+    <select id="curveOther" aria-label="${uiText('Звук ноты')}">${opt('',uiText('Ещё…'))}${depthNames.slice(0,5).map(key=>opt(key,depthLabels[key])).join('')}</select>
     <span class="spacer"></span><button id="bendBefore" class="action" type="button">Было</button>
     <button id="bendPlay" class="withText action" type="button">${icon('play', 14)}Слушать</button>
     <button id="bendStop" type="button" aria-label="Остановить" title="Остановить">${icon('stop', 14)}</button>
@@ -106,16 +103,13 @@ function bendPanel() {
     async () => {
       readFields();
       if (!changed.size) return true;
-      const ids = notes.map((v) => v.id),
-        data = editedControls(),
-        edits = [];
-      if (changed.has('pitch')) edits.push({ op: 'bend', track: trackID, ids, points: lines.pitch });
-      if (changed.has('pressure') || changed.has('slide')) {
-        const change = { op: 'modulate', track: trackID, ids };
-        for (const name of touchNames) if (changed.has(name)) change[name] = data[name];
-        edits.push(change);
-      }
-      return edit(uiText('Кривые ноты'), edits);
+      const data=editedControls();
+      const revised=notes.map(note=>{
+        const modulation={...note.modulation};
+        for(const name of depthNames) if(changed.has(name))modulation[name]=data[name];
+        return {...note,bend:changed.has('pitch')?lines.pitch:note.bend,modulation};
+      });
+      return revise(revised,uiText('Кривые ноты'));
     },
     690,
   );
@@ -154,7 +148,7 @@ function bendPanel() {
         uiText(' шага')
       : axis === 'pressure'
         ? uiText('Усиление ×') + fmt(1 + (0.75 * b.cents) / 127, 2)
-        : 'CC74 · ' + fmt(b.cents + 64, 1) + ' / 127';
+        : inkValueText(axis,b.cents+base()) + ' · '+fmt(b.cents+base(),1)+' / 127';
     $('#bendReadout').style.color = accent();
     for (const button of $$('[data-curve]'))
       button.classList.toggle('edited', changed.has(button.dataset.curve));
@@ -348,7 +342,9 @@ function bendPanel() {
     for (const id of ['#bendRange', '#bendUp', '#bendDown', '#bendNext', '#vibrato']) $(id).hidden = !pitch();
     for (const id of ['#curveRise', '#curveFall', '#curveWave', '#touchHint']) $(id).hidden = pitch();
     $('#bendSnap').parentElement.hidden = !pitch();
-    const label = pitch() ? uiText('Высота, ¢') : axis === 'pressure' ? uiText('Давление') : uiText('Яркость');
+    const label = pitch() ? uiText('Высота, ¢') : depthLabels[axis];
+    $('#curveOther').value=depthNames.slice(0,5).includes(axis)?axis:'';
+    on('#curveOther',!!$('#curveOther').value);
     const value = $('#bendValue');
     value.min = pitch() ? -1200 : 0;
     value.max = pitch() ? 1200 : 127;
@@ -362,12 +358,14 @@ function bendPanel() {
           : uiText('Шаг ') + fmt(step, 2) + ' ¢'
         : axis === 'pressure'
           ? uiText('Давление усиливает голос до 175%')
-          : uiText('Яркость смягчает или подчёркивает верхние частоты')) +
+          : axis==='slide' ? uiText('Яркость смягчает или подчёркивает верхние частоты')
+          : depthLabels[axis]+'  ·  0…127') +
       ' · ' +
       fmt(noteSeconds(n), 2) +
       uiText(' с');
     $('#touchHint').textContent =
-      axis === 'pressure' ? uiText('0 сохраняет силу ноты') : uiText('64 сохраняет исходный тембр');
+      axis === 'pressure' ? uiText('0 сохраняет силу ноты') : axis==='slide' ? uiText('64 сохраняет исходный тембр') :
+      uiText('Без обработки')+' · '+base();
     draw();
   }
   $$('[data-curve]').forEach((button) => (button.onclick = () => switchAxis(button.dataset.curve)));
@@ -505,7 +503,9 @@ function bendPanel() {
     }
     insert({ at, cents: bendAt(points, at) });
   };
+  $('#curveOther').onchange=e=>switchAxis(e.target.value||'pitch');
   switchAxis('pitch');
+  if(depthNames.includes(initialAxis))switchAxis(initialAxis);
 }
 
 function degreeList() {

@@ -4,6 +4,26 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-30
+
+### Added
+
+- **[Continuum Roll](docs/EDITOR.md#continuum-roll)** in Lada and Lada Roll. Press **6** to draw a melody between the rows, reshape part of a stroke or cut a gap. Both views share notes, selection and undo.
+- Choose **Parameter +** to edit one sound curve in depth. Change volume, bass EQ, treble EQ, compression, drive, pressure or brightness on a stroke, a selection or a time slice. Press **Esc** to return to pitch. Every curve continues to play.
+- Independent time, pitch and depth grids and zoom controls. **⌥6** accepts exact coordinates. A supported pen can write volume as you draw.
+- **Assist** can anchor the ends of a stroke to the scale or to a nearby interval above the bass. New strokes soften same-track unisons during playback. Disable this on the selection for intentional doubling.
+- [Lada Roll routing](docs/FL-STUDIO.md#route-continuum-roll-to-a-synth) to the stereo return, MIDI controllers or an automatable parameter of a hosted VST3. The return and named parameters are shared. Independent bends and controllers need separate channels and a compatible synth.
+- MCP clients can [draw and shape a draft](docs/MCP.md#continuum-roll-for-agents) with `stroke` and `depth`. Request one `axis` from `piano_roll` to see its graph and read the values at the edges of the visible range.
+
+### Changed
+
+- The step roll’s **Curves** editor includes the five new sound controls. Splitting, stretching and reversing notes retain their expression.
+- MIDI export marks Lada controller assignments so importing a Lada file can recover its sound curves. Other senders’ CC80–83 leave the new controls untouched. Keep a **.lada** copy for full precision.
+
+### Compatibility
+
+- Existing scores open in 1.10. Older versions can reject files containing new sound controls or unison settings. Keep a copy before saving over a shared score.
+
 ## [1.9.0] - 2026-12-30
 
 ### Added
@@ -132,7 +152,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/RPogodin/lada/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/RPogodin/lada/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/RPogodin/lada/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/RPogodin/lada/compare/v1.6.0...v1.7.0

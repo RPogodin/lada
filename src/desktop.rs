@@ -41,7 +41,9 @@ pub fn html() -> String {
             concat!(
                 include_str!("../ui/style.css"),
                 "\n",
-                include_str!("../ui/manual.css")
+                include_str!("../ui/manual.css"),
+                "\n",
+                include_str!("../ui/continuum.css")
             ),
         )
         .replace(
@@ -54,6 +56,10 @@ pub fn html() -> String {
                 include_str!("../ui/intervals.js"),
                 include_str!("../ui/glide.js"),
                 include_str!("../ui/modulation.js"),
+                include_str!("../ui/continuum.js"),
+                include_str!("../ui/ink-model.js"),
+                include_str!("../ui/ink-scene.js"),
+                include_str!("../ui/ink-input.js"),
                 include_str!("../ui/piano.js"),
                 include_str!("../ui/five-take.js"),
                 include_str!("../ui/five.js"),

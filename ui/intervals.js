@@ -177,13 +177,14 @@ function intervalLayer(packet) {
   const beams = new Map();
   function finish(beam, end) {
     if (!beam || end <= beam.x) return;
-    const y = yAt(beam.step) - TOP;
+    const height=ink.active ? clamp(inkH()*1200/ink.range/p.edo,5,21) : rowHeight;
+    const y = yAt(beam.step) - TOP+(rowHeight-height)/2;
     const opacity = beam.amber ? 0.22 : 0.034 * beam.strength;
     brush.fillStyle = beam.amber ? 'rgba(246,175,88,.19)' : `rgba(70,199,160,${opacity})`;
-    brush.fillRect(beam.x, y + 1, end - beam.x, rowHeight - 2);
+    brush.fillRect(beam.x, y + 1, end - beam.x, height - 2);
     if (beam.amber || beam.strength >= 6) {
       brush.fillStyle = beam.amber ? 'rgba(255,198,120,.58)' : 'rgba(125,233,193,.38)';
-      brush.fillRect(beam.x, y + rowHeight - 3, end - beam.x, 1);
+      brush.fillRect(beam.x, y + height - 3, end - beam.x, 1);
     }
   }
   for (const column of packet.columns) {
@@ -238,7 +239,8 @@ function drawIntervals() {
   const g = intervalGuide;
   if (!g.open || viewWidth() < 1 || BOTTOM <= TOP || !rows.length) return;
   refreshIntervalMenu();
-  const steps = rows.slice(Math.max(0, topIndex - pSteps() + 1), topIndex + 1);
+  const steps = ink.active ? inkRows(Math.max(5,inkH()/120)) : rows.slice(Math.max(0, topIndex - pSteps() + 1), topIndex + 1);
+  if(!steps.length || (ink.active && ink.tween))return;
   const params = intervalParams();
   const unit = Math.max(1, Math.min(noteLen(), ppq / 4));
   const key = [
@@ -248,6 +250,7 @@ function drawIntervals() {
     TOP,
     KEYS,
     rowHeight,
+    ink.active ? [ink.range,ink.center,inkDX(),inkDY()] : null,
     window.devicePixelRatio,
     scrollXTick,
     span,

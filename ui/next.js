@@ -49,7 +49,8 @@ async function nextNotePanel(keepMix) {
         if (offer.at < scrollXTick || offer.at + offer.duration > scrollXTick + span) {
           scrollXTick = Math.max(0, Math.min(offer.at, offer.at + offer.duration - span * 0.85));
         }
-        if (closestIndex(note.step) > topIndex || closestIndex(note.step) <= topIndex - pSteps())
+        if(ink.active && Math.abs(ink.center-stepCents(note.step))>ink.range*.46) ink.center=stepCents(note.step);
+        else if (closestIndex(note.step) > topIndex || closestIndex(note.step) <= topIndex - pSteps())
           centerStep = note.step;
         geometry();
         select([p.next_note - 1]);

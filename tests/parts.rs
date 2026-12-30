@@ -58,6 +58,7 @@ fn source() -> Project {
                 value: 93.,
             }],
             slide: vec![Control { at: 1., value: 35. }],
+            ..Default::default()
         },
     });
     let mut next = t.notes[0].clone();

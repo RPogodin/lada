@@ -3295,6 +3295,7 @@ async function run() {
     await require('./qa-answers.cjs')(page);
     await require('./qa-pitch.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
     await require('./qa-octave.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
+    await require('./qa-continuum.cjs')(page, callLive);
     assert.deepEqual(errors, []);
     console.log(
       'OK: WebKit and Rust, editing, keyboard maps vs MCP, automation, sections, sampled bank, bending, counterline, harmony, MOS, recording, studio, A/B feedback, Sound handoff, save, background stems/WAV, MIDI import',

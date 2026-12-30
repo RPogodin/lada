@@ -220,6 +220,7 @@ function fivePanel(root = p.tonic) {
       rebuild();
       if (!current().notes.length) {
         centerStep = fiveRootStep(tonic);
+        if(ink.active)ink.center=stepCents(centerStep);
         geometry();
         paint();
       }

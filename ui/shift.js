@@ -45,6 +45,7 @@ function nudgeNotes(vertical, direction, shift, option) {
       const y = yAt(first.step);
       if (y < TOP || y >= BOTTOM) {
         centerStep = first.step;
+        if(ink.active)ink.center=inkAt(first,0);
         geometry();
         paint();
       }

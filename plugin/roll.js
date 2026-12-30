@@ -213,6 +213,7 @@ function vstSetUnit(unit) {
         : uiText('Окно синта');
   }
   vstUnit = unit;
+  if(ink.active)inkControls();
   vstLabels();
 }
 function vstRoutingText(w) {

@@ -1,5 +1,6 @@
 //! Continuous per-note controls. Values are in the native 0..127 MIDI range
 //! but remain floating point between recorded keys so cuts are reversible.
+pub(crate) mod dsp;
 use crate::{Result, edit, music::*};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,76 @@ pub struct Modulation {
     pub pressure: Vec<Control>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub slide: Vec<Control>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub level: Vec<Control>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub low: Vec<Control>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub high: Vec<Control>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub compress: Vec<Control>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drive: Vec<Control>,
+    /// Soften unisons on this track during playback. Never bake into the score.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub blend: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[repr(usize)]
+pub enum Axis {
+    Pressure,
+    Slide,
+    Level,
+    Low,
+    High,
+    Compress,
+    Drive,
+}
+
+impl Axis {
+    pub const ALL: [Axis; 7] = [
+        Axis::Pressure,
+        Axis::Slide,
+        Axis::Level,
+        Axis::Low,
+        Axis::High,
+        Axis::Compress,
+        Axis::Drive,
+    ];
+    pub fn initial(self) -> f64 {
+        [0., 64., 127., 64., 64., 0., 0.][self as usize]
+    }
+    /// Pressure is channel aftertouch. Other axes use per-channel controllers.
+    pub fn cc(self) -> u8 {
+        [0, 74, 11, 80, 81, 82, 83][self as usize]
+    }
+    pub fn read(self, m: &Modulation) -> &[Control] {
+        match self {
+            Axis::Pressure => &m.pressure,
+            Axis::Slide => &m.slide,
+            Axis::Level => &m.level,
+            Axis::Low => &m.low,
+            Axis::High => &m.high,
+            Axis::Compress => &m.compress,
+            Axis::Drive => &m.drive,
+        }
+    }
+    pub fn write(self, m: &mut Modulation) -> &mut Vec<Control> {
+        match self {
+            Axis::Pressure => &mut m.pressure,
+            Axis::Slide => &mut m.slide,
+            Axis::Level => &mut m.level,
+            Axis::Low => &mut m.low,
+            Axis::High => &mut m.high,
+            Axis::Compress => &mut m.compress,
+            Axis::Drive => &mut m.drive,
+        }
+    }
+    pub fn value(self, m: &Modulation, phase: f64) -> f64 {
+        value_at(self.read(m), self.initial(), phase)
+    }
 }
 pub const PRESSURE: f64 = 0.;
 pub const SLIDE: f64 = 64.;
@@ -69,14 +140,17 @@ pub(crate) fn absolute(line: &[Bend], initial: f64) -> Vec<Control> {
 }
 impl Modulation {
     pub fn is_empty(&self) -> bool {
-        self.pressure.is_empty() && self.slide.is_empty()
+        !self.blend && !self.has_controls()
+    }
+    pub fn has_controls(&self) -> bool {
+        Axis::ALL.into_iter().any(|a| !a.read(self).is_empty())
     }
     pub fn points(&self) -> usize {
-        self.pressure.len() + self.slide.len()
+        Axis::ALL.into_iter().map(|a| a.read(self).len()).sum()
     }
     pub fn validate(&self) -> Result<()> {
-        if !valid(&self.pressure) || !valid(&self.slide) {
-            return Err("Для давления и яркости укажите до 64 внутренних точек на кривую. Позиции 0–1 по возрастанию, значения 0–127".into());
+        if Axis::ALL.into_iter().any(|a| !valid(a.read(self))) {
+            return Err("Для каждого параметра укажите до 64 внутренних точек на кривую. Позиции 0–1 по возрастанию, значения 0–127".into());
         }
         Ok(())
     }
@@ -93,13 +167,19 @@ impl Modulation {
                 initial,
             )
         };
-        Self {
-            pressure: cut(&self.pressure, PRESSURE),
-            slide: cut(&self.slide, SLIDE),
+        let mut out = Self {
+            blend: self.blend,
+            ..Default::default()
+        };
+        for axis in Axis::ALL {
+            *axis.write(&mut out) = cut(axis.read(self), axis.initial());
         }
+        out
     }
     pub fn reverse(&mut self) {
-        for (line, initial) in [(&mut self.pressure, PRESSURE), (&mut self.slide, SLIDE)] {
+        for axis in Axis::ALL {
+            let initial = axis.initial();
+            let line = axis.write(self);
             let mut curve = relative(line, initial);
             reverse_bend(&mut curve);
             *line = absolute(&curve, initial);

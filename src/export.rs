@@ -1,5 +1,6 @@
 use crate::{
     Result, bank,
+    modulation::Axis,
     music::*,
     synth::{Cache, Region, Render},
     workspace::{Workspace, atomic_output},
@@ -241,6 +242,8 @@ struct Lane {
     range: u8,
     exclusive: bool,
     expressive: bool,
+    depth: u8,
+    level: Option<u8>,
     last_off: u32,
     keys: Vec<(u32, u8)>,
 }
@@ -253,6 +256,9 @@ enum Edge {
     Anchor,
     Touch(u8, u8),
     On,
+}
+fn combine_level(a: u8, b: u8) -> u8 {
+    ((a as u16 * b as u16 + 63) / 127) as u8
 }
 fn controller(t: &Track, parameter: crate::automation::Lane, tick: u32) -> u8 {
     use crate::automation::Lane;
@@ -277,10 +283,9 @@ fn touch_events<'a>(
     let first = from.max(n.start);
     let last = to.min(n.end()) - 1;
     let stride = (bpm * PPQ as f64 / 7200.).round().max(1.) as u32;
-    for (axis, line, neutral) in [
-        (0, &n.modulation.pressure, 0.),
-        (1, &n.modulation.slide, 64.),
-    ] {
+    for axis in Axis::ALL {
+        let line = axis.read(&n.modulation);
+        let neutral = axis.initial();
         let value = |tick: u32| {
             crate::modulation::value_at(line, neutral, (tick - n.start) as f64 / n.duration as f64)
         };
@@ -307,7 +312,7 @@ fn touch_events<'a>(
                     let tick = start + (span as u64 * i as u64 / count as u64) as u32;
                     edges.push((
                         tick - from,
-                        Edge::Touch(axis, value(tick).round() as u8),
+                        Edge::Touch(axis as u8, value(tick).round() as u8),
                         t,
                         Some(n),
                     ));
@@ -524,6 +529,8 @@ fn midi_stream(
     if map.is_none() {
         p.validate()?;
     }
+    let balanced = crate::continuum::balanced(p);
+    let p = balanced.as_ref().unwrap_or(p);
     let (from, to) = (region.from, region.to.unwrap_or(p.length()));
     if from >= to || to > p.length() {
         return Err("Некорректный диапазон MIDI".into());
@@ -532,6 +539,7 @@ fn midi_stream(
         p.track(id)?;
     }
     let mut edges = Vec::new();
+    let mut depth_profile = 0;
     let mut tracks = vec![MidiTrack::default()];
     let mut slot = std::collections::BTreeMap::new();
     let slowest = p
@@ -561,7 +569,16 @@ fn midi_stream(
             let b = n.end().min(to);
             edges.push((a - from, Edge::On, t, Some(n)));
             edges.push((b - from, Edge::Off, t, Some(n)));
-            if !n.modulation.is_empty() {
+            if n.modulation.has_controls() {
+                if !n.modulation.level.is_empty() {
+                    depth_profile = if mpe { 2 } else { 1 };
+                } else if depth_profile == 0
+                    && Axis::ALL[3..]
+                        .iter()
+                        .any(|a| !a.read(&n.modulation).is_empty())
+                {
+                    depth_profile = 3;
+                }
                 touch_events(&mut edges, t, n, from, to, slowest)?;
             }
             if !n.bend.is_empty() && b > a + 1 {
@@ -618,6 +635,11 @@ fn midi_stream(
     }
     let tempo = |bpm: f64| ((60_000_000. / bpm).round() as u32).to_be_bytes()[1..].to_vec();
     conductor.meta_bytes(0, 0x51, &tempo(p.bpm_at(from)));
+    if depth_profile != 0 {
+        let mut marker = crate::midi::DEPTH_PROFILE.to_vec();
+        marker.push(depth_profile);
+        conductor.meta_bytes(0, 0x7f, &marker);
+    }
     conductor.emit(0, &[0xff, 0x58, 4, p.beats_per_bar as u8, 2, 24, 8]);
     conductor.pending = p
         .markers
@@ -668,6 +690,11 @@ fn midi_stream(
             }
             for (i, lane) in lanes.iter().enumerate() {
                 if lane.track == t.id {
+                    let value = if cc == 11 {
+                        combine_level(value, lane.level.unwrap_or(127))
+                    } else {
+                        value
+                    };
                     emit(tick, &[0xb0 | i as u8, cc, value]);
                 }
             }
@@ -681,10 +708,21 @@ fn midi_stream(
                 .find(|(_, l)| l.exclusive && l.keys.first().is_some_and(|(id, _)| *id == n.id))
                 .ok_or("Нет канала для изменения высоты или тембра")?;
             if let Edge::Touch(axis, v) = edge {
-                if axis == 0 {
+                let axis = Axis::ALL[axis as usize];
+                if axis == Axis::Pressure {
                     emit(tick, &[0xd0 | c as u8, v]);
                 } else {
-                    emit(tick, &[0xb0 | c as u8, 74, v]);
+                    let mut value = v;
+                    if axis == Axis::Level {
+                        lane.level = Some(v);
+                        if !mpe {
+                            value = combine_level(
+                                controller(t, crate::automation::Lane::Expression, tick + from),
+                                v,
+                            )
+                        }
+                    }
+                    emit(tick, &[0xb0 | c as u8, axis.cc(), value]);
                 }
                 continue;
             }
@@ -712,7 +750,7 @@ fn midi_stream(
             }
             continue;
         }
-        let moving = !n.bend.is_empty() || !n.modulation.is_empty();
+        let moving = !n.bend.is_empty() || n.modulation.has_controls();
         let (key, mut bend) = if let Some(map) = map {
             (
                 map.key(n.step).ok_or("Ступень вне раскладки Scala")?,
@@ -783,13 +821,40 @@ fn midi_stream(
                 emit(tick, &[0xb0 | c, cc, controller(t, param, tick + from)]);
             }
         }
-        if mpe || lane.expressive || !n.modulation.is_empty() {
+        if mpe || lane.expressive || n.modulation.has_controls() {
             let phase = (tick + from - n.start) as f64 / n.duration as f64;
             let [pressure, slide] = n.modulation.at(phase).map(|v| v.round() as u8);
             emit(tick, &[0xd0 | c, pressure]);
             emit(tick, &[0xb0 | c, 74, slide]);
         }
-        lane.expressive = !n.modulation.is_empty();
+        let mut depth = 0;
+        lane.level = None;
+        for axis in Axis::ALL.into_iter().skip(2) {
+            let bit = 1u8 << (axis as u8);
+            let active = !axis.read(&n.modulation).is_empty();
+            if !active && lane.depth & bit == 0 {
+                continue;
+            }
+            let phase = (tick + from - n.start) as f64 / n.duration as f64;
+            let mut v = axis.value(&n.modulation, phase).round() as u8;
+            if axis == Axis::Level {
+                if active {
+                    lane.level = Some(v);
+                }
+                if !mpe {
+                    v = combine_level(
+                        controller(t, crate::automation::Lane::Expression, tick + from),
+                        v,
+                    );
+                }
+            }
+            emit(tick, &[0xb0 | c, axis.cc(), v]);
+            if active {
+                depth |= bit;
+            }
+        }
+        lane.depth = depth;
+        lane.expressive = n.modulation.has_controls();
         if mpe || lane.range != range || lane.bend != bend {
             emit(tick, &[0xe0 | c, (bend & 127) as u8, (bend >> 7) as u8]);
         }
@@ -802,6 +867,14 @@ fn midi_stream(
     }
     for (i, lane) in lanes.iter().enumerate() {
         if lane.track != 0 {
+            for axis in Axis::ALL.into_iter().skip(2) {
+                if lane.depth & (1u8 << (axis as u8)) != 0 {
+                    tracks[slot[&lane.track]].emit(
+                        to - from,
+                        &[0xb0 | i as u8, axis.cc(), axis.initial() as u8],
+                    );
+                }
+            }
             if lane.expressive {
                 tracks[slot[&lane.track]].emit(to - from, &[0xd0 | i as u8, 0]);
                 tracks[slot[&lane.track]].emit(to - from, &[0xb0 | i as u8, 74, 64]);

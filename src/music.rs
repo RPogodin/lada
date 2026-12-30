@@ -455,7 +455,7 @@ impl Project {
             for n in &t.notes {
                 express += n.modulation.points();
                 if express > TOTAL_POINTS {
-                    return Err("В проекте больше 65 536 точек давления и яркости".into());
+                    return Err("В проекте больше 65 536 точек параметров нот".into());
                 }
                 n.modulation
                     .validate()

@@ -6,6 +6,9 @@ function commandActions() {
     ['steps', uiText('Деление октавы и строй'), 'EDO', tuningPanel, false, uiText('настройка ретюнинг tuning temperament')],
     ['keys', uiText('Лад и тоника'), '', scalePanel, false, uiText('ступени scale mos')],
     ['keys', uiText('Пять нот'), '', fivePanel, p.edo < 5, uiText('пентатоника простой режим five notes easy pentatonic')],
+    ['ribbon','Continuum Roll','6',toggleContinuum,false,'brush depth paint Z кисть глубина мазок холст'],
+    ['depth',uiText('Параметры мазков'),'',()=>{if(!ink.active)toggleContinuum();inkSettings();},false,'continuum sound snap settings'],
+    ['variations',uiText('Помощники для мазков'),'',inkAssist,false,'continuum assist align'],
     [
       'variations',
       uiText('Варианты фразы'),

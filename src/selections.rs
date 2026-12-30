@@ -134,7 +134,7 @@ impl Selections {
 /// Extend only the note-vector fields. The public score format and editor's
 /// local RPC continue to accept ordinary arrays, without a session handle.
 pub fn annotate(schema: &mut Value) {
-    let handle = json!({"type":"string","pattern":"^sel_[0-9a-f]{32}$","description":"selection_id from studio, same session and revision"});
+    let handle = json!({"type":"string","pattern":"^sel_[0-9a-f]{32}$","description":"studio.selection_id, same revision"});
     if schema.pointer("/$defs/Edit/oneOf").is_some() {
         // More than a dozen operations share these two schemas. Preserve
         // the generated array types (including nullable) and hoist only

@@ -2,6 +2,7 @@
 //! The Y axis uses one fixed reference even if an edit changes EDO or A4.
 use crate::{
     Result,
+    modulation::Axis,
     music::{Note, PPQ, Project, Track, bend_at},
 };
 use serde_json::{Value, json};
@@ -38,7 +39,8 @@ impl Canvas {
         if start >= stop {
             return;
         }
-        for v in y.max(0)..(y + h).min(H) {
+        let height = (self.0.len() / (W as usize * 3)) as i32;
+        for v in y.max(0)..(y + h).min(height) {
             let row = &mut self.0[((v * W + start) * 3) as usize..((v * W + stop) * 3) as usize];
             row.as_chunks_mut::<3>().0.fill(color);
         }
@@ -76,7 +78,8 @@ impl Canvas {
     fn png(self) -> Result<Vec<u8>> {
         let mut data = vec![];
         {
-            let mut enc = png::Encoder::new(&mut data, W as u32, H as u32);
+            let height = (self.0.len() / (W as usize * 3)) as u32;
+            let mut enc = png::Encoder::new(&mut data, W as u32, height);
             enc.set_depth(png::BitDepth::Eight);
             enc.set_color(png::ColorType::Rgb);
             enc.set_compression(png::Compression::Fast);
@@ -336,6 +339,97 @@ impl Axes {
     }
 }
 
+// A separate orthographic projection keeps absolute ticks aligned across both
+// panels, even for agents which read only the structured numeric result.
+fn depth_lane(
+    canvas: &mut Canvas,
+    axes: &Axes,
+    view: Window,
+    axis: Axis,
+    base: Option<&Project>,
+    p: &Project,
+) -> Value {
+    const TOP_Z: i32 = H + 16;
+    const BOTTOM_Z: i32 = TOP_Z + 127;
+    canvas.0.resize((W * (H + 160) * 3) as usize, 0);
+    canvas.rect(0, H, W, 160, [24, 26, 31]);
+    canvas.rect(LEFT, TOP_Z, RIGHT - LEFT, 128, [29, 32, 38]);
+    for value in [0, 32, 64, 96, 127] {
+        let y = BOTTOM_Z - value;
+        let tint = if value as f64 == axis.initial() {
+            PALETTE[0]
+        } else {
+            [157, 165, 180]
+        };
+        let name = value.to_string();
+        canvas.number(LEFT - 12 - name.len() as i32 * 14, y - 7, &name, tint);
+        canvas.rect(LEFT, y, RIGHT - LEFT, 1, [51, 55, 64]);
+    }
+    let mut details = vec![];
+    let mut count = 0usize;
+    let mut prior_count = 0usize;
+    for (prior, project) in base.into_iter().map(|b| (true, b)).chain([(false, p)]) {
+        for t in &project.tracks {
+            for n in &t.notes {
+                let curve = axis.read(&n.modulation);
+                if curve.is_empty() || !view.includes(t, n) {
+                    continue;
+                }
+                let color = if prior {
+                    OLD
+                } else {
+                    PALETTE[t.color as usize]
+                };
+                let begin = f64::from(view.from.max(n.start));
+                let end = f64::from(view.to.min(n.end()));
+                let at = |tick| {
+                    axis.value(
+                        &n.modulation,
+                        (tick - f64::from(n.start)) / f64::from(n.duration),
+                    )
+                };
+                let mut points = vec![(begin, at(begin))];
+                for b in curve {
+                    let tick = f64::from(n.start) + b.at * f64::from(n.duration);
+                    if tick > begin && tick < end {
+                        points.push((tick, b.value));
+                    }
+                }
+                points.push((end, at(end)));
+                for pair in points.windows(2) {
+                    let (l, r) = (axes.x(pair[0].0), axes.x(pair[1].0));
+                    let steps = (r - l).max(1);
+                    let mut y = BOTTOM_Z - pair[0].1.round() as i32;
+                    for k in 0..steps {
+                        let value = pair[0].1
+                            + (pair[1].1 - pair[0].1) * f64::from(k + 1) / f64::from(steps);
+                        let next = BOTTOM_Z - value.round() as i32;
+                        if !prior || ((l + k) / 7) % 2 == 0 {
+                            canvas.rect(l + k, y.min(next) - 1, 1, (next - y).abs() + 3, color);
+                        }
+                        y = next;
+                    }
+                }
+                if prior {
+                    prior_count += 1;
+                    continue;
+                }
+                count += 1;
+                if details.len() < 16 {
+                    let data: Vec<_> = points
+                        .into_iter()
+                        .map(|(t, v)| [rounded(t), rounded(v)])
+                        .collect();
+                    details.push(json!({"track":t.id,"id":n.id,"points":data}));
+                }
+            }
+        }
+    }
+    json!({"axis":axis,"neutral":axis.initial(),"top":TOP_Z,"bottom":BOTTOM_Z,"range":[0,127],
+        "curves_in_view":count,"prior_curves_in_view":prior_count,"curves":details,
+        "legend":"Lower panel. Explicit curves, clipped to view. Dashed coral for comparison. First 16 current curves as [absolute tick, value]."})
+}
+
 fn by_id(p: &Project) -> HashMap<u32, (&Track, &Note)> {
     p.tracks
         .iter()
@@ -376,6 +470,17 @@ pub fn render(
     track: Option<u32>,
     from: u32,
     to: u32,
+) -> Result<(Value, Vec<u8>)> {
+    render_axis(base, p, track, from, to, None)
+}
+
+pub fn render_axis(
+    base: Option<&Project>,
+    p: &Project,
+    track: Option<u32>,
+    from: u32,
+    to: u32,
+    axis: Option<Axis>,
 ) -> Result<(Value, Vec<u8>)> {
     p.validate()?;
     if let Some(b) = base {
@@ -500,6 +605,10 @@ pub fn render(
     });
     if base.is_some() {
         body["pitch_changes_in_view"] = pitches.report();
+    }
+    if let Some(axis) = axis {
+        body["depth"] = depth_lane(&mut canvas, &axes, view, axis, base, p);
+        body["axes"]["height"] = json!(H + 160);
     }
     Ok((body, canvas.png()?))
 }

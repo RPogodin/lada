@@ -96,6 +96,12 @@ python3 -I scripts/package-release.py
 
 Look under `dist/releases/vX.Y.Z/` for the Universal app and plug-in archives, editable examples, listening edition, offline guides, changelog, source commit and SHA-256 checksums. The command checks the signatures, exercises the VST3 validator and test host, runs the release checks and verifies the archives before moving them into place. It leaves existing releases alone. Run `shasum -a 256 -c SHA256SUMS.txt` inside the version directory to verify a copy. Publication is a separate step.
 
+## Keep both rolls in sync
+
+Every current and future score feature must be available in the step roll and Continuum Roll. Keep a single Rust score and shared commands. A projection change must preserve IDs, pitches, envelopes, selection, transport, revision and undo. Retain all seven sound curves when a command changes only time or pitch. Explicitly document any external instrument limits.
+
+Check both views in standalone Lada and Lada Roll VST3, in English and Russian. Exercise keyboard entry as well as dragging, a compact window and reduced motion. Provide an equivalent operation for MCP clients using score coordinates. A client must be able to inspect, preview and propose the result without operating a GUI. Check the two views against the same saved score and include at least one regression test for each new behavior.
+
 ## Source layout
 
 | Directory | Responsibility |

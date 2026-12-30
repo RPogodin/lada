@@ -198,6 +198,7 @@ fn inflection(part: usize, bar: u32, length: u32) -> Modulation {
                     (1., 0.),
                 ]),
                 slide: points(&[(0., 44.), (0.12, 66.), (turn, 78.), (0.85, 59.), (1., 36.)]),
+                ..Default::default()
             }
         }
         // Open the bell attack on the longer notes of the refrain.
@@ -208,6 +209,7 @@ fn inflection(part: usize, bar: u32, length: u32) -> Modulation {
             Modulation {
                 pressure: points(&[(0., 0.), (0.25, 12.), (0.7, 5.), (1., 0.)]),
                 slide: points(&[(0., 68.), (0.08, 80.), (0.38, 65.), (1., 45.)]),
+                ..Default::default()
             }
         }
         _ => Modulation::default(),

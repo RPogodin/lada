@@ -1,0 +1,242 @@
+/* Continuum shares the editor chrome. Only opening it costs vertical space. */
+#editor.inkOpen {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#editor.inkOpen.hasIntervals {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+#inkToggle {
+  font-weight: 550;
+  gap: 6px;
+  padding: 0 10px;
+}
+#inkToggle.on,
+#inkTime.on {
+  color: var(--green);
+  background: #30453f;
+}
+#inkBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  min-width: 0;
+  background: #202529;
+  border-bottom: 1px solid #384449;
+}
+#inkBar button,
+#inkBar select {
+  font-size: 12px;
+  min-height: 28px;
+  height: 28px;
+  min-width: 28px;
+}
+#inkBar select {
+  padding: 0 6px;
+  border-color: transparent;
+  background-color: transparent;
+}
+#inkBar select:hover,
+#inkBar button:hover {
+  background-color: #374244;
+}
+#inkBar button {
+  width: 29px;
+  padding: 0;
+  flex-shrink: 0;
+}
+#inkBar #inkAssist {
+  width: auto;
+  padding: 0 9px;
+  gap: 6px;
+}
+#inkReadout {
+  color: var(--dim);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 6px;
+}
+#inkBar .inkGroup,
+#inkScope {
+  display: flex;
+  align-items: center;
+  border: 1px solid #3c464a;
+  border-radius: 6px;
+  background: #1a1e23;
+}
+#inkBar .inkGroup select + select {
+  border-left: 1px solid #3c464a;
+  border-radius: 0 6px 6px 0;
+}
+#inkBar .inkParameter {
+  padding-left: 9px;
+  color: #b9c9c7;
+  margin-left: 4px;
+}
+#inkBar .inkParameter i {
+  display: flex;
+}
+#inkBar.inkRaised .inkParameter,
+#inkBar.inkRaised #inkAxis {
+  color: var(--green);
+  background: #21332f;
+}
+#inkBar.inkRaised .inkParameter {
+  border-color: #466359;
+}
+#inkBar select.inactive {
+  color: var(--muted);
+}
+#inkAxis {
+  width: 115px;
+}
+#inkBar #inkScope {
+  background: #242d2f;
+  border: 1px solid #3c464a;
+  color: var(--text);
+}
+#inkBar .inkCamera select {
+  font-family: var(--mono);
+}
+#inkBar #inkFlat {
+  color: var(--green);
+  width: 26px;
+}
+.inkPrefs {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 37% 1fr;
+  gap: 10px 12px;
+}
+.inkPrefs select {
+  max-width: 100%;
+}
+.inkCoords {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#inkPair {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--green);
+}
+#inkBar :focus-visible,
+#inkToggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+#editor.inkOpen #roll:focus-visible {
+  outline: 1px solid #78c8aa77;
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #inkBar button,
+  #inkToggle {
+    transition: none;
+  }
+}
+#inkParam {
+  height: 175px;
+  font-size: 13px;
+  width: 100%;
+  padding: 5px;
+}
+#inkParam option {
+  padding: 4px;
+}
+#playLights i.inkLight {
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 4px #87e3bf55,
+    0 0 12px #fff9;
+}
+#curveOther {
+  width: 108px;
+  min-width: 0;
+  height: 30px;
+  font-size: 12px;
+}
+#curveOther.on {
+  color: var(--green);
+  border-color: #637b72;
+}
+#curveTabs {
+  flex-wrap: wrap;
+}
+@media (max-width: 1300px) {
+  #inkToggle span {
+    display: none;
+  }
+  #inkToggle {
+    width: 32px;
+    min-width: 29px;
+    padding: 0;
+  }
+}
+@media (max-width: 1160px) {
+  #inkBar {
+    gap: 2px;
+    padding: 4px 7px;
+  }
+  #inkReadout {
+    display: none;
+  }
+}
+@media (max-width: 1040px) {
+  #inkBar #inkAssist span,
+  .inkParameter i {
+    display: none;
+  }
+  #inkBar #inkAssist {
+    padding: 0;
+    width: 28px;
+  }
+  #inkBar .inkParameter {
+    padding-left: 2px;
+    margin-left: 0;
+  }
+  #inkBar .inkParameter i {
+    display: none;
+  }
+  #inkBar select {
+    padding: 0 3px;
+  }
+  #inkAxis {
+    width: 106px;
+  }
+}
+@media (max-width: 950px) {
+  #inkBar {
+    gap: 1px;
+    padding: 3px 4px;
+  }
+  #inkBar button {
+    min-width: 25px;
+    width: 25px;
+  }
+  .toolbar #inkToggle {
+    width: 26px;
+    min-width: 26px;
+  }
+  #inkPitch,
+  #inkNib {
+    max-width: 98px;
+  }
+  .toolbar #scale {
+    max-width: 77px;
+  }
+}
+@media (max-height: 610px) {
+  #inkBar {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+}

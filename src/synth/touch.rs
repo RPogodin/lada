@@ -1,12 +1,12 @@
-//! Two independent expressive controls per note. The renderer prepares one
-//! shared, contiguous table before playback. Voices carry only cursor indices
-//! and the two filter memories. The neutral path is bit-identical.
+//! The renderer prepares one contiguous control table before playback.
+//! No curve lookup, locks or allocation in the mixer.
 use super::{Clock, Note, RATE};
+use crate::modulation::{Axis, dsp};
 pub(super) type Pair = [f32; 2];
 
 pub(super) struct Key {
     age: u64,
-    values: Pair,
+    values: dsp::Values,
 }
 
 fn normal(pressure: f64, slide: f64) -> Pair {
@@ -21,11 +21,13 @@ pub(super) fn prepare(
 ) -> (usize, usize) {
     let m = &n.modulation;
     let first = table.len();
-    if m.is_empty() {
+    if !m.has_controls() {
         return (first, first);
     }
     let mut keys = vec![0.];
-    keys.extend(m.pressure.iter().chain(&m.slide).map(|p| p.at));
+    for axis in Axis::ALL {
+        keys.extend(axis.read(m).iter().map(|p| p.at));
+    }
     let last = keys.iter().copied().fold(0., f64::max);
     for tick in clock.inside(n.start, n.end()) {
         let phase = (tick - n.start) as f64 / n.duration as f64;
@@ -38,10 +40,9 @@ pub(super) fn prepare(
     for phase in keys {
         let tick = n.start as f64 + phase * n.duration as f64;
         let age = (clock.seconds_at(tick) * RATE as f64).round() as u64 - first_frame;
-        let [p, s] = m.at(phase);
         let key = Key {
             age,
-            values: normal(p, s),
+            values: dsp::values(m, phase),
         };
         if table.len() > first && table.last().unwrap().age == age {
             *table.last_mut().unwrap() = key;
@@ -82,7 +83,7 @@ impl Live {
 pub(super) struct State {
     cursor: usize,
     end: usize,
-    low: Pair,
+    processor: dsp::Processor,
 }
 impl State {
     pub fn new((first, end): (usize, usize), table: &[Key], age: u64) -> Self {
@@ -93,11 +94,11 @@ impl State {
         Self {
             cursor,
             end,
-            low: [0.; 2],
+            processor: dsp::Processor::default(),
         }
     }
     #[inline]
-    fn read(&mut self, table: &[Key], age: u64) -> Pair {
+    fn read(&mut self, table: &[Key], age: u64) -> dsp::Values {
         while self.cursor + 1 < self.end && table[self.cursor + 1].age <= age {
             self.cursor += 1;
         }
@@ -107,26 +108,22 @@ impl State {
         }
         let b = &table[self.cursor + 1];
         let f = (age - a.age) as f32 / (b.age - a.age) as f32;
-        [
-            a.values[0] + (b.values[0] - a.values[0]) * f,
-            a.values[1] + (b.values[1] - a.values[1]) * f,
-        ]
+        std::array::from_fn(|i| a.values[i] + (b.values[i] - a.values[i]) * f)
     }
 
     #[inline]
-    pub fn apply(&mut self, table: &[Key], age: u64, live: Option<Pair>, mut sample: Pair) -> Pair {
-        let [pressure, slide] = match live {
-            Some(t) => t,
-            None if self.cursor < self.end => self.read(table, age),
-            None => return sample,
+    pub fn apply(&mut self, table: &[Key], age: u64, live: Option<Pair>, sample: Pair) -> Pair {
+        let mut values = if self.cursor < self.end {
+            self.read(table, age)
+        } else if live.is_some() {
+            dsp::UNITY
+        } else {
+            return sample;
         };
-        // Pressure lifts the amplitude by up to 75%. A complementary
-        // low-pass/high-pass pair changes color on synth and sampled voices.
-        let tilt = if slide < 0. { slide } else { slide * 1.6 };
-        for (x, lp) in sample.iter_mut().zip(&mut self.low) {
-            *lp += 0.15 * (*x - *lp);
-            *x = (*x + (*x - *lp) * tilt) * (1. + 0.75 * pressure);
+        if let Some([p, s]) = live {
+            values[0] = p;
+            values[1] = s;
         }
-        sample
+        self.processor.run(sample, values, 1.)
     }
 }

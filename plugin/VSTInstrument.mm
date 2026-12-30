@@ -147,7 +147,7 @@ struct Vst final : Hosted {
     ProcessContext context{};
     std::vector<AudioBusBuffers> ins, outs;
     std::vector<float *> ptrs;
-    std::array<std::array<std::atomic<ParamID>, 4>, 16> mapping{};
+    std::array<std::array<std::atomic<ParamID>, 9>, 16> mapping{};
     std::atomic<int> unavailable{-1};
     std::atomic<bool> shared{false};
     std::array<std::atomic<bool>, 16> duplicates{};
@@ -202,11 +202,31 @@ struct Vst final : Hosted {
         attached = false;
         Hosted::close();
     }
+    NSArray *targets() const override {
+        if (!controller || !initialized)
+            return @[];
+        NSMutableArray *out = [NSMutableArray array];
+        const auto count = std::min<int32>(controller->getParameterCount(), 32768);
+        for (int32 i = 0; i < count; ++i) {
+            ParameterInfo p{};
+            if (controller->getParameterInfo(i, p) != kResultOk || p.id == kNoParamId ||
+                !(p.flags & ParameterInfo::kCanAutomate) ||
+                (p.flags & (ParameterInfo::kIsReadOnly | ParameterInfo::kIsProgramChange | ParameterInfo::kIsBypass)))
+                continue;
+            size_t len = 0;
+            while (len < 128 && p.title[len])
+                ++len;
+            NSString *name = [NSString stringWithCharacters:reinterpret_cast<const unichar *>(p.title) length:len];
+            if (name.length)
+                [out addObject:@{@"id" : @(p.id), @"name" : name}];
+        }
+        return out;
+    }
     void refreshMap() {
         FUnknownPtr<IMidiMapping> m(controller.get());
-        constexpr CtrlNumber codes[] = {kPitchBend, kAfterTouch, 74, 123};
+        constexpr CtrlNumber codes[] = {kPitchBend, kAfterTouch, 74, 123, 11, 80, 81, 82, 83};
         for (int ch = 0; ch < 16; ch++) {
-            for (int i = 0; i < 4; i++) {
+            for (size_t i = 0; i < mapping[ch].size(); i++) {
                 ParamID id = kNoParamId;
                 if (!m || m->getMidiControllerAssignment(0, ch, codes[i], id) != kResultOk)
                     id = kNoParamId;
@@ -519,6 +539,12 @@ struct Vst final : Hosted {
             queue(mapping[ch][2], frame, y / 127.);
         else if ((status & 240) == 0xb0 && x == 123)
             queue(mapping[ch][3], frame, 1.);
+        else if ((status & 240) == 0xb0 && (x == 11 || (x >= 80 && x <= 83))) {
+            size_t i = x == 11 ? 0 : x - 79;
+            auto dest = links[i];
+            if (dest != -2)
+                queue(dest == -1 ? mapping[ch][i + 4].load() : ParamID(dest), frame, y / 127.);
+        }
     }
     void render(float *left, float *right, UInt32 n, bool mute) override {
         if (!initialized || n > capacity)

@@ -2,6 +2,10 @@
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 const icons = {
+  sliders:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z',
+  ribbon:'M2 14c5 0 5-9 10-9s3 13 10 13M2 18c6 0 6-10 10-10s3 13 10 13',
+  depth:'M4 13l8 4 8-4M4 17l8 4 8-4M4 9l8-5 8 5-8 4z',
+  snapX:'M4 4v16M20 4v16M8 12h8m-3-3 3 3-3 3',
   intervals: 'M3 5h7m4 0h7M3 12h3m4 0h11M3 19h12m4 0h2M12 3v4M8 10v4M17 17v4',
   pin: 'M15 3l6 6-2 2-1.5-.5-5 5 .5 2-2 2L4.5 13l2-2 2 .5 5-5L13 5z M8 16l-5 5',
   duplex: 'M2 8h19l-4-4M22 16H3l4 4',
@@ -268,6 +272,10 @@ window.ladaMenu = (name) => {
     fiveNotes: fivePanel,
     variations: () => variationPanel(),
     nextNote: nextNotePanel,
+    continuum: () => {
+      if (!ink.active) toggleContinuum();
+      roll.focus();
+    },
     instruments: instrumentPanel,
     presets: presetPanel,
     timbre: timbrePanel,
@@ -375,6 +383,7 @@ function updateSaveBadge() {
 function applyState(doc, externalChange = false) {
   if (doc.revision < revision) return;
   const old = p;
+  if (ink.active && drag?.ink && revision !== doc.revision) endDrag(null,true);
   if (externalChange) {
     generation++;
     if (!interruptTake()) toast(uiFragment(doc.by) + ' · ' + uiFragment(doc.label));
@@ -497,6 +506,7 @@ function selectionInfo() {
     x = $('#noteInfo');
   x.disabled = !n;
   showFiveButton();
+  if (ink.active) inkControls();
   x.title =
     (n
       ? uiText('Номера нот для MCP · ') +
@@ -512,7 +522,7 @@ function selectionInfo() {
   $('#varButton').hidden = !canVary(ns);
   on(
     '#bend',
-    ns.some((n) => n.bend?.length || n.modulation),
+    ns.some(hasExpression),
   );
   x.textContent =
     ns.length === 1
@@ -571,13 +581,14 @@ function updateHead() {
   $('#clock').textContent =
     pad(Math.floor(secs / 60)) + ':' + pad(Math.floor(secs % 60)) + '.' + (Math.floor(secs * 10) % 10);
   if (playing && leadUntil > performance.now()) displayLead(performance.now());
-  if (playing && follow && !drag && (tick < scrollXTick || xAt(tick) > W - 10)) {
+  if (playing && follow && !drag && (tick < scrollXTick || xAt(tick) > KEYS + viewWidth() - 1)) {
     scrollXTick = clamp(tick, 0, Math.max(0, tickTotal() - span));
     paint();
   }
   const x = xAt(tick);
-  illuminatePlayback(tick);
-  $('#playhead').hidden = x < KEYS - 1 || x > W - 7;
+  if (ink.active) inkPlayhead(tick);
+  else illuminatePlayback(tick);
+  $('#playhead').hidden = x < KEYS - 1 || x > KEYS + viewWidth()+2;
   $('#playhead').style.transform = 'translateX(' + Math.round(x) + 'px)';
 }
 async function transport(action, pos, details) {
@@ -642,6 +653,7 @@ async function poll() {
       piano: pianoView(),
       intervals: intervalView(),
       lane: lowerLane,
+      continuum: continuumView(),
       bpm: tempoClock().segment(estimated()).bpm,
       comparing,
       mixer: !!mixView,
@@ -704,6 +716,7 @@ function setTool(t) {
     hand: 'grab',
     contour: 'crosshair',
   }[tool];
+  if (ink.active) inkTool(t);
   if (t === 'contour') toast(uiText('Проведите линию слева направо · ⇧ для выделения'));
   paint();
 }
@@ -893,6 +906,7 @@ function bindApp() {
   bindKeyboard();
   on('#ghosts', ghosts);
   on('#follow', follow);
+  bindContinuum();
   setTool('draw');
 }
 async function boot() {

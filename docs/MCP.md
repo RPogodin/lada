@@ -135,7 +135,7 @@ For **Higher** in 24 EDO at tonic 0, the pair **Z X** maps to MIDI 60 and 62, st
 
 ## Worked example
 
-These nine objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.
+These ten objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.
 
 1. Save a checkpoint at the initial revision.
 
@@ -337,6 +337,31 @@ These nine objects are the **params** for successive `tools/call` requests. Run 
   }
 }
 ```
+
+## Continuum Roll for agents
+
+10. Continue the disposable example by drawing a stroke in the empty third bar. Bring it up in volume and brighten just the middle. Both sound edits apply to all strokes intersecting their range on track 1. This draft leaves revision 3 intact.
+
+```json
+{
+  "name": "edit",
+  "arguments": {
+    "revision": 3,
+    "dry_run": true,
+    "diagnose": true,
+    "edits": [
+      {"op":"stroke","track":1,"points":[[7680,0],[8160,53.75],[8640,50]],"tolerance":0},
+      {"op":"depth","track":1,"axis":"level","points":[[7680,45],[8000,127],[8640,72]]},
+      {"op":"depth","track":1,"axis":"high","points":[[7920,64],[8400,85]]}
+    ]
+  }
+}
+```
+
+- `stroke` takes 2–4,096 pairs of absolute ticks and cents from project A4 (−6,000 to +4,800). Ticks must increase. `tolerance` is the maximum simplification error in cents, default 0.5, range 0–25. The optional `fit_bass` adjusts the ends by at most 22 cents. New strokes use velocity 96 and `blend:true` for nearby unisons. Set `replace` to an existing note ID to keep its velocity and modulation unless overridden. A long bend can require adjoining notes. The first retains the ID. Read back the score before targeting a segment.
+- `depth` uses absolute ticks and values from 0 to 127. Specify one `axis` per edit. Neutral values are 127 for `level`, 64 for `low`, `high` and `slide`, and 0 for `compress`, `drive` and `pressure`. Supply `ids` for a stroke or selection. Omit them for the whole track at those ticks. A single point sets a handle, two or more replace the painted interval, and an empty array clears this axis on explicit IDs only. At a shared boundary a single point without IDs belongs to the new attack.
+- The underlying note stores `modulation` as arrays of `{at,value}` per axis, where `at` is a fraction of duration from 0 to 1. Allow up to 64 internal points plus endpoints per curve. A compact `score` lists these under `modulation_by_id`.
+- Use the returned `draft_id` and revision with `preview` and `piano_roll`. Add `"axis":"level"` to the latter for a plot and up to 16 visible curves in `depth.curves`, clipped to the requested tick window. Omit the axis for pitch only. In a linked desktop session, `studio.editor.view.continuum` reports pitch range, snap settings, scope and the active axis. To work with a DAW instance, transfer a **.lada** file. The desktop session does not control the DAW's plug-in window.
 
 ## Audio transport
 

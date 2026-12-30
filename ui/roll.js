@@ -91,7 +91,7 @@ function illuminatePlayback(tick) {
         topIndex,
         scrollXTick,
         span,
-        keysOpen,
+        keysOpen, ink.active,
         ...notes.map((n) => n.id),
       ].join('/')
     : '';
@@ -108,6 +108,11 @@ function illuminatePlayback(tick) {
       layer.append(el);
     };
     for (const n of notes) {
+      if(ink.active){
+        const el=document.createElement('i');
+        el.inkNote=n;el.className='inkLight';layer.append(el);lit.add(n.step);
+        continue;
+      }
       const y = yAt(n.step);
       if (Number.isFinite(y) && y >= TOP && y < BOTTOM) {
         if (!lit.has(n.step)) rect(0, y, KEYS - 1, rowHeight - 1, true);
@@ -192,11 +197,11 @@ function toggleDegree(step) {
   else scale.add(key);
   settings({ scale: [...scale].sort((a, b) => a - b) }, uiText('Ступени лада'));
 }
-const viewWidth = () => W - KEYS - 9;
+const viewWidth = () => Math.max(1,W - KEYS - 9 - (ink.active ? inkDX() : 0));
 const xAt = (tick) => KEYS + ((tick - scrollXTick) / span) * viewWidth();
 const tickAt = (x) => scrollXTick + ((x - KEYS) * span) / viewWidth();
-const yAt = (step) => TOP + (topIndex - indexes.get(step)) * rowHeight;
-const stepAt = (y) => rows[clamp(topIndex - Math.floor((y - TOP) / rowHeight), 0, rows.length - 1)];
+const yAt = (step) => ink.active ? inkY(stepCents(step))-rowHeight/2 : TOP + (topIndex - indexes.get(step)) * rowHeight;
+const stepAt = (y) => ink.active ? nearestRow(inkCents(y)) : rows[clamp(topIndex - Math.floor((y - TOP) / rowHeight), 0, rows.length - 1)];
 const noteWidth = (n) => Math.max(4, (n.duration / span) * viewWidth() - 1.6);
 const inScale = (step) => !p.scale.length || p.scale.includes(mod(step - p.tonic, p.edo));
 const fs = (size = 11) => size + 'px "SF Mono",Menlo,monospace';
@@ -208,6 +213,7 @@ function closestIndex(step) {
   return i > 0 && step - rows[i - 1] < rows[i] - step ? i - 1 : i;
 }
 function geometry() {
+  if(ink.active)return inkGeometry();
   const desired = H < 630 ? 76 : 100;
   BOTTOM = TOP + Math.max(1, Math.floor((END - desired - TOP) / rowHeight)) * rowHeight;
   VEL = END - BOTTOM;
@@ -267,6 +273,7 @@ function resizeRoll() {
   draw();
 }
 function focusNotes(all = false) {
+  if(ink.active)return inkFit(all);
   const n = selected.size ? selNotes() : current().notes;
   if (!n.length) {
     centerStep = 0;
@@ -292,12 +299,13 @@ function focusNotes(all = false) {
 }
 function zoom(factor, x = KEYS + viewWidth() / 2) {
   const where = tickAt(x);
-  span = clamp(span * factor, Math.min(2 * ppq, tickTotal()), tickTotal());
+  span = clamp(span * factor, Math.min(ink.active ? 24 : 2 * ppq, tickTotal()), tickTotal());
   scrollXTick = where - ((x - KEYS) / viewWidth()) * span;
   geometry();
   paint();
 }
 function panRows(delta, start = closestIndex(centerStep)) {
+  if(ink.active)ink.center+=delta*ink.range*.08;
   centerStep = rows[clamp(start + delta, 0, rows.length - 1)];
   geometry();
   paint();
@@ -350,107 +358,8 @@ function draw() {
   const heldSteps = new Set([...held.values()].map((v) => v.step));
   if (window.LADA_VST) for (const step of vstHeldSteps) heldSteps.add(step);
   if (keysOpen) illuminateBoard(heldSteps);
-  const baseKey = firstInputRow();
-  const ref = selNotes()[0]?.step ?? p.tonic;
-  const ratios = new Map();
-  for (const ratio of tune.ratios) {
-    const current = ratios.get(ratio.steps);
-    if (!current || Math.abs(ratio.error) < Math.abs(current.error)) ratios.set(ratio.steps, ratio);
-  }
-  crop(0, TOP, W, BOTTOM - TOP);
-  for (let r = 0; r <= pSteps(); r++) {
-    const s = rows[topIndex - r];
-    if (s === undefined) continue;
-    const y = TOP + r * rowHeight,
-      rel = mod(s - p.tonic, p.edo),
-      key = pitch(s);
-    const tonic = rel === 0,
-      anchor = mod(s, p.edo) === 0;
-    const highlight = inScale(s);
-    const guide = pianoMarks.get(rel),
-      custom = guide ? palette[guide.color] : null;
-    const nearby = localStep !== null && Math.abs(s - localStep) <= pianoPrefs.radius;
-    const mark = tonic || anchor || !!guide;
-    const plain = p.scale.length
-      ? !highlight
-      : keyboardMode === 'spelling'
-        ? !spelled(s).natural
-        : Math.abs(key.cents) > 20 || key.name.includes('♯');
-    box(0, y, W, rowHeight, tonic ? '#262e30' : plain ? '#1a1c21' : '#202329');
-    if (guide) box(KEYS, y, W - KEYS, rowHeight, custom + '0e');
-    if (s === hoverStep || heldSteps.has(s)) box(0, y, W, rowHeight, accent + '10');
-    box(0, y, KEYS, rowHeight, tonic ? '#344a44' : plain ? '#24272e' : '#333740');
-    if (guide) box(0, y, KEYS, rowHeight, custom + '1e');
-    if (heldSteps.has(s) || s === hoverStep) box(0, y, KEYS, rowHeight, accent + '24');
-    if (mark || (highlight && p.scale.length))
-      box(0, y + 1, 3, rowHeight - 2, custom || (tonic ? accent : '#798894'));
-    if (nearby) box(KEYS - 4, y, 3, rowHeight, s === localStep ? '#fac385' : '#fac38580');
-    box(0, y + rowHeight - 1, W, 1, tonic ? '#404e4c' : '#14161b');
-    const ink = custom || (mark ? accent : plain ? '#a1a8b4' : '#e0e3e7');
-    const mid = y + rowHeight / 2;
-    if (rowHeight >= 15 || mark || s % 2 === 0) {
-      const relStep = s - ref;
-      if (keyboardMode === 'ratio') {
-        const ratio = tune.preset ? null : ratios.get(mod(relStep, p.edo));
-        label(signed(relStep), 9, mid, ratio ? accent : ink, fs(rowHeight < 16 ? 10 : 11));
-        label(
-          ratio?.ratio || fmt(stepCents(s) - stepCents(s - relStep), 0) + '¢',
-          KEYS - 9,
-          mid,
-          ratio ? accent : '#b1b8c2',
-          fs(11),
-          'right',
-        );
-      } else if (keyboardMode === 'spelling') {
-        const k = spelled(s);
-        const both = k.flat && KEYS > 100;
-        label(signed(s), 9, mid, ink, fs(11), 'left', 35);
-        if (both) label(k.name, 49, mid, ink, fs(11), 'left', 27);
-        label(both ? k.flat : k.name, KEYS - 9, mid, ink, fs(11), 'right', both ? 27 : KEYS - 54);
-      } else if (keyboardMode === 'degree') {
-        label(signed(s), 8, mid, ink, fs(10));
-        const width = KEYS - 52;
-        const name = degreeName(s);
-        ctx.font = fs(11);
-        const font = ctx.measureText(name).width > width ? fs(9) : fs(11);
-        ctx.font = font;
-        ctx.fillStyle = ink;
-        ctx.textAlign = 'right';
-        ctx.fillText(name, KEYS - 8, mid, width);
-      } else if (keyboardMode === 'input') {
-        const index = fiveGuide ? inputRows.indexOf(s) : indexes.get(s);
-        const letter = keysOpen ? boardLetter(s) : 'ZXCVBNM,./QWERTYUIOP'[index - baseKey];
-        label(letter || '·', 12, mid, letter ? accent : ink, fs(11));
-        label(fmt(toHz(s), 1), KEYS - 9, mid, ink, fs(11), 'right');
-      } else if (KEYS > 100 && rowHeight >= 16) {
-        label(signed(s), 10, mid, ink, fs());
-        label(key.name, 52, mid, ink, fs());
-        label(key.cents ? signed(key.cents) : '·', KEYS - 9, mid, mark ? accent : '#9ca3af', fs(10), 'right');
-      } else {
-        label(signed(s), 10, mid, ink, fs(10));
-        label(key.name, KEYS - 9, mid, ink, fs(10), 'right');
-      }
-    }
-  }
-  ctx.restore();
-  const firstHeading = { ratio: uiText('Δ шаг'), input: uiText('Клав.') }[keyboardMode] || uiText('Шаг');
-  const secondHeading = {
-    spelling: gridName(),
-    pitch: KEYS > 100 ? uiText('Нота  ¢') : uiText('Нота'),
-    ratio: uiText('Дробь'),
-    input: uiText('Гц'),
-    degree: uiText('Метка'),
-  }[keyboardMode];
-  const headingFont = '11px -apple-system,sans-serif';
-  ctx.font = headingFont;
-  // At plug-in width a three-digit EDO can run into “Step”. Keep the
-  // pitch label legible and leave room for the drop-down indicator.
-  const fits = (name) =>
-    ctx.measureText(firstHeading).width + ctx.measureText(name + ' ▾').width + 26 <= KEYS;
-  const heading = keyboardMode === 'spelling' && !fits(secondHeading) ? uiText('Нота') : secondHeading;
-  const leftHeading = fits(heading) ? firstHeading : keyboardMode === 'ratio' ? 'Δ' : '';
-  label(leftHeading, 10, TOP / 2, '#c7cdd6', headingFont);
-  label(heading + ' ▾', KEYS - 8, TOP / 2, '#c7cdd6', headingFont, 'right');
+  if(ink.active) inkBackdrop(t,accent,heldSteps);
+  else drawStepRows(t,accent,heldSteps);
   laneHeader(accent);
   label(uiText('Обзор'), 12, END + 12, '#acb3be', '11px -apple-system,sans-serif');
   crop(KEYS, 0, viewWidth() + 1, END);
@@ -469,11 +378,12 @@ function draw() {
     box(l, 0, r - l, TOP, '#493724');
     box(l, 0, r - l, 3, '#ffca88');
   }
+  const gridTop=ink.active ? ink.showX ? TOP+inkDY() : BOTTOM : TOP;
   let unit = grid() === 1 ? 240 : grid();
   while ((unit * viewWidth()) / span < 6 && unit < ppq) unit *= 2;
   for (let tick = Math.floor(scrollXTick / unit) * unit; tick <= scrollXTick + span; tick += unit) {
     const x = Math.round(xAt(tick));
-    if (tick % ppq !== 0) box(x, TOP, 1, END - TOP, '#ffffff08');
+    if (tick % ppq !== 0) box(x, gridTop, 1, END - gridTop, '#ffffff08');
   }
   const pixels = (ppq * viewWidth()) / span;
   const rulerY = p.markers.length ? 28 : TOP / 2 + 2;
@@ -492,7 +402,7 @@ function draw() {
   for (let b = Math.floor(scrollXTick / ppq); b <= (scrollXTick + span) / ppq; b++) {
     const x = Math.round(xAt(b * ppq)),
       measure = b % p.beats_per_bar === 0;
-    if (measure || pixels > 9) box(x, TOP, 1, END - TOP, measure ? '#4a4e57' : '#353840');
+    if (measure || pixels > 9) box(x, gridTop, 1, END - gridTop, measure ? '#4a4e57' : '#353840');
     if (measure && (b / p.beats_per_bar) % skip === 0) {
       label(1 + b / p.beats_per_bar, x + 8, rulerY, '#e1e6ed', fs(12));
       box(x, TOP - 9, 1, 9, '#767e88');
@@ -513,43 +423,10 @@ function draw() {
   const mutedIDs = drafts ? new Set(drafts.map((n) => n.id)) : null;
   const visible = visibleNotes(t);
   const ns = drafts ? [...visible.filter((n) => !mutedIDs.has(n.id)), ...drafts] : visible;
-  crop(KEYS, TOP, viewWidth(), BOTTOM - TOP);
-  if (ghosts)
-    for (const other of p.tracks)
-      if (other !== t) for (const n of visibleNotes(other)) drawNote(n, other, true);
-  if (drag?.copy && drag.kind === 'move') for (const n of drag.ns) drawNote(n, t, true);
+  crop(KEYS, TOP, W-KEYS-9, BOTTOM - TOP);
   const dense = ns.length > viewWidth() / 3;
-  for (const n of ns) {
-    if (dense && (n.duration * viewWidth()) / span < 4) {
-      // The usual four-pixel mouse target would hide rests at overview zoom.
-      const y = yAt(n.step);
-      if (!Number.isFinite(y) || y + rowHeight < TOP || y >= BOTTOM) continue;
-      const x = Math.round(xAt(n.start)),
-        w = Math.max(1, Math.round(xAt(n.start + n.duration)) - x);
-      box(x, y + 2, w, rowHeight - 4, selected.has(n.id) ? accent : accent + 'a0');
-      if (selected.has(n.id)) box(x, y + 1, w, 1, '#ffffff');
-    } else drawNote(n, t, false);
-  }
-  if (armed) {
-    for (const n of recorded) drawNote(n, t, false, true);
-    for (const info of held.values())
-      if (info.record && info.track === trackID) {
-        for (const live of recordParts(info, false)) drawNote(live, t, false, true);
-      }
-  }
-  if (drag?.kind === 'marquee') {
-    const { x, y, x0, y0 } = drag;
-    box(x0, y0, x - x0, y - y0, '#87e3bf18');
-    ctx.strokeStyle = '#87e3bf';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x0, y0, x - x0, y - y0);
-  }
-  if (!dense && (tool === 'contour' || selected.size)) {
-    for (const n of ns)
-      if (n.bend?.length && (tool === 'contour' || selected.has(n.id)))
-        drawGesture(contourPoints(n), '#f8cb91');
-  }
-  if (drag?.kind === 'contour') drawGesture(drag.path, accent);
+  if(ink.active) inkScene(t,accent,ns,dense);
+  else drawStepNotes(t,accent,ns,dense);
   ctx.restore();
   crop(KEYS, BOTTOM + 1, viewWidth(), VEL - 1);
   if (lowerLane !== 'velocity') drawLane(accent);
@@ -566,8 +443,8 @@ function draw() {
   ctx.restore();
   box(KEYS - 1, 0, 1, H, '#454952');
   box(W - 9, TOP, 9, BOTTOM - TOP, '#15171a');
-  const thumb = Math.max(24, (BOTTOM - TOP) * Math.min(1, pSteps() / rows.length));
-  const pos = (rows.length - 1 - topIndex) / Math.max(1, rows.length - pSteps());
+  const thumb = Math.max(24, (BOTTOM - TOP) * Math.min(1, ink.active ? ink.range/10800 : pSteps() / rows.length));
+  const pos = ink.active ? (4800-ink.center-ink.range/2)/Math.max(1,10800-ink.range) : (rows.length - 1 - topIndex) / Math.max(1, rows.length - pSteps());
   box(W - 7, TOP + pos * (BOTTOM - TOP - thumb), 5, thumb, '#535965', 2);
   box(KEYS, END, W - KEYS, H - END, '#14161b');
   crop(KEYS, END, W - KEYS, H - END);
@@ -630,13 +507,13 @@ function drawNote(n, t, ghost, recording = false) {
         ? spelled(n.step).name
         : signed(n.step);
   const titleWidth = Math.max(29, Math.ceil(text.length * 6.1) + 11);
-  if ((n.bend?.length || n.modulation) && w > 8 && h > 5) {
+  if (hasExpression(n) && w > 8 && h > 5) {
     const offset = w > titleWidth + 28 && h > 13 ? titleWidth : 0;
     if (offset) label(text, x + 6, y + h / 2, '#152927', fs(10), 'left', offset - 7);
     if (n.modulation) {
       const l = x + offset + 3,
         span = w - offset - 7;
-      for (const axis of touchNames) {
+      for (const axis of depthNames) {
         const curve = n.modulation[axis];
         if (!curve?.length) continue;
         ctx.beginPath();
@@ -662,6 +539,7 @@ function point(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 function hit(x, y) {
+  if(ink.active)return inkInside(x,y) ? inkHits(x,y)[0]?.n : undefined;
   if (x < KEYS || y < TOP || y >= BOTTOM) return;
   const step = stepAt(y);
   return notesBetween(current(), tickAt(x - 8), tickAt(x + 1)).findLast(
@@ -811,10 +689,12 @@ function showRollHint(x, y, value, change = '') {
 }
 
 function moveDrag(e) {
+  if(drag?.ink)return inkMove(e);
   const pt = point(e),
     x = clamp(pt.x, 0, W),
     y = clamp(pt.y, 0, H);
   lastPoint = { x, y };
+  if(!drag && ink.active && inkHover(e,x,y))return;
   const d = drag;
   const oldHover = hoverStep;
   hoverStep = y >= TOP && y < BOTTOM ? stepAt(y) : null;
@@ -842,7 +722,8 @@ function moveDrag(e) {
       cursor = noteEdge(n, x) ? 'ew-resize' : 'move';
     if (intervalGuide.open) {
       updateIntervalInfo(x, y);
-      if (intervalGuide.listen && x >= KEYS && x < W - 9 && y >= TOP && y < BOTTOM) cursor = 'pointer';
+      if (ink.active && inkInside(x,y))return;
+    if (intervalGuide.listen && x >= KEYS && x < W - 9 && y >= TOP && y < BOTTOM) cursor = 'pointer';
     }
     roll.style.cursor = cursor;
     if (hoverStep !== null) {
@@ -884,6 +765,7 @@ function moveDrag(e) {
   if (d.kind === 'scroll') {
     const index = Math.round((1 - (y - TOP) / (BOTTOM - TOP)) * (rows.length - 1));
     centerStep = rows[clamp(index, 0, rows.length - 1)];
+    if(ink.active)ink.center=4800-(y-TOP)*10800/(BOTTOM-TOP);
     geometry();
   }
   const step = stepAt(clamp(y, TOP, BOTTOM - 1));
@@ -959,8 +841,7 @@ function previewMove(note, group) {
     if (n.id !== note.id && n.start === note.start) tones.push(n);
     if (tones.length > 16) break;
   }
-  const expressive = (n) => n.bend?.length || n.modulation;
-  if (tones.length <= 16 && !tones.some(expressive)) {
+  if (tones.length <= 16 && !tones.some(hasExpression)) {
     rpc('previewChord', {
       track: trackID,
       notes: tones.map(({ step, fine, velocity }) => ({ step, fine, velocity })),
@@ -975,12 +856,13 @@ function previewMove(note, group) {
     fine: note.fine,
     bend: auditionCurve(note, note.bend),
     modulation: auditionControls(note),
-    seconds: expressive(note) ? clamp(noteSeconds(note), 0.08, 4) : undefined,
+    seconds: hasExpression(note) ? clamp(noteSeconds(note), 0.08, 4) : undefined,
   });
 }
 
 function pointerDown(e) {
   if (drag || !p || e.button > 2) return;
+  if(ink.active && inkDown(e))return;
   e.preventDefault();
   roll.focus();
   roll.setPointerCapture(e.pointerId);
@@ -1125,6 +1007,7 @@ function pointerDown(e) {
   select([]);
 }
 function endDrag(e, cancel = false) {
+  if(drag?.ink)return finishInk(e,cancel);
   if (!drag) return;
   const d = drag;
   if (d.scrollFrame) cancelAnimationFrame(d.scrollFrame);
@@ -1181,6 +1064,7 @@ function bindRoll() {
     if (drag) endDrag(e, true);
   });
   roll.addEventListener('pointerleave', () => {
+    if(!drag)ink.hover=null;
     hoverStep = null;
     if (intervalGuide.open) updateIntervalInfo();
     $('#hover').textContent = '';
@@ -1206,6 +1090,7 @@ function bindRoll() {
     (e) => {
       e.preventDefault();
       if (drag) return;
+      if(ink.active)return inkWheel(e);
       const { x } = point(e);
       if (e.altKey) {
         heightBy(-Math.sign(e.deltaY) * 2);
@@ -1526,6 +1411,7 @@ function keyUp(e) {
 }
 function keyDown(e) {
   if (!p || e.defaultPrevented || inField() || e.target.matches?.('input,textarea,select')) return;
+  if(inkKeys(e))return;
   const modKey = e.metaKey || e.ctrlKey,
     code = e.code;
   const key = code.replace('Key', '');
@@ -1802,7 +1688,7 @@ function midiVoiceId() {
   // Avoid the touch, computer and vertical keyboard token ranges.
   const playing = new Set([...held.values()].map((v) => v.token));
   for (let i = 0; i < 2400; i++) {
-    const token = 6600 + (voiceSerial++ % 2400);
+    const token = 6600 + (voiceSerial++ % 2399);
     if (!playing.has(token)) return token;
   }
   return null;
@@ -1963,3 +1849,143 @@ window.ladaMidi = (status, key, velocity, when = performance.now()) => {
   preview(step, { token, velocity, seconds: 30, wheel, fine, touch });
   paint();
 };
+function drawStepRows(t,accent,heldSteps) {
+  const baseKey = firstInputRow();
+  const ref = selNotes()[0]?.step ?? p.tonic;
+  const ratios = new Map();
+  for (const ratio of tune.ratios) {
+    const current = ratios.get(ratio.steps);
+    if (!current || Math.abs(ratio.error) < Math.abs(current.error)) ratios.set(ratio.steps, ratio);
+  }
+  crop(0, TOP, W, BOTTOM - TOP);
+  for (let r = 0; r <= pSteps(); r++) {
+    const s = rows[topIndex - r];
+    if (s === undefined) continue;
+    const y = TOP + r * rowHeight,
+      rel = mod(s - p.tonic, p.edo),
+      key = pitch(s);
+    const tonic = rel === 0,
+      anchor = mod(s, p.edo) === 0;
+    const highlight = inScale(s);
+    const guide = pianoMarks.get(rel),
+      custom = guide ? palette[guide.color] : null;
+    const nearby = localStep !== null && Math.abs(s - localStep) <= pianoPrefs.radius;
+    const mark = tonic || anchor || !!guide;
+    const plain = p.scale.length
+      ? !highlight
+      : keyboardMode === 'spelling'
+        ? !spelled(s).natural
+        : Math.abs(key.cents) > 20 || key.name.includes('♯');
+    box(0, y, W, rowHeight, tonic ? '#262e30' : plain ? '#1a1c21' : '#202329');
+    if (guide) box(KEYS, y, W - KEYS, rowHeight, custom + '0e');
+    if (s === hoverStep || heldSteps.has(s)) box(0, y, W, rowHeight, accent + '10');
+    box(0, y, KEYS, rowHeight, tonic ? '#344a44' : plain ? '#24272e' : '#333740');
+    if (guide) box(0, y, KEYS, rowHeight, custom + '1e');
+    if (heldSteps.has(s) || s === hoverStep) box(0, y, KEYS, rowHeight, accent + '24');
+    if (mark || (highlight && p.scale.length))
+      box(0, y + 1, 3, rowHeight - 2, custom || (tonic ? accent : '#798894'));
+    if (nearby) box(KEYS - 4, y, 3, rowHeight, s === localStep ? '#fac385' : '#fac38580');
+    box(0, y + rowHeight - 1, W, 1, tonic ? '#404e4c' : '#14161b');
+    const ink = custom || (mark ? accent : plain ? '#a1a8b4' : '#e0e3e7');
+    const mid = y + rowHeight / 2;
+    if (rowHeight >= 15 || mark || s % 2 === 0) {
+      const relStep = s - ref;
+      if (keyboardMode === 'ratio') {
+        const ratio = tune.preset ? null : ratios.get(mod(relStep, p.edo));
+        label(signed(relStep), 9, mid, ratio ? accent : ink, fs(rowHeight < 16 ? 10 : 11));
+        label(
+          ratio?.ratio || fmt(stepCents(s) - stepCents(s - relStep), 0) + '¢',
+          KEYS - 9,
+          mid,
+          ratio ? accent : '#b1b8c2',
+          fs(11),
+          'right',
+        );
+      } else if (keyboardMode === 'spelling') {
+        const k = spelled(s);
+        const both = k.flat && KEYS > 100;
+        label(signed(s), 9, mid, ink, fs(11), 'left', 35);
+        if (both) label(k.name, 49, mid, ink, fs(11), 'left', 27);
+        label(both ? k.flat : k.name, KEYS - 9, mid, ink, fs(11), 'right', both ? 27 : KEYS - 54);
+      } else if (keyboardMode === 'degree') {
+        label(signed(s), 8, mid, ink, fs(10));
+        const width = KEYS - 52;
+        const name = degreeName(s);
+        ctx.font = fs(11);
+        const font = ctx.measureText(name).width > width ? fs(9) : fs(11);
+        ctx.font = font;
+        ctx.fillStyle = ink;
+        ctx.textAlign = 'right';
+        ctx.fillText(name, KEYS - 8, mid, width);
+      } else if (keyboardMode === 'input') {
+        const index = fiveGuide ? inputRows.indexOf(s) : indexes.get(s);
+        const letter = keysOpen ? boardLetter(s) : 'ZXCVBNM,./QWERTYUIOP'[index - baseKey];
+        label(letter || '·', 12, mid, letter ? accent : ink, fs(11));
+        label(fmt(toHz(s), 1), KEYS - 9, mid, ink, fs(11), 'right');
+      } else if (KEYS > 100 && rowHeight >= 16) {
+        label(signed(s), 10, mid, ink, fs());
+        label(key.name, 52, mid, ink, fs());
+        label(key.cents ? signed(key.cents) : '·', KEYS - 9, mid, mark ? accent : '#9ca3af', fs(10), 'right');
+      } else {
+        label(signed(s), 10, mid, ink, fs(10));
+        label(key.name, KEYS - 9, mid, ink, fs(10), 'right');
+      }
+    }
+  }
+  ctx.restore();
+  const firstHeading = { ratio: uiText('Δ шаг'), input: uiText('Клав.') }[keyboardMode] || uiText('Шаг');
+  const secondHeading = {
+    spelling: gridName(),
+    pitch: KEYS > 100 ? uiText('Нота  ¢') : uiText('Нота'),
+    ratio: uiText('Дробь'),
+    input: uiText('Гц'),
+    degree: uiText('Метка'),
+  }[keyboardMode];
+  const headingFont = '11px -apple-system,sans-serif';
+  ctx.font = headingFont;
+  // At plug-in width a three-digit EDO can run into “Step”. Keep the
+  // pitch label legible and leave room for the drop-down indicator.
+  const fits = (name) =>
+    ctx.measureText(firstHeading).width + ctx.measureText(name + ' ▾').width + 26 <= KEYS;
+  const heading = keyboardMode === 'spelling' && !fits(secondHeading) ? uiText('Нота') : secondHeading;
+  const leftHeading = fits(heading) ? firstHeading : keyboardMode === 'ratio' ? 'Δ' : '';
+  label(leftHeading, 10, TOP / 2, '#c7cdd6', headingFont);
+  label(heading + ' ▾', KEYS - 8, TOP / 2, '#c7cdd6', headingFont, 'right');
+}
+function drawStepNotes(t,accent,ns,dense) {
+  if (ghosts)
+    for (const other of p.tracks)
+      if (other !== t) for (const n of visibleNotes(other)) drawNote(n, other, true);
+  if (drag?.copy && drag.kind === 'move') for (const n of drag.ns) drawNote(n, t, true);
+  for (const n of ns) {
+    if (dense && (n.duration * viewWidth()) / span < 4) {
+      // The usual four-pixel mouse target would hide rests at overview zoom.
+      const y = yAt(n.step);
+      if (!Number.isFinite(y) || y + rowHeight < TOP || y >= BOTTOM) continue;
+      const x = Math.round(xAt(n.start)),
+        w = Math.max(1, Math.round(xAt(n.start + n.duration)) - x);
+      box(x, y + 2, w, rowHeight - 4, selected.has(n.id) ? accent : accent + 'a0');
+      if (selected.has(n.id)) box(x, y + 1, w, 1, '#ffffff');
+    } else drawNote(n, t, false);
+  }
+  if (armed) {
+    for (const n of recorded) drawNote(n, t, false, true);
+    for (const info of held.values())
+      if (info.record && info.track === trackID) {
+        for (const live of recordParts(info, false)) drawNote(live, t, false, true);
+      }
+  }
+  if (drag?.kind === 'marquee') {
+    const { x, y, x0, y0 } = drag;
+    box(x0, y0, x - x0, y - y0, '#87e3bf18');
+    ctx.strokeStyle = '#87e3bf';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, y0, x - x0, y - y0);
+  }
+  if (!dense && (tool === 'contour' || selected.size)) {
+    for (const n of ns)
+      if (n.bend?.length && (tool === 'contour' || selected.has(n.id)))
+        drawGesture(contourPoints(n), '#f8cb91');
+  }
+  if (drag?.kind === 'contour') drawGesture(drag.path, accent);
+}

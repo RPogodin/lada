@@ -77,6 +77,22 @@ Step input uses note-on and note-off events while the editor is open and both tr
 
 Use **MIDI panic** to release notes, reset bend and clear counters. If previews stop when the transport is idle, check **Smart disable** in the [FL Studio wrapper](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/wrapper.htm).
 
+## Route Continuum Roll to a synth
+
+Use the ribbon button beside the pencil or **6**. [Draw a stroke](EDITOR.md#continuum-roll), then choose **Parameter +**. For a first check with Omnisphere, use a sustained patch and a short slide within the configured bend range. Choose **Volume**, drag the bright edge down and listen. Press **Esc**. The fade keeps playing while you edit pitch.
+
+Click the plug beside the parameter to choose a destination for volume, bass EQ, treble EQ, compression or drive.
+
+| Destination | What the instrument receives |
+| --- | --- |
+| Stereo return | Lada applies the effect after the instrument. A single line follows its curve. Polyphonic parts share the average of active channel values. |
+| MIDI | Lada sends CC11, CC80, CC81, CC82 or CC83, respectively. Assign the controller in the synth. For independent voices choose **Channel per voice** and a receiver with independent channel responses. |
+| Named VST3 parameter | Choose a control exposed for automation by the hosted VST3. Type part of its name or its numeric ID. Values 0–127 span its normalized range. This control is shared by the instance. |
+
+Start quietly. Mapping volume to another control sends its full value of 127 when the curve is neutral. Each VST3 target can have one assignment. Some instruments expose only a few controls. An Audio Unit offers the stereo and MIDI paths. Pressure and brightness use channel pressure and CC74. Their sound depends on the patch and the receiver's controller mappings.
+
+The **.flp** saves the hosted instrument and its routing. A **.lada** file carries notes and curves between the two editors. The standalone synth processes each voice independently. A MIDI file carries controller values and pitch bends. For precise recall keep the project file.
+
 ## Edit a phrase
 
 Stop the host transport and select notes in Lada Roll. Click **Variations** beside **Listen**. Compare **Original** with a candidate through the current output. **In mix** includes the other Lada tracks routed through this plug-in instance. Other FL Studio channels stay stopped. Use **Apply** to keep a change or **Cancel** to return to the original.
