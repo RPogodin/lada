@@ -10,6 +10,29 @@ This installation of Omnisphere VST3 exposed eight eligible controls. The test a
 
 Reproduce with `scripts/test-roll-host.sh continuum-dls`, `continuum-omni-vst` and `continuum-omni` as separate runs on a Mac with those instruments installed. The native host tests do not exercise FL Studio's window management or shortcut handling.
 
+## Continuum in FL Studio 20
+
+On 30 December 2026 we tested the packaged 1.10.0 generator in FL Studio 20.0.5.91 on the Intel Mac. We checked which executable FL loaded. An MCP edit placed one sustained note on a 24 EDO track at 120 BPM. The note had three pitch plateaus and a short dip to zero volume on Z.
+
+```json
+[
+  {"op":"stroke","track":1,"velocity":106,"tolerance":0,"points":[[0,0],[720,0],[1720,50],[2600,50],[2840,24.25],[3760,24.25]]},
+  {"op":"depth","track":1,"axis":"level","points":[[0,127],[720,127],[960,0],[1590,0],[1840,127],[3760,127]]}
+]
+```
+
+Use these operations on an empty track with A4 set to 440 Hz, single-channel output and a matched ±2-semitone bend range. For Omnisphere VST3 keep Volume on the stereo return. We measured the left channel of the 48 kHz, 24-bit stereo WAVs in frames 5,400–15,799, 47,400–62,099 and 74,200–88,099. The table covers two test-tone renders and three Omnisphere renders of the same gesture.
+
+| Offset from A4 | Target Hz | Test tone Hz | Omnisphere VST3 Hz | Largest absolute error on this patch |
+| --- | ---: | ---: | ---: | ---: |
+| 0 cents | 440.000 | 440.000 | 439.634–440.423 | 1.664 cents |
+| +50 cents | 452.893 | 452.893 | 452.705–453.516 | 2.380 cents |
+| +24.25 cents | 446.207 | 446.207 | 445.971–446.772 | 2.191 cents |
+
+The level was zero in every sample measured from frame 27,100 through 36,999. All three pitched sections remained audible in each file. A different patch or receiver may respond differently.
+
+**Host exit issue.** FL Studio 20 intermittently crashed while closing a window after writing the WAV. The same stack overflow occurred with the previous 1.9.0 plug-in and with the stock Minimal/Empty template without Lada loaded. We reproduced the crash both by executing the host directly and on a repeat using macOS Launch Services with [Image-Line's folder export option](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/fformats_save_export.htm). A successful audio measurement does not establish a clean host exit. When testing batch export, check that the host closed normally as well as verifying the WAV. This test did not cover interactive editing inside FL Studio.
+
 ## FL Studio 20 with the 1.7 changes
 
 FL Studio 20.0.5.91 rendered four adjacent 24 EDO pitches from the internal score. The projects use saved Lada Roll states from the earlier compatibility run. We checked which executable FL loaded on each pass. The Intel test build had a temporary name in the system VST3 folder, leaving the installed release untouched.
