@@ -6,7 +6,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Added
 
-- Play **Z X C V B N** inside **Five notes** to try a phrase before drawing it. Use the number keys to change scales under the same fingers. The six on-screen keys also work with the mouse.
+- Play **Z X C V B N** in **Five notes**, then click a scale to hear the same rhythm at different pitches. The six keys also work with the mouse. **Insert** keeps the notes at the cursor. **Draw** keeps the scale for writing by hand.
 - **A/B** in **Phrase variations** alternates the original and a variation on each loop. The editor and Lada Roll show which version is playing. **Apply** keeps the chosen change even while you hear the original.
 - MCP clients can compare two drafts or a draft against the score with `compare_to`. `preview` returns one WAV with separate meters and an exact cue for B. `piano_roll` highlights changes from the same reference.
 

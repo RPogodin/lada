@@ -37,7 +37,9 @@ A [pooled analysis of 12 frequency discrimination studies](https://doi.org/10.10
 
 In [a recognition study with pianists](https://pubmed.ncbi.nlm.nih.gov/27027544/), participants learned melodies by playing or listening and later heard them with or without a changed pitch. Their responses to a pitch change depended on how they learned the melody. The experiment concerned familiar tonal expectations. It did not test a microtonal keyboard.
 
-**Five notes** lets you compare the same gesture before writing anything. A click plays the scale in order. A number key changes the scale silently so you can keep your own rhythm. The six keys follow the same fingering when you start drawing.
+**Five notes** lets you compare the same gesture before writing anything. A number key changes the scale silently. The six keys follow the same fingering when you start drawing.
+
+Two precedents for keeping a spontaneous idea are [Capture MIDI in Ableton Live](https://help.ableton.com/hc/en-us/articles/360000776450-Capture-MIDI) and [Dump score log in FL Studio](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/menu_tools.htm). Lada keeps button positions and timing inside this panel. That makes it possible to play a figure once and hear the same attacks and releases on another scale. The 16-keypress limit and two-second pause before the next idea are interface choices. No microphone or background MIDI history is involved.
 
 ## Why alternate versions?
 

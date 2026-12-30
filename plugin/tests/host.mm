@@ -609,6 +609,10 @@ static void test(NSString *which) {
                          "await rpc('vstInfo');return $('#fiveKeys .sounding').dataset.step==='7';")
                    boolValue], "a played key interrupts the scale");
         b.play(@"five-key", true, false, true, 1, 72.5);
+        check([js(b.web, @"$('[data-five=low]').click();await rpc('vstInfo');"
+                         "return !$('#fiveTake').hidden && $('#dialogError').hidden;") boolValue],
+              "replay the same button on a different scale");
+        b.play(@"five-replay", true, false, true, 1, 71.5);
         js(b.web, @"document.querySelector('#cancel').click();return true");
         check([js(b.web, @"await edit('Test third',[{op:'shift',track:1,ids:[4],steps:3}]);"
                           "select([4]);variationPanel(0);return !!document.querySelector('#varMix')") boolValue],

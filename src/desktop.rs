@@ -54,6 +54,7 @@ pub fn html() -> String {
                 include_str!("../ui/glide.js"),
                 include_str!("../ui/modulation.js"),
                 include_str!("../ui/piano.js"),
+                include_str!("../ui/five-take.js"),
                 include_str!("../ui/five.js"),
                 include_str!("../ui/variations.js"),
                 include_str!("../ui/typing.js"),
@@ -818,6 +819,7 @@ impl Desktop {
                 Ok(report)
             }
             "fiveNotes" => scale::choices(&self.doc, a, None),
+            "fiveTake" => scale::try_phrase(self, out, a),
             "scalePreview" => {
                 self.doc.check(rev()?)?;
                 let (p, len) = scale::preview(&self.doc.project, a)?;

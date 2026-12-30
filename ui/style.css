@@ -869,6 +869,32 @@ output {
 #fiveKeys .sounding span {
   color: inherit;
 }
+#fiveMemory {
+  display: grid;
+  align-items: center;
+  min-height: 34px;
+}
+#fiveReplay {
+  min-width: 116px;
+}
+#fiveContour {
+  position: relative;
+  flex: 1;
+  height: 32px;
+  overflow: hidden;
+}
+#fiveContour i {
+  position: absolute;
+  min-width: 2px;
+  height: 3px;
+  background: var(--green);
+  border-right: 1px solid var(--panel);
+}
+#fiveInsert {
+  color: var(--green);
+  border-color: #53947c;
+  font-variant-numeric: tabular-nums;
+}
 #fiveKeys button.sounding,
 #fiveChoices button[aria-pressed='true'] {
   background: #243932;

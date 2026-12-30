@@ -22,6 +22,13 @@ module.exports = async function checkFive(page) {
   await click('#fiveNotes');
   await click('[data-five="lift"]');
   assert.deepEqual(await keys(), [0, 7, 10, 14, 20, 24]);
+  // Give the screenshot a short, visible rhythm on the same live keys.
+  if (process.env.LADA_PICTURES) {
+    for (const key of ['z', 'c', 'v', 'z']) {
+      await page.keyboard.press(key, { delay: 125 });
+      await page.waitForTimeout(72);
+    }
+  }
   await page.keyboard.down('x');
   assert.deepEqual(await sounding(), [7]);
   if (process.env.LADA_PICTURES) {
@@ -47,7 +54,7 @@ module.exports = async function checkFive(page) {
   await page.waitForFunction(() => !$('#fiveKeys .sounding'));
   assert.deepEqual(await snapshot(), empty);
   if (en) assert.doesNotMatch(await page.innerText('#dialog'), /[а-яё]/i);
-  else assert.match(await page.innerText('#dialog'), /Карандаш/);
+  else assert.match(await page.innerText('#dialog'), /Мой мотив/);
   assert.equal(await page.locator('[aria-pressed=true][data-five]').getAttribute('data-five'), 'lift');
   assert.match(await page.locator('#modalName').innerText(), new RegExp(title + ' · 24 EDO'));
   await page.setViewportSize({ width: 840, height: 500 });
@@ -59,6 +66,10 @@ module.exports = async function checkFive(page) {
     true,
     'Guide fits the small plug-in viewport',
   );
+  await click('#fiveClear');
+  assert.equal(await page.locator('#fiveTake').isVisible(), false);
+  assert.equal(await page.locator('#fiveTip').isVisible(), true);
+  await page.keyboard.press('v');
   await click('#cancel');
   await idle();
   assert.deepEqual(await snapshot(), empty);
@@ -67,6 +78,7 @@ module.exports = async function checkFive(page) {
   await page.evaluate(() => toggleStepEntry());
   await click('#fiveNotes');
   await page.waitForSelector('#fiveKeys button');
+  assert.equal(await page.locator('#fiveTake').isVisible(), false);
   await page.keyboard.down('x');
   assert.deepEqual(await sounding(), [6]);
   await page.keyboard.press('Escape');
@@ -75,6 +87,72 @@ module.exports = async function checkFive(page) {
   assert.equal(await page.evaluate(() => stepEntry && !chord.length && !held.size), true);
   await page.evaluate(() => toggleStepEntry());
   assert.deepEqual(await snapshot(), empty);
+
+  // Play a chord and a single note. Audition two different scales,
+  // then carry exactly what was heard past the end of the last bar.
+  const before = await page.evaluate(async () => {
+    const score = p;
+    await transport('seek', tickTotal() - 10);
+    window.takeReplies = [];
+    window.normalRequest = rpc;
+    rpc = async (method, args) => {
+      const reply = await window.normalRequest(method, args);
+      if (method === 'fiveTake') window.takeReplies.push(reply);
+      return reply;
+    };
+    return score;
+  });
+  await click('#fiveNotes');
+  await page.waitForSelector('#fiveKeys button');
+  await page.keyboard.down('x');
+  await page.keyboard.press('n');
+  await page.keyboard.up('x');
+  await page.keyboard.press('v');
+  assert.equal(await page.locator('#fiveContour i').count(), 3);
+  await click('[data-five="low"]');
+  await page.waitForFunction(() => window.takeReplies.length === 1);
+  await page.keyboard.press('2');
+  await click('#fiveReplay');
+  await page.waitForFunction(() => window.takeReplies.length === 2);
+  const [low, high] = await page.evaluate(() => window.takeReplies.map((r) => r.edits.at(-1).notes));
+  assert.deepEqual(
+    low.map((n) => n.step),
+    [5, 24, 14],
+  );
+  assert.deepEqual(
+    high.map((n) => n.step),
+    [7, 24, 14],
+  );
+  const timing = (n) => [n.start, n.duration];
+  assert.deepEqual(low.map(timing), high.map(timing));
+  assert.equal(high[0].start, before.bars * before.beats_per_bar * 960 - 10);
+  assert.deepEqual(await snapshot(), empty);
+  await click('#fiveInsert');
+  await idle();
+  const after = await page.evaluate(() => {
+    rpc = window.normalRequest;
+    delete window.normalRequest;
+    delete window.takeReplies;
+    return { selected: [...selected], notes: current().notes, p, rev: revision };
+  });
+  assert.equal(after.rev, empty.rev + 1);
+  assert.equal(after.selected.length, 3);
+  assert.equal(after.p.bars, before.bars + 1);
+  assert.deepEqual(after.p.scale, before.scale);
+  assert.deepEqual(
+    after.notes
+      .sort((a, b) => a.id - b.id)
+      .map(({ step, start, duration, velocity }) => ({ step, start, duration, velocity })),
+    high,
+  );
+  await page.evaluate(async () => {
+    await historyStep(false);
+    await transport('seek', 0);
+    // Insertion zoomed to the last bar. Bring the first one back into
+    // view before testing the pencil on an existing note.
+    focusNotes(true);
+  });
+  assert.deepEqual(await page.evaluate(() => p), before);
   await page.setViewportSize(size);
 
   await page.evaluate(async () => {
@@ -171,6 +249,8 @@ module.exports = async function checkFive(page) {
   await click('#cancel');
   await idle();
   console.log(
-    'Five notes · ' + title + ' · try keys, switch scales, blur, step input, compact layout, root, pencil and undo',
+    'Five notes · ' +
+      title +
+      ' · keys, replay, insert, extend, undo, blur, step input, compact layout and pencil',
   );
 };

@@ -21,9 +21,11 @@ On an empty track, click **Five notes** at the bottom of the window. In an exist
 
 Try **24 EDO** with root **A4**. Click **Base** and **Higher** in turn. Listen to the second sound. It rises from 300 to 350 cents above the root while the other four notes stay still. **Lower** moves two pitches, to 250 and 950 cents. The numbers are distances from the root. The last mark at 1,200 repeats the root one octave up.
 
-Try the six keys at the bottom of the panel. Play **Z X C V B** from left to right and **N** to return to the root an octave higher. Tap **1**, play a rhythm on **Z** and **X**, then tap **2** and play it again. The numbers switch scales silently. Click a row to hear the scale. You can play with the mouse, too.
+Play the five pitches on **Z X C V B**. **N** repeats the root an octave higher. You can also click the keys. Try a short rhythm on **Z** and **X**, then click **Base** and **Higher** again. Each row now plays your phrase. Only the pitches change. Press **1**, **2** or **3** to switch silently, then **My phrase** to replay it.
 
-Nothing is recorded in this panel, even with step input enabled. Click **Draw** to keep the scale and the same fingering in the roll. Use **D** to enter notes one step at a time.
+- **Insert** adds the notes at the position shown. The project keeps its scale and all existing notes. If the phrase runs past the end, Lada adds whole bars. Press **⌘Z** to undo the insertion and any added bars together.
+- **Clear** brings back the ascending scales. A new key after two seconds of silence starts a fresh phrase. Waiting to choose a scale leaves your last phrase available. The panel remembers up to 16 attacks in 12 seconds and holds each key for up to 30 seconds. Closing it clears that history, even with step input on.
+- **Draw** keeps the scale and the same fingering in the roll. Use **D** to enter notes one step at a time.
 
 - New pencil strokes snap to the five rows in each octave. Occupied rows stay visible. You can still select, drag and resize those notes.
 - Press **F** to restore your usual grid. The scale and root stay in the score. **⌘Z** undoes a change to the scale. The drawing aid lasts for this session and leaves your saved keyboard layout intact.

@@ -81,6 +81,8 @@ Stop the host transport and select notes in Lada Roll. Click **Variations** besi
 
 Click **Five notes** on an empty track, or find it with **⌘K**. The five-note choices, the scale picker and Scala previews play through the selected output. With **Channel per track**, Lada uses the channel of the current track. Stop the host when comparing patches on a single channel so another note cannot compete for the same pitch bend. Close the picker to cancel the remaining notes.
 
+Play a rhythm on the six buttons in **Five notes**. Click each scale to replay it through your synth. **Insert** puts the notes in Lada Roll at the displayed cursor position, using the host tempo. The active FL pattern stays untouched. **Clear** lets you hear the ascending scales again.
+
 To compare a pitch on your patch, stop the DAW, select a note and open **Move notes** with **⌘K**. In 24 EDO, set **Steps** to 1. Alternate **Before** and **Shift** to hear 50 cents on the selected output. Close the dialog to keep the original. Slide, motif, counterline and harmony previews use the same route. The DAW sets the tempo. With **Follow FL Studio** selected, starting playback brings back the original part.
 
 Choose one of the 24 EDO buttons, enter 2–600 manually or choose an [unequal grid](tunings.md#unequal-grids). Click to add a note and drag its edges to resize it. Press **H** for pitch, pressure and brightness. **⇧Space** auditions the selection. If your DAW captures a shortcut, use the on-screen controls. Select EN or RU in the footer.

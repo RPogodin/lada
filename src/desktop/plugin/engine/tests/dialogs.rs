@@ -35,6 +35,28 @@ fn ask(c: &mut Control, method: &str, mut args: Value) -> crate::Result<Value> {
 }
 
 #[test]
+fn five_keys_keep_the_rhythm_on_a_muted_second_track_and_return_to_the_cursor() {
+    let (mut c, mut a) = setup();
+    c.desk.doc.project.tracks[1].mute = true;
+    c.publish();
+    block(&mut a.engine, 0., 128, false, 120., &[]);
+    let before = c.encode().unwrap();
+    let mut trial = json!({"track":2,"tonic":0,"choice":"lift","at":240,
+        "keys":[[1,0,125],[3,250,375]],"listen":true});
+    let reply = ask(&mut c, "fiveTake", trial.clone()).unwrap();
+    assert_eq!(reply["seconds"], 0.375);
+    let first = block(&mut a.engine, 0., 18100, false, 120., &[]);
+    assert_eq!(messages(&first, 0x90), [(0, 3, 73), (12000, 3, 76)]);
+    assert_eq!(messages(&first, 0x80), [(6000, 3, 73), (18000, 3, 76)]);
+    assert_eq!(c.editor.position(), 321);
+    trial["listen"] = false.into();
+    let silent = ask(&mut c, "fiveTake", trial).unwrap();
+    assert_eq!(silent["edits"], reply["edits"]);
+    assert!(messages(&block(&mut a.engine, 0., 128, false, 120., &[]), 0x90).is_empty());
+    assert_eq!(before, c.encode().unwrap());
+}
+
+#[test]
 fn a_queued_seek_parks_the_next_preview_but_a_later_seek_cancels_it() {
     let (mut c, mut a) = setup();
     let play = json!({"plan":{"track":1,"ids":[1],"steps":1}});

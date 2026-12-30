@@ -13,7 +13,7 @@ Lada runs on Intel and Apple Silicon Macs with macOS 13 or later. Unzip the app 
 
 ## Try a smaller keyboard
 
-Click **Five notes** at the bottom of an empty track or find it with **⌘K**. In 24 EDO, listen to **Base** and **Higher**. The second pitch moves up a quarter tone. Click **Draw** and play the five rows on **Z X C V B**. **F** brings the usual grid back.
+Click **Five notes** at the bottom of an empty track or find it with **⌘K**. In 24 EDO, play a short rhythm on **Z** and **X**. Click **Base** and **Higher**. The second pitch moves up a quarter tone. Choose **Insert** to keep the notes. To write the part by hand, choose **Draw** and use **Z X C V B**. **F** brings the usual grid back.
 
 ## Get help
 

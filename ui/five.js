@@ -64,15 +64,17 @@ function pencilStep(step) {
 
 // These six positions stay in the same order as the first laptop octave.
 // Route them as previews. No record or step-entry gesture should escape this panel.
-function tryFiveKeys(track, base, field, switchTo) {
+function tryFiveKeys(track, base, field, choice, switchTo) {
   const keys = $('#fiveKeys');
   const letters = [...'ZXCVBN'];
   const token = (slot) => 9830 + slot;
   const held = new Map();
   const voices = new Map();
+  const take = fiveTake(track, base, field, choice, stop);
   let running = false;
   const active = () => keys.isConnected && dialog.open;
   function stopScale() {
+    take.stop();
     if (running) rpc('off', { token: 9802 }).catch(fail);
     running = false;
   }
@@ -81,6 +83,7 @@ function tryFiveKeys(track, base, field, switchTo) {
     if (!voice) return;
     clearTimeout(voice.timer);
     voices.delete(slot);
+    take.end(voice.tap);
     voice.button.classList.remove('sounding');
     rpc('off', { token: token(slot) }).catch(fail);
   }
@@ -93,6 +96,7 @@ function tryFiveKeys(track, base, field, switchTo) {
     const slot = held.get(source);
     if (!held.delete(source) || [...held.values()].includes(slot)) return;
     const voice = voices.get(slot);
+    take.end(voice.tap);
     // Give even a quick mouse click time to sound in a running audio stream.
     const left = 120 - (performance.now() - voice.start);
     if (left > 0) voice.timer = setTimeout(() => off(slot), left);
@@ -100,14 +104,14 @@ function tryFiveKeys(track, base, field, switchTo) {
   }
   function press(slot, source) {
     const button = keys.children[slot];
-    if (!active() || !button || held.has(source)) return;
+    if (!active() || !button || held.has(source) || take.busy()) return;
     stopScale();
     const shared = [...held.values()].includes(slot);
     held.set(source, slot);
     if (shared) return;
     off(slot);
     button.classList.add('sounding');
-    voices.set(slot, { button, start: performance.now() });
+    voices.set(slot, { button, start: performance.now(), tap: take.begin(slot) });
     preview(+button.dataset.step, { track, token: token(slot), seconds: 30 });
   }
   function down(e) {
@@ -117,7 +121,7 @@ function tryFiveKeys(track, base, field, switchTo) {
     if (slot < 0 && !digit) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.repeat) return;
+    if (e.repeat || take.busy()) return;
     if (digit) switchTo(+digit[1] - 1);
     else press(slot, e.code);
   }
@@ -162,8 +166,11 @@ function tryFiveKeys(track, base, field, switchTo) {
   }
   return {
     draw,
+    stop,
     dispose,
+    busy: take.busy,
     scale(steps) {
+      if (take.hasKeys()) return take.replay();
       running = true;
       rpc('scalePreview', { revision: base, track, tonic: +field.value, scale: steps }).catch(fail);
     },
@@ -184,16 +191,25 @@ function fivePanel(root = p.tonic) {
       <span class="spacer"></span><button type="button" class="action" id="fiveAll">Все лады</button>
     </div>
     <div class="stack tight">
-      <small>Нажмите на строку, чтобы послушать. Цифры переключают лад.</small>
+      <small id="fiveHint">Нажмите на строку, чтобы послушать. Цифры переключают лад.</small>
       <div id="fiveChoices" role="group" aria-label="Сравнить на слух"></div>
-      <div id="fiveKeys" role="group" aria-label="Сыграть без записи"></div>
+      <div id="fiveKeys" role="group" aria-label="Сыграть мотив"></div>
     </div>
-    <p>Карандаш пишет в ладу. Готовые ноты сохранятся. F — вернуть сетку.</p>`,
+    <div id="fiveMemory">
+      <p id="fiveTip">Карандаш пишет в ладу. Готовые ноты сохранятся. F — вернуть сетку.</p>
+      <div id="fiveTake" class="row" hidden>
+        <button type="button" class="action" id="fiveReplay"></button>
+        <div id="fiveContour" aria-hidden="true"></div>
+        <button type="button" id="fiveClear" title="Забыть мотив и снова слушать гаммы">Очистить</button>
+        <button type="button" class="action" id="fiveInsert" title="Добавить ноты к курсору. Лад проекта сохранится."></button>
+      </div>
+    </div>`,
     async () => {
-      if (!choice) return false;
+      if (!choice || keys.busy()) return false;
       const tonic = +field.value,
         scale = choice.steps;
       const id = choice.id;
+      keys.stop();
       if (p.tonic !== tonic || p.scale.join() !== scale.join()) {
         await settings({ tonic, scale }, uiText('Пять нот'));
       }
@@ -217,13 +233,13 @@ function fivePanel(root = p.tonic) {
   const list = $('#fiveChoices');
   const submit = $('#form [type=submit]');
   function selectRow(i, play = false) {
-    if (!choices?.[i]) return;
+    if (!choices?.[i] || keys.busy()) return;
     choice = choices[i];
     for (const row of list.children) row.setAttribute('aria-pressed', row.dataset.five === choice.id);
     keys.draw(choice.steps);
     if (play) keys.scale(choice.steps);
   }
-  const keys = tryFiveKeys(track, base, field, selectRow);
+  const keys = tryFiveKeys(track, base, field, () => choice, selectRow);
   if (canVary()) {
     $('#fiveAll').insertAdjacentHTML(
       'beforebegin',
