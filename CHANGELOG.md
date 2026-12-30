@@ -4,6 +4,19 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-30
+
+### Added
+
+- **C to C** keeps the familiar octave on a standard MIDI controller in Lada and Lada Roll. Play five notes on C D E G A or seven on the white keys. Click the illustrated keys to hear the current tuning.
+- **Piano · C to C** puts the same fingering on two rows of a laptop keyboard. Press the key left of 1 to open the panel. Z and Q play roots an octave apart.
+- Lada Roll can enter chords from a controller in either live keys mode. Stop the host, enable **Step input** and release all keys to advance. Each chord is undoable.
+- Agents can request `tuning` with `octave: true` and `keyboard: {mode: "piano"}` to compare MIDI numbers, laptop keys and editor rows before suggesting a fingering.
+
+### Fixed
+
+- Notifications now appear above the performance keyboard so that recording prompts leave the keys visible.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added
@@ -33,6 +46,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/RPogodin/lada/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/RPogodin/lada/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/RPogodin/lada/releases/tag/v1.2.0

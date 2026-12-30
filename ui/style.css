@@ -15,6 +15,7 @@
   --green: #87e3bf;
   --red: #ff8c8c;
   --side: 260px;
+  --key-dock-height: 192px;
   --mono: 'SF Mono', Menlo, monospace;
   font:
     13px -apple-system,
@@ -635,6 +636,104 @@ output {
 #fiveOff {
   margin-right: auto;
 }
+#midiLimits {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr);
+  gap: 12px;
+}
+#midiHint,
+#lrModeText:has(+ #octavePanel:not([hidden])) {
+  color: var(--dim);
+}
+#octavePanel {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+#octavePanel .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#octaveShape {
+  color: var(--dim);
+  white-space: pre;
+}
+#octavePitch {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+#octaveKeys {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  background: var(--base);
+  height: 84px;
+  border-radius: 4px;
+}
+#octaveKeys button {
+  grid-row: 1;
+  margin: 0 1px;
+  border: 0;
+  border-radius: 2px 2px 5px 5px;
+  background: #e6eaed;
+  color: #24292c;
+  padding: 0 0 6px;
+  align-items: flex-end;
+  font-size: 13px;
+  font-weight: 600;
+}
+#octaveKeys button:first-child,
+#octaveKeys button:last-child {
+  background: var(--green);
+}
+#octaveKeys .repeat {
+  background: #858e98;
+  color: #17191d;
+}
+#octaveKeys .sharp {
+  z-index: 1;
+  margin: 0 16%;
+  height: 59%;
+  font-size: 12px;
+  border: 1px solid #13151a;
+  color: var(--text);
+  background: #2b3038;
+}
+#octaveKeys .sharp.repeat {
+  color: #a7afbb;
+  background: var(--base);
+}
+#octaveKeys button:focus-visible {
+  outline: 2px solid #317861;
+  outline-offset: -3px;
+  text-decoration: underline;
+}
+#octaveKeys button:hover:not(:disabled),
+#octaveKeys button:active:not(:disabled) {
+  background: #a9efd4;
+  color: #12392b;
+}
+#octaveKeys button:active:not(:disabled) {
+  background: #55c8a0;
+}
+@media (max-height: 660px) {
+  #octaveKeys {
+    height: 64px;
+  }
+  #dialog:has(#midiSource) {
+    max-height: 96dvh;
+  }
+  #dialog:has(#midiSource) .dialogHead {
+    min-height: 46px;
+    padding-block: 6px;
+  }
+  #dialogBody .stack:has(#midiSource, #octavePanel:not([hidden])) {
+    gap: 8px;
+  }
+  #dialogBody:has(#midiSource, #octavePanel:not([hidden])) {
+    padding-block: 10px;
+  }
+}
 .fiveHead select {
   min-width: 180px;
 }
@@ -884,6 +983,9 @@ footer button:not(#noteInfo) {
 }
 #toast.error {
   border-color: #9c5356;
+}
+body:has(#keyDock:not([hidden])) #toast {
+  bottom: calc(48px + var(--key-dock-height));
 }
 dialog {
   width: min(490px, 92vw);
@@ -1888,7 +1990,7 @@ pre {
   min-width: 0;
   display: grid;
   grid-template-columns: 162px minmax(0, 1fr);
-  height: 192px;
+  height: var(--key-dock-height);
   gap: 15px;
 }
 #keyControls {
@@ -1923,6 +2025,8 @@ pre {
   font: 12px var(--mono);
   color: var(--dim);
   padding: 0 2px;
+  overflow: hidden;
+  white-space: pre;
 }
 #keyShifts {
   display: grid;
@@ -2043,8 +2147,10 @@ pre {
   }
 }
 @media (max-height: 730px) {
+  body {
+    --key-dock-height: 156px;
+  }
   #keyDock {
-    height: 156px;
     padding: 8px 10px;
   }
   #keyControls select {
@@ -2052,6 +2158,74 @@ pre {
   }
   #keyBoard {
     gap: 3px;
+  }
+}
+
+#keyDock:has(.pianoKeys) #keyShifts {
+  grid-template-columns: 1fr 1.65fr 1fr;
+}
+#keyDock:has(.pianoKeys) #keyShifts [data-steps] {
+  display: none;
+}
+#keyBoard.pianoKeys {
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px 0;
+}
+#keyBoard.pianoKeys button {
+  flex-direction: row;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0 0 6px;
+  margin: 0 1px;
+  border: none;
+  border-radius: 2px 2px 5px 5px;
+  background: #e6eaed;
+  color: #24292c;
+}
+#keyBoard.pianoKeys button.rootKey {
+  background: var(--green);
+}
+#keyBoard.pianoKeys button.repeat {
+  background: #858e98;
+  color: #17191d;
+}
+#keyBoard.pianoKeys button.sharp {
+  z-index: 1;
+  align-self: start;
+  margin-inline: 14%;
+  height: 57%;
+  border: 1px solid #13151a;
+  background: #2b3038;
+  color: var(--text);
+}
+#keyBoard.pianoKeys button.sharp.repeat {
+  background: var(--base);
+  color: #a7afbb;
+}
+#keyBoard.pianoKeys button:hover:not(:disabled) {
+  background: #a9efd4;
+  color: #12392b;
+}
+#keyBoard.pianoKeys button.playingKey,
+#keyBoard.pianoKeys button.sounding {
+  background: #ffcd8b;
+  color: #241803;
+}
+#keyBoard.pianoKeys button:focus-visible {
+  outline: 2px solid #317861;
+  outline-offset: -3px;
+  text-decoration: underline;
+}
+@media (max-width: 1330px) {
+  #keyBoard.pianoKeys .sharp small {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  #keyBoard.pianoKeys small {
+    display: none;
   }
 }
 

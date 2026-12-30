@@ -136,6 +136,7 @@ impl Control {
         self.desk.doc = d;
         self.desk.modified = None;
         self.options = options;
+        self.editor.entry.listen(0);
         let _ = self.desk.player.silence();
         self.publish();
         Ok(())
@@ -170,17 +171,29 @@ impl Control {
             "vstOptions" => {
                 let o = parse::<Options>(a)?.check()?;
                 if o != self.options {
+                    self.editor.entry.listen(0);
                     self.options = o;
                     self.publish();
                 }
                 self.status()
             }
             "vstPanic" => {
+                self.editor.entry.listen(0);
                 self.editor.status.panic.store(true, Release);
                 let _ = self.desk.player.silence();
                 Value::Null
             }
             "vstInfo" => self.status(),
+            "vstStep" => {
+                let target = parse(&a["target"])?;
+                let track = if target == 0 {
+                    0
+                } else {
+                    self.preview_track(parse(&a["track"])?)?
+                };
+                self.editor.entry.listen_on(target, track);
+                Value::Null
+            }
             "finishExcerpt" => {
                 if self.excerpt.as_ref().is_some_and(|s| s["key"] == a["key"]) {
                     self.editor.finish_excerpt()?;
@@ -307,6 +320,31 @@ impl Control {
             }
             "poll" => {
                 let mut v = self.desk.command(req)?;
+                let target = if a["view"]["step_entry"] == true {
+                    parse::<Option<u32>>(&a["entry"])?.unwrap_or_default()
+                } else {
+                    0
+                };
+                let track = a["view"]["track"]
+                    .as_u64()
+                    .and_then(|id| u32::try_from(id).ok());
+                if target != 0
+                    && let Some(index) = track.and_then(|id| self.preview_track(id).ok())
+                {
+                    self.editor.entry.listen_on(target, index);
+                } else {
+                    self.editor.entry.listen(0);
+                }
+                // A poll can overtake the response to the preceding score edit.
+                // Keep those keys until this view has the up-to-date document.
+                if v.get("state").is_none()
+                    && let Some(batch) = self.editor.entry.drain()
+                {
+                    v["entry"] = json!(batch);
+                }
+                if target != 0 {
+                    v["held_steps"] = json!(self.editor.entry.held_steps().collect::<Vec<_>>());
+                }
                 let s = &self.editor.status;
                 if !self.desk.playing || s.follows.load(Relaxed) {
                     v["playing"] = json!(s.running.load(Acquire));
@@ -329,6 +367,7 @@ impl Control {
             self.publish()
         }
         if method == "boot" {
+            self.editor.entry.listen(0);
             result["plugin"] = self.status()
         }
         Ok(result)
@@ -439,6 +478,12 @@ unsafe extern "C" fn lr_rpc(
         *changed = rev != c.changed;
         cstr(reply.to_string())
     })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_cancel_entry(c: *mut Control) {
+    if let Some(control) = unsafe { c.as_mut() } {
+        control.editor.entry.listen(0);
+    }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn lr_save(c: *mut Control) -> *mut c_char {

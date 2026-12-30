@@ -448,6 +448,76 @@ fn ordinary_edits_do_not_interrupt_a_held_external_key() {
 }
 
 #[test]
+fn host_step_entry_routes_the_active_monitor_track_and_cancels_stale_notes() {
+    let mut p = project(vec![]);
+    p.tracks.push(Track::new(8, "Part 2".into(), 2));
+    p.next_track = 9;
+    let (mut ed, mut e) = pair(
+        p,
+        Options {
+            run: Run::Keys,
+            routing: Routing::Tracks,
+            first: 15,
+            ..Options::default()
+        },
+    );
+    ed.entry.listen_on(11, 1);
+    let a = block(&mut e, 0., 64, false, 120., &[input(3, 76, 108)]);
+    assert_eq!(messages(&a, 0x90), [(3, 15, 73)]);
+    assert!(ed.entry.drain().is_none());
+    assert_eq!(ed.entry.held_steps().collect::<Vec<_>>(), [7]);
+    ed.entry.listen_on(12, 0);
+    let b = block(
+        &mut e,
+        0.,
+        64,
+        false,
+        120.,
+        &[input(1, 76, 0), input(16, 69, 106), input(52, 69, 0)],
+    );
+    assert_eq!(messages(&b, 0x80), [(1, 15, 73), (52, 14, 69)]);
+    assert_eq!(messages(&b, 0x90), [(16, 14, 69)]);
+    assert_eq!(
+        serde_json::json!(ed.entry.drain())["chords"],
+        serde_json::json!([[[0, 106]]])
+    );
+    assert!(ed.entry.held_steps().next().is_none());
+}
+
+#[test]
+fn host_step_entry_listens_only_to_stopped_live_input() {
+    for mode in [Run::Song, Run::Gate, Run::Keys, Run::Octave] {
+        let mut p = project(vec![]);
+        p.scale = vec![0, 7, 10, 14, 20];
+        let (mut editor, mut e) = pair(
+            p,
+            Options {
+                run: mode,
+                ..Options::default()
+            },
+        );
+        let events = [input(1, 62, 96), input(9, 62, 0)];
+        block(&mut e, 0., 64, false, 120., &events);
+        editor.entry.listen(42);
+        block(&mut e, 0., 64, true, 120., &events);
+        assert!(editor.entry.drain().is_none());
+        editor.command(Command::Start(0)).unwrap();
+        block(&mut e, 0., 64, false, 120., &events);
+        assert!(editor.entry.drain().is_none());
+        editor.command(Command::Stop(0)).unwrap();
+        block(&mut e, 0., 64, false, 120., &events);
+        let batch = serde_json::json!(editor.entry.drain());
+        if matches!(mode, Run::Song | Run::Gate) {
+            assert!(batch.is_null());
+        } else {
+            assert_eq!(batch["target"], 42);
+            let expected = if mode == Run::Octave { -17 } else { -7 };
+            assert_eq!(batch["chords"], serde_json::json!([[[expected, 96]]]));
+        }
+    }
+}
+
+#[test]
 fn closing_a_phrase_only_stops_that_version_even_between_audio_blocks() {
     let p = project(vec![note(1, 0, 0, 1920)]);
     let mut alt = p.clone();
@@ -505,4 +575,90 @@ fn comparing_tunings_never_replaces_the_host_score() {
     assert_eq!(messages(&host, 144), [(0, 0, 69)]);
     assert!(ed.audition(&p, q, Options::default(), 960, 1200).is_err());
     assert_eq!(eng.plan.p.edo, 24);
+}
+
+#[test]
+fn live_octaves_ignore_host_position_and_pair_equal_pitches_by_note_id() {
+    let mut p = project(vec![note(1, 0, 0, 960)]);
+    p.scale = vec![0, 7, 10, 14, 20];
+    let o = Options {
+        run: Run::Octave,
+        routing: Routing::Voices,
+        ..Options::default()
+    };
+    let (mut ed, mut e) = pair(p.clone(), o);
+    let events = [
+        input(1, 60, 106),
+        input(3, 61, 78),
+        input(4, 62, 81),
+        input(9, 72, 112),
+        input(25, 61, 0),
+        input(51, 60, 0),
+    ];
+    let msgs = block(&mut e, 0., 64, true, 120., &events);
+    assert_eq!(
+        messages(&msgs, 0x90),
+        [(1, 0, 57), (3, 1, 57), (4, 2, 61), (9, 3, 69)]
+    );
+    assert_eq!(messages(&msgs, 0x80), [(25, 1, 57), (51, 0, 57)]);
+    // D is a neutral third (60.5) on its own independent pitch wheel.
+    assert!(msgs.contains(&(4, 0xe2, 0, 48)));
+    p.tonic = 6;
+    ed.publish(&p, o);
+    let events = [
+        input(1, 60, 106),
+        input(5, 62, 0),
+        input(7, 72, 0),
+        input(19, 60, 0),
+    ];
+    let msgs = block(&mut e, 1., 64, true, 120., &events);
+    assert_eq!(messages(&msgs, 0x90), [(1, 0, 60)]);
+    // The held pitches follow the original keys until they are released.
+    assert_eq!(messages(&msgs, 0x80), [(5, 2, 61), (7, 3, 69), (19, 0, 60)]);
+    assert!(block(&mut e, 0., 64, false, 120., &[]).is_empty());
+}
+
+#[test]
+fn octave_layout_clips_to_the_editor_and_switching_to_steps_releases_a_held_key() {
+    let p = project(vec![]);
+    let o = Options {
+        run: Run::Octave,
+        ..Options::default()
+    };
+    let (mut ed, mut e) = pair(p.clone(), o);
+    let result = block(
+        &mut e,
+        0.,
+        128,
+        false,
+        120.,
+        &[
+            input(0, 0, 1),
+            input(1, 11, 1),
+            input(2, 12, 120),
+            input(3, 12, 0),
+            input(5, 121, 40),
+            input(6, 127, 40),
+            input(8, 120, 112),
+        ],
+    );
+    assert_eq!(messages(&result, 0x90), [(2, 0, 9), (8, 0, 117)]);
+    assert_eq!(messages(&result, 0x80), [(3, 0, 9)]);
+    ed.publish(
+        &p,
+        Options {
+            run: Run::Keys,
+            ..o
+        },
+    );
+    let changed = block(
+        &mut e,
+        0.,
+        128,
+        false,
+        120.,
+        &[input(1, 120, 0), input(2, 71, 112), input(5, 71, 0)],
+    );
+    assert_eq!(messages(&changed, 0x90), [(2, 0, 70)]);
+    assert_eq!(messages(&changed, 0x80), [(0, 0, 117), (5, 0, 70)]);
 }

@@ -47,8 +47,9 @@ function ladaReader(host, books, api) {
         'Type a phrase': ['typing', 'Type a phrase', 'typing', 'notation rest chord'],
         'Draw a continuous line': ['contour', 'Draw a line', 'contour', 'pitch curve sketch'],
         'Play from the computer keyboard': ['keyboard', 'Show keys', 'keyboard', 'isomorphic'],
+        'Play a piano shape on a laptop': ['keyboard', 'Show keys', 'qwerty', 'piano controller C–C QWERTY'],
         'Record with a count-in': ['monitor', 'Recording settings', null, 'latency metronome'],
-        'Connect a MIDI keyboard': ['midi', 'MIDI input', null, 'controller'],
+        'Connect a MIDI keyboard': ['midi', 'MIDI input', 'octave', 'controller C–C octave'],
         'Pitch, pressure and brightness': [
           'bend',
           'Note curves',
@@ -177,6 +178,7 @@ function ladaReader(host, books, api) {
         ],
         Управление: ['help', 'Клавиши', null, 'комбинации горячие кнопки shortcuts команды'],
         'Записать фразу с отсчётом': ['monitor', 'Отсчёт и метроном', null, 'запись отсчет задержка latency'],
+        'Пианино на клавиатуре ноутбука': ['keyboard', 'Игровая клавиатура', 'qwerty-ru', 'аппликатура пианино C–C QWERTY'],
         'Сыграть аккорд на клавиатуре компьютера': [
           'keyboard',
           'Игровая клавиатура',
@@ -227,8 +229,8 @@ function ladaReader(host, books, api) {
         'Подключить MIDI-клавиатуру': [
           'midi',
           'MIDI-вход',
-          null,
-          'миди midi mpe контроллер каналы aftertouch',
+          'octave-ru',
+          'миди midi mpe контроллер каналы aftertouch C–C октава',
         ],
         'Сыграть партию через внешний синтезатор': [
           'daw',

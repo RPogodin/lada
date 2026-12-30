@@ -1,6 +1,8 @@
 //! The audio side owns one immutable score at a time. Publication is latest-wins.
 //! The editor reclaims all retired scores, including when a DAW suspends audio.
+mod entry;
 use crate::desktop::scale::TOKEN as SCALE_TOKEN;
+use crate::keyboard::Octave;
 use crate::{Result, automation::Lane, music::*, temperament::Grid};
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
@@ -26,6 +28,7 @@ pub enum Run {
     Song,
     Gate,
     Keys,
+    Octave,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -95,6 +98,7 @@ fn midi(grid: Grid, hz: f64, step: i32, fine: f64) -> f64 {
 struct Plan {
     p: Project,
     options: Options,
+    octave: Option<Octave>,
     hits: Vec<Hit>,
     clipped: usize,
     missing: usize,
@@ -142,6 +146,7 @@ impl Plan {
             h.through = until;
         }
         Self {
+            octave: (options.run == Run::Octave).then(|| Octave::new(p.grid(), p.tonic, &p.scale)),
             p,
             options,
             hits,
@@ -222,6 +227,7 @@ pub enum Command {
     Off(u32),
 }
 pub struct Editor {
+    pub entry: entry::Receiver,
     send: Producer<Command>,
     retired: Consumer<Box<Plan>>,
     finished: Consumer<Finished>,
@@ -421,6 +427,7 @@ impl Port<'_> {
 }
 pub struct Engine {
     plan: Box<Plan>,
+    entry: entry::Sender,
     recv: Consumer<Command>,
     retire: Producer<Box<Plan>>,
     status: Arc<Status>,
@@ -445,6 +452,7 @@ pub struct Engine {
     limit: u32,
 }
 pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
+    let (keys, entry) = entry::pair();
     let status = Arc::new(Status::default());
     let (send, recv) = RingBuffer::new(256);
     let (retire, retired) = RingBuffer::new(8);
@@ -452,6 +460,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
     let plan = Box::new(Plan::compile(p, options));
     (
         Editor {
+            entry,
             send,
             retired,
             finished,
@@ -462,6 +471,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             missing: plan.missing,
         },
         Engine {
+            entry: keys,
             plan,
             recv,
             retire,
@@ -526,6 +536,7 @@ impl Engine {
     }
     fn silence(&mut self, port: &mut Port, all: bool) {
         if all {
+            self.entry.cancel();
             self.cancel_scale();
         }
         let mut used = 0u32;
@@ -726,24 +737,31 @@ impl Engine {
         } else {
             let src = Source::Key(ev.id);
             self.release_by(src, port);
-            if ev.velocity == 0 {
+            if ev.velocity == 0 || !(0..=127).contains(&ev.key) {
+                self.entry.up(ev.id);
                 return;
             }
-            let step = ev.key - 69;
+            let step = match &self.plan.octave {
+                Some(map) => map.step(ev.key as u8),
+                None => ev.key - 69,
+            };
             let p = &self.plan.p;
             if !(-5 * p.edo..=4 * p.edo).contains(&step) {
+                self.entry.up(ev.id);
                 return;
             }
+            let velocity = ev.velocity.clamp(1, 127) as u8;
+            self.entry.down(ev.id, step, velocity);
             let pitch = midi(p.grid(), p.reference_hz, step, 0.);
             let k = key(pitch, &[], self.plan.options.bend).0;
             self.start(
                 port,
                 Attack {
                     src,
-                    track: 0,
+                    track: self.entry.track(),
                     pitch,
                     key: k,
-                    vel: ev.velocity.clamp(1, 127) as u8,
+                    vel: velocity,
                     until: u64::MAX,
                 },
                 None,
@@ -1025,6 +1043,13 @@ impl Engine {
                 self.time = time
             }
         }
+        self.entry.enable(
+            !panic
+                && !self.bypassed
+                && !self.running()
+                && clock.playing == 0
+                && matches!(self.plan.options.run, Run::Keys | Run::Octave),
+        );
         self.status.follows.store(follow, Relaxed)
     }
     fn host_time(&self, ppq: f64) -> f64 {

@@ -40,7 +40,7 @@ params!(Empty {});
 params!(Tune{
     edo:Option<i32>,temperament:Option<crate::temperament::Temperament>,
     reference_hz:Option<f64>,keyboard:Option<crate::keyboard::Layout>,
-    scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>,
+    scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>,octave:Option<bool>,
     selection:Option<crate::five::Selection>,revision:Option<u64>,draft_id:Option<String>
 });
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
@@ -225,7 +225,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three scales with real cents from tonic (row 0..edo-1). Pass revision, selection:{track,ids} and optional draft_id for phrase variations with shift edits to preview via edit(dry_run=true). keyboard:{} maps 40 keys. piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
+        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three scales with real cents from tonic (row 0..edo-1). Pass revision, selection:{track,ids} and optional draft_id for phrase variations with shift edits to preview via edit(dry_run=true). keyboard:{} maps 40 keys. octave:true maps MIDI keys 0..127 to project steps (72=tonic, null outside range). piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
         true,
         false
     );
@@ -589,8 +589,21 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             if t.piano.unwrap_or(false) {
                 table["piano"] = json!(crate::piano::get(w, edo, tonic, scale, None)?);
             }
+            if t.octave.unwrap_or(false) {
+                let map = crate::keyboard::Octave::new(grid, tonic, scale);
+                table["octave"] = json!(map);
+                table["octave"]["revision"] = json!(doc.revision);
+                table["octave"]["keys"] = json!(
+                    (0..=127)
+                        .map(|key| {
+                            let step = map.step(key);
+                            (-5 * edo..=4 * edo).contains(&step).then_some(step)
+                        })
+                        .collect::<Vec<_>>()
+                );
+            }
             if let Some(layout) = t.keyboard {
-                table["keyboard"] = json!(crate::keyboard::map(edo, tonic, scale, layout)?);
+                table["keyboard"] = json!(crate::keyboard::for_grid(grid, tonic, scale, layout)?);
             }
             table
         }

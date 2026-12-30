@@ -1,5 +1,6 @@
 //! A four-row performance surface. Map physical keys to signed EDO steps,
 //! independent of viewport folding and note names. Rows start at the bottom.
+use crate::temperament::Grid;
 use crate::{
     Result,
     music::Project,
@@ -10,6 +11,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+mod octave;
+pub(crate) use octave::Octave;
+
 pub const ROWS: [&str; 4] = ["ZXCVBNM,./", "ASDFGHJKL;", "QWERTYUIOP", "1234567890"];
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Default, JsonSchema, PartialEq, Eq)]
@@ -19,6 +23,7 @@ pub enum Mode {
     Auto,
     Steps,
     Scale,
+    Piano,
     Fourth,
     Fifth,
     Third,
@@ -32,7 +37,7 @@ pub struct Layout {
     /// fourth, fifth and third set vertical intervals. custom uses x and y.
     pub mode: Mode,
     /// Signed EDO step on physical key Z relative to A4, default A3.
-    /// Scale mode snaps upward to a scale degree.
+    /// Scale snaps upward to a scale degree. Piano uses the tonic in this register.
     pub origin: Option<i32>,
     /// Horizontal step interval for custom mode, 1..edo.
     pub x: Option<i32>,
@@ -48,8 +53,11 @@ pub struct Map {
     pub x: i32,
     pub y: i32,
     pub rows: [&'static str; 4],
-    /// In ROWS order. A null is a key outside the editor's range.
+    /// In ROWS order. A null is outside the editor's range or a piano gap.
     pub steps: Vec<Option<i32>>,
+    /// Piano only. Physical Z and Q start the two rows of white keys.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub midi_keys: Option<Vec<Option<u8>>>,
     pub distinct_pitches: usize,
     pub distinct_classes: usize,
     pub scale_degrees: bool,
@@ -100,7 +108,11 @@ fn choose(edo: i32, mode: Mode) -> (i32, i32, Option<&'static str>) {
 }
 
 pub fn map(edo: i32, tonic: i32, scale: &[i32], layout: Layout) -> Result<Map> {
-    tuning::check(edo, 440.)?;
+    for_grid(Grid::new(edo, None)?, tonic, scale, layout)
+}
+
+pub(crate) fn for_grid(grid: Grid, tonic: i32, scale: &[i32], layout: Layout) -> Result<Map> {
+    let edo = grid.rows;
     if !(0..edo).contains(&tonic)
         || (!scale.is_empty()
             && (scale[0] != 0
@@ -118,6 +130,7 @@ pub fn map(edo: i32, tonic: i32, scale: &[i32], layout: Layout) -> Result<Map> {
     }
     let (x, y, interval) = match layout.mode {
         Mode::Steps | Mode::Scale => (1, 10, None),
+        Mode::Piano => (0, 0, None),
         Mode::Custom => {
             let x = layout.x.unwrap_or(0);
             let y = layout.y.unwrap_or(0);
@@ -139,16 +152,25 @@ pub fn map(edo: i32, tonic: i32, scale: &[i32], layout: Layout) -> Result<Map> {
             + ((from - tonic).div_euclid(edo) + (index / scale.len()) as i32) * edo
             + scale[index % scale.len()]
     };
-    let origin = pitch(0);
-    if origin > 4 * edo {
-        return Err("Выше этой клавиши нет доступной ступени лада".into());
-    }
-    let steps: Vec<_> = (0..40)
-        .map(|i| {
-            let step = pitch(i % 10 * x + i / 10 * y);
-            (step <= 4 * edo).then_some(step)
-        })
-        .collect();
+    let (steps, midi_keys): (Vec<Option<i32>>, _) = if layout.mode == Mode::Piano {
+        let map = Octave::new(grid, tonic, scale);
+        let keys = Octave::computer_keys(from.div_euclid(edo));
+        let steps = keys
+            .iter()
+            .map(|k| k.map(|v| map.step(v)).filter(|&s| s <= 4 * edo))
+            .collect();
+        (steps, Some(keys))
+    } else {
+        let steps = (0..40)
+            .map(|i| {
+                let step = pitch(i % 10 * x + i / 10 * y);
+                (step <= 4 * edo).then_some(step)
+            })
+            .collect();
+        (steps, None)
+    };
+    let origin =
+        steps[0].ok_or_else(|| "Выше этой клавиши нет доступной ступени лада".to_owned())?;
     let distinct_pitches = steps.iter().flatten().collect::<BTreeSet<_>>().len();
     let distinct_classes = steps
         .iter()
@@ -164,6 +186,7 @@ pub fn map(edo: i32, tonic: i32, scale: &[i32], layout: Layout) -> Result<Map> {
         y,
         rows: ROWS,
         steps,
+        midi_keys,
         distinct_pitches,
         distinct_classes,
         scale_degrees,
@@ -174,7 +197,7 @@ pub fn map(edo: i32, tonic: i32, scale: &[i32], layout: Layout) -> Result<Map> {
 pub fn get(w: &Workspace, p: &Project, config: Option<Layout>) -> Result<Map> {
     let path = w.child("keyboards", &p.edo.to_string(), "json")?;
     let result = if let Some(layout) = config {
-        let map = map(p.edo, p.tonic, &p.scale, layout)?;
+        let map = for_grid(p.grid(), p.tonic, &p.scale, layout)?;
         workspace::atomic_write(&path, |f| {
             serde_json::to_writer(f, &layout).map_err(|e| e.to_string())
         })?;
@@ -184,8 +207,8 @@ pub fn get(w: &Workspace, p: &Project, config: Option<Layout>) -> Result<Map> {
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Layout>(&bytes).ok())
             .unwrap_or_default();
-        map(p.edo, p.tonic, &p.scale, layout)
-            .or_else(|_| map(p.edo, p.tonic, &p.scale, Layout::default()))?
+        for_grid(p.grid(), p.tonic, &p.scale, layout)
+            .or_else(|_| for_grid(p.grid(), p.tonic, &p.scale, Layout::default()))?
     };
     Ok(result)
 }

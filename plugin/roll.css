@@ -273,3 +273,35 @@
     min-height: 26px;
   }
 }
+@media (max-height: 700px) {
+  .vst #dialogBody:has(#octavePanel:not([hidden])) {
+    padding-block: 6px 0;
+  }
+  .vst #dialogBody #form:has(#octavePanel:not([hidden])) {
+    gap: 6px;
+  }
+  .vst #form:has(#octavePanel:not([hidden])) .lrCurrent {
+    padding: 0;
+    background: none;
+  }
+  .vst #form:has(#octavePanel:not([hidden])) .lrInstructions {
+    padding-top: 5px;
+  }
+  .vst #dialogBody #form:has(#octavePanel:not([hidden])) > .actions:last-child {
+    padding-block: 6px;
+  }
+  .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+  .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) label {
+    grid-column: span 2;
+    gap: 3px;
+  }
+  .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) label:has(#lrMode, #lrRoute) {
+    grid-column: span 3;
+  }
+  .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) label:has(#lrBarNo) {
+    display: none;
+  }
+}

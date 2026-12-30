@@ -82,6 +82,7 @@ pub fn html() -> String {
                 include_str!("../ui/morph.js"),
                 include_str!("../ui/automation.js"),
                 include_str!("../ui/keyboard.js"),
+                include_str!("../ui/octave.js"),
                 include_str!("../ui/record.js"),
                 include_str!("../ui/miditime.js"),
                 include_str!("../ui/tempo.js"),
@@ -183,6 +184,7 @@ impl Desktop {
         json!({"revision":d.revision,"can_undo":!d.undo.is_empty(),"can_redo":!d.redo.is_empty(),
             "by":d.author,"label":d.label,"p":d.project,
             "supports_variations":crate::five::supports_variations(d.project.grid()),
+            "octave":crate::keyboard::Octave::new(d.project.grid(),d.project.tonic,&d.project.scale),
             "piano":crate::piano::get(&self.workspace,d.project.edo,d.project.tonic,&d.project.scale,None).ok(),
             "tuning":d.project.grid().table(d.project.reference_hz).ok()})
     }

@@ -119,9 +119,19 @@ Press **5** and drag a contour across the roll. The preview can turn it into sep
 
 ## Play from the computer keyboard
 
-Press the key left of **1** to show the four-row keyboard. Choose intervals across and between rows. Try a shape at two different starting keys and hear the transposition. **[** and **]** shift the register. Hold **Shift** to accent a note. **D** enables step entry and the backslash key advances one position without a note.
+Press the key left of **1** to show the performance keyboard. With the panel open, use **⌥D** for step input and **⌥A** for recording. With it closed, use **D** and **A**. Hold **Shift** for an accent. In step input, release every key to enter a chord. Backslash advances by one position without adding a note.
+
+For regular intervals in both directions, choose **Auto** or set your own horizontal and vertical steps. Move the same shape to two starting keys to hear a transposition.
 
 ![Four-row keyboard with interval controls below the piano roll](figures/keyboard.png)
+
+### Play a piano shape on a laptop
+
+Press the key left of **1**. Choose **Piano · C to C** to play two overlapping piano rows. **Z** and **Q** play the root one octave apart. **S D** and **2 3** are the first pairs of black keys. Use **[** and **]** to shift by octaves. The letters describe physical positions on a QWERTY keyboard, including when you type in another language.
+
+In 24 EDO pick **Five notes → Higher**. Play **Z X C B N** to hear the five pitches. Try **Z X** again with **Base**. The second pitch drops from 350 cents above the root to 300. Dimmed keys repeat a neighbouring degree. Click the root names to change the scale.
+
+![Two rows of piano keys with X and Q held. The comma key shares Q's pitch.](figures/qwerty.png)
 
 ## Record with a count-in
 
@@ -130,6 +140,19 @@ Open **⌥M** to set the metronome, count-in and recording offset. Press **A** t
 ## Connect a MIDI keyboard
 
 Open MIDI input and select a device. Check the key mapping and bend ranges before recording. Use separate channels for expressive input when your controller supports them. Inspect a recorded note with **H** to check pitch, pressure and brightness. Timing offsets correct a consistent delay. A smaller host buffer can help with monitoring.
+
+Choose **In scale · C to C**. Every C plays the root. Without an octave offset, MIDI 72 plays the chosen tonic row and 60 plays it an octave lower. Click the illustrated keys to listen before applying. Tab into the keyboard once, move with the arrow keys, and press Enter to play.
+
+![MIDI keyboard set to C to C, with D playing the 350-cent third](figures/octave.png)
+
+| Selected pitches per octave | Which keys to play |
+| --- | --- |
+| Five | **C D E G A**, matching **Z X C B N** on the computer |
+| Seven | All the white keys, from **C** to **B** |
+| Up to twelve | Each degree has a key. Extra keys repeat the preceding pitch. |
+| More than twelve | Twelve distinct degrees approximate the twelve physical semitones above the root. |
+
+With no scale selected, the map uses the entire grid as its source. In 24 EDO this gives regular semitones. Choose **Five notes** for a microtonal subset or **One key per tuning step** to reach every row. The map limits live input to the editor range. Octave offset moves that range along the controller.
 
 ## Pitch, pressure and brightness
 

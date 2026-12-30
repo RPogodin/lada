@@ -27,6 +27,10 @@ const FIGURES: &[(&str, &[u8])] = &[
     ("glide", include_bytes!("../docs/figures/glide.png")),
     ("intervals", include_bytes!("../docs/figures/intervals.png")),
     ("keyboard", include_bytes!("../docs/figures/keyboard.png")),
+    ("octave", include_bytes!("../docs/figures/octave.png")),
+    ("octave-ru", include_bytes!("../docs/figures/octave-ru.png")),
+    ("qwerty", include_bytes!("../docs/figures/qwerty.png")),
+    ("qwerty-ru", include_bytes!("../docs/figures/qwerty-ru.png")),
     (
         "modulation",
         include_bytes!("../docs/figures/modulation.png"),
@@ -177,7 +181,7 @@ mod tests {
                 html.matches("data:image/png;base64,iVBOR").count(),
                 offline_figures(english).count()
             );
-            for name in ["five", "variations"] {
+            for name in ["five", "variations", "octave", "qwerty"] {
                 assert_eq!(
                     html.contains(&format!("\"{name}-ru\":\"data:image")),
                     !english

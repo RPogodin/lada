@@ -32,6 +32,7 @@ For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN /
 ## Write between the keys
 
 - **Tune the roll.** Pick among 24 EDO presets or enter your own division count. Customize labels and colored landmarks, fold unused rows and reveal nearby steps in one register.
+- **Play by ear.** Pick five notes and try them on [two rows of a laptop keyboard](docs/EDITOR.md#play-a-piano-shape-on-a-laptop) or a [MIDI controller](docs/EDITOR.md#connect-a-midi-keyboard). The C to C layout preserves the octave as you change tunings.
 - **Shape the performance.** Draw notes and glides, edit pitch, pressure and brightness, or record from a MIDI keyboard. Layer up to 32 melodic tracks.
 - **Hear the difference.** Compare a phrase in two tunings, run a blind listening test or tune a chord against a reference note.
 - **Choose a timbre.** Explore 1,000 synthesized patches and [24 recorded acoustic sounds](docs/ACOUSTIC.md). Turn your own WAV recordings into multisampled instruments.

@@ -4,6 +4,35 @@ let vstStatus,
   vstUnit,
   vstUnits = [],
   vstBusy = false;
+let vstEntrySerial = 1;
+let vstHeldSteps = [];
+function vstAcceptsKeys() {
+  const run = vstStatus?.options.run;
+  return run === 'keys' || run === 'octave';
+}
+function vstEntryTarget() {
+  if (!stepEntry || !vstAcceptsKeys() || playing || dialog.open) return 0;
+  const o = vstStatus.options;
+  if (o.routing === 'tracks' && o.first + p.tracks.indexOf(current()) > 16) return 0;
+  return vstEntrySerial;
+}
+function vstResetEntry(cancel = false) {
+  vstEntrySerial = (vstEntrySerial + 1) >>> 0 || 1;
+  vstHeldSteps = [];
+  rpc('vstStep', { target: cancel ? 0 : vstEntryTarget(), track: trackID }).catch(fail);
+}
+function vstWriteChords(batch) {
+  if (!batch || batch.target !== vstEntryTarget()) return;
+  if (batch.lost) return toast(uiText('Слишком много MIDI-событий. Повторите последний аккорд.'), true);
+  for (const chord of batch.chords) {
+    const start = stepCursor ?? at;
+    const duration = Math.min(noteLen(), tickTotal() - start);
+    if (!stepEntry || duration <= 0) break;
+    // FL already played these through the synth. Only write the notes.
+    writeNotes(chord.map(([step, velocity]) => ({ step, velocity, start, duration })), uiText('Пошаговый ввод'));
+    stepForward();
+  }
+}
 function vstBoot(info) {
   vstStatus = info.plugin;
   $('#mixer').onclick = vstPanel;
@@ -125,7 +154,12 @@ function vstLabels() {
   const label = (css, text) => {
     if ($(css).textContent !== text) $(css).textContent = text;
   };
-  label('#lrRun span', { song: uiText('FL · т. ') + o.bar, gate: uiText('Триггер'), keys: uiText('Клавиши') }[o.run]);
+  label('#lrRun span', {
+    song: uiText('FL · т. ') + o.bar,
+    gate: uiText('Триггер'),
+    keys: uiText('Клавиши'),
+    octave: 'C – C',
+  }[o.run]);
   on('#lrRun', vstStatus.host);
   label(
     '#lrOptions span',
@@ -171,6 +205,11 @@ function vstTracks() {
 function vstUpdate(data) {
   if (!data.plugin) return;
   vstStatus = data.plugin;
+  const held = vstEntryTarget() ? data.held_steps || [] : [];
+  if (held.join() !== vstHeldSteps.join()) {
+    vstHeldSteps = held;
+    paint();
+  }
   if (data.unit) vstSetUnit(data.unit);
   else vstLabels();
   if (data.restored) {
@@ -183,6 +222,8 @@ function vstUpdate(data) {
         focusNotes(false);
       })
       .catch(fail);
+  } else if (!data.playing && !data.state) {
+    vstWriteChords(data.entry);
   }
 }
 function vstPanel() {
@@ -203,6 +244,7 @@ function vstPanel() {
         ['song', uiText('Вместе с FL Studio')],
         ['gate', uiText('Пока удерживается нота')],
         ['keys', uiText('Только живые клавиши')],
+        ['octave', uiText('Клавиши · C–C по ладу')],
       ],
       o.run,
     )}
@@ -240,15 +282,18 @@ function vstPanel() {
     },
     590,
   );
+  const showOctave = octavePanel($('#lrModeText'));
   function details() {
     const mode = $('#lrMode').value,
       route = $('#lrRoute').value;
     $('#lrBarNo').disabled = mode !== 'song';
     $('#lrCount').disabled = route !== 'voices';
+    showOctave(mode === 'octave');
     $('#lrModeText').textContent = {
       song: uiText('Партия следует позиции и темпу FL. Такты отсчитываются от начала песни в размере Lada. Кнопка петли повторяет выделенный на линейке участок.'),
       gate: uiText('Поставьте длинную ноту в паттерне FL. Она запускает партию с начала и глушит её при отпускании.'),
       keys: uiText('Входные клавиши FL играют ступени подряд. MIDI 69 соответствует опоре. Кнопка ▶ в Lada запускает локальную партию.'),
+      octave: octaveHint(),
     }[mode];
     $('#lrRouteText').textContent = {
       single:

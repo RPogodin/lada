@@ -713,6 +713,7 @@ class EditorView final : public CPluginView {
     void detach() {
         if (!web)
             return;
+        lr_cancel_entry(roll->control);
         if (roll->synth)
             roll->synth->close();
         bridge.roll = nullptr;

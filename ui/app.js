@@ -426,6 +426,7 @@ function selectTrack(id) {
   if (armed) finishRecord();
   releaseKeys(false);
   trackID = id;
+  if (window.LADA_VST && stepEntry) vstResetEntry();
   selected.clear();
   paintTracks();
   rebuild();
@@ -641,7 +642,9 @@ async function poll() {
       from: Math.floor(scrollXTick),
       to: Math.ceil(scrollXTick + span),
     };
-    const r = await rpc('poll', { revision, view });
+    const request = { revision, view };
+    if (window.LADA_VST) request.entry = vstEntryTarget();
+    const r = await rpc('poll', request);
     if (window.LADA_VST) vstUpdate(r);
     fullSelectionRequested = !!r.get_selection;
     if (r.job) renderProgress(r.job);

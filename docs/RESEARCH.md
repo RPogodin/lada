@@ -27,6 +27,12 @@ The **Phrase variations** command keeps all attacks, durations and expressive co
 
 We use two editable regions of the octave, from the nearest row to 7/6 through the nearest to 400 cents, and from 7/4 through 9/5, plus the third and seventh rows of the available templates. This includes the distinct 6/5 and 5/4 approximations in 53 EDO. The 100-cent maximum move, one beat of listening context and these interval ranges are design choices. They provide a starting point for comparison.
 
+## What stays under the fingers?
+
+[A study of isomorphic pitch layouts](https://www.mdpi.com/2076-3417/8/12/2514) found better transfer to a new task for musicians, with mixed results for non-musicians. [A related experiment](https://www.mdpi.com/2076-3417/7/12/1218) looked at the adjacency of scale notes and performance accuracy. These studies used different instruments. Lada keeps its regular interval layouts and also offers an optional familiar piano shape.
+
+In **C to C** the root always lands on C. The same scale size keeps its fingering when the root moves. The five- and seven-degree shapes favour white keys. For a selected scale longer than twelve degrees, fix the root and choose eleven more distinct, ascending degrees that minimise total squared cent error relative to the physical semitones. This can leave out a musically valuable pitch. Select a smaller scale containing that pitch or use consecutive steps to reach it.
+
 ## How to check it in your track
 
 1. Choose one patch and a comfortable root. Listen to the available sets with the host transport stopped.

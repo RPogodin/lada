@@ -55,17 +55,20 @@ function illuminateBoard(heldSteps) {
 }
 function boardLetter(step) {
   if (!keyMap) return null;
-  const i = keyMap.steps.indexOf(step);
+  const upper = keyMap.midi_keys && keyMap.steps[20] != null && step >= keyMap.steps[20];
+  const i = keyMap.steps.indexOf(step, upper ? 20 : 0);
   return i < 0 ? null : keyMap.rows[Math.floor(i / 10)][i % 10];
 }
 function drawBoard() {
   liveKeyStamp = '~';
   const m = keyMap;
+  const piano = !!m.midi_keys;
   const physical = m.rows.join('');
   keyIndexes.clear();
   [...physical].forEach((letter, i) => keyIndexes.set(keyCode(letter), i));
   $('#keyTitle').textContent = gridName();
   $('#keyLayout').value = m.layout.mode;
+  $('#keyBoard').classList.toggle('pianoKeys', piano);
   const axes = $('#keyAxes');
   axes.textContent = m.scale_degrees
     ? uiText('→ 1　↑ 10 по ладу')
@@ -73,6 +76,10 @@ function drawBoard() {
   axes.title = m.scale_degrees
     ? uiText('Переходы по ступеням активного лада. Нажмите для настройки')
     : uiText`От Z вправо ${fmt(stepCents(m.origin + m.x) - stepCents(m.origin))} ¢, вверх ${fmt(stepCents(m.origin + m.y) - stepCents(m.origin))} ¢. Нажмите для настройки`;
+  if (piano) {
+    axes.textContent = 'Z · ' + spelled(m.origin).name + (m.steps[20] == null ? '' : '   Q · ' + spelled(m.steps[20]).name);
+    axes.title = uiText('Z и Q играют тонику в соседних октавах. Нажмите, чтобы сменить лад.');
+  }
   $('#keyOrigin').textContent = signed(m.origin);
   $('#keyOrigin').title =
     uiText`Z · ${spelled(m.origin).name} · ${fmt(toHz(m.origin), 1)} Гц. Нажмите для сброса регистра`;
@@ -82,13 +89,22 @@ function drawBoard() {
         .map((letter, column) => {
           const i = 10 * row + column,
             s = m.steps[i];
+          const midi = m.midi_keys?.[i];
+          if (piano && midi == null) return '';
           const hint =
             s == null
               ? uiText('За пределами клавиатуры')
-              : uiText`${letter} · ${spelled(s).name} · шаг ${signed(s)} · ${pitch(s).name} ${signed(pitch(s).cents)} ¢ · ${fmt(toHz(s), 2)} Гц`;
+              : uiText`${letter} · ${spelled(s).name} · шаг ${signed(s)} · ${pitch(s).name} ${signed(pitch(s).cents)} ¢ · ${fmt(toHz(s), 2)} Гц` +
+                (piano ? ' · MIDI ' + midi : '');
+          const black = row % 2;
+          const place = piano
+            ? `style="grid-row:${row < 2 ? 2 : 1};grid-column:${column * 2 + 1 - black} / span 2" data-midi="${midi}"`
+            : '';
           const cls =
-            s == null ? '' : mod(s - p.tonic, p.edo) === 0 ? 'isTonic' : inScale(s) ? 'inScale' : '';
-          return `<button type="button" class="${cls}" data-slot="${i}" aria-pressed="false" aria-label="${hint}" title="${hint}" ${s == null ? 'disabled' : ''}><b>${letter}</b><small>${s == null ? '·' : signed(s)}</small></button>`;
+            piano
+              ? (black ? 'sharp ' : '') + (midi % 12 === 0 ? 'rootKey' : s === octaveStep(midi - 1) ? 'repeat' : '')
+              : s == null ? '' : mod(s - p.tonic, p.edo) === 0 ? 'isTonic' : inScale(s) ? 'inScale' : '';
+          return `<button type="button" class="${cls}" ${place} data-slot="${i}" aria-pressed="false" aria-label="${esc(hint)}" title="${esc(hint)}" ${s == null ? 'disabled' : ''}><b>${letter}</b><small>${s == null ? '·' : signed(s)}</small></button>`;
         })
         .join(''),
     )
@@ -137,6 +153,7 @@ function chooseBoardLayout(layout) {
 }
 function transposeBoard(amount) {
   if (!keyMap) return;
+  if (keyMap.midi_keys && Math.abs(amount) === 1) return toast(uiText('Меняйте октаву клавишами [ и ]'));
   let origin = null;
   if (amount) {
     origin = keyMap.origin + amount;
@@ -154,8 +171,8 @@ function intervalsPanel() {
   form(
     uiText('Интервалы клавиатуры · ') + gridName(),
     uiText`<p>Задайте расстояния в шагах строя. Один и тот же рисунок пальцев сохранит интервалы при переносе по клавиатуре.</p>
-    <div class="fields two">${num('keyX', uiText('Вправо'), m.x, 1, p.edo)}
-    ${num('keyY', uiText('Вверх'), Math.min(p.edo, m.y), 1, p.edo)}</div>
+    <div class="fields two">${num('keyX', uiText('Вправо'), m.x || 1, 1, p.edo)}
+    ${num('keyY', uiText('Вверх'), Math.min(p.edo, m.y || p.edo), 1, p.edo)}</div>
     ${num('keyZ', uiText('Нижняя левая клавиша Z'), m.origin, -5 * p.edo, 4 * p.edo)}
     <small>Настройка сохранится для строев с ${p.edo} ступенями в этой рабочей папке.</small>`,
     () =>
@@ -202,7 +219,7 @@ function bindKeyboard() {
     if (mode === 'custom') intervalsPanel();
     else chooseBoardLayout({ mode, origin: keyMap.layout.origin });
   };
-  $('#keyAxes').onclick = intervalsPanel;
+  $('#keyAxes').onclick = () => (keyMap?.midi_keys ? scalePanel() : intervalsPanel());
   $('#keyOrigin').onclick = () => transposeBoard(0);
   for (const b of $$('#keyShifts [data-steps], #keyShifts [data-octave]')) {
     b.onclick = () => transposeBoard(b.dataset.octave ? +b.dataset.octave * p.edo : +b.dataset.steps);

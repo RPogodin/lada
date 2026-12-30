@@ -79,6 +79,16 @@ Read `five_notes.variations`. Each result includes the number of changed notes, 
 2. Compare the parent and child with `preview` over the same ticks. Omit `track` to include the bass. Use the child draft for `piano_roll` and `propose`.
 3. If the revision has changed, fetch the selection again and recalculate. No part of `tuning` changes the score or the editor's active grid.
 
+## Give the player a fingering
+
+Request `tuning` with `{"octave":true,"keyboard":{"mode":"piano"}}`. Include the current `revision` and an optional `draft_id` to check a proposed scale. This is a read-only query.
+
+- `octave.keys` maps MIDI 0–127 to signed project steps at zero octave offset. A null value is outside the live range. Key 72 plays the tonic and key 60 plays it one octave lower. Add one `rows_per_octave` per transposed octave.
+- `octave.steps` contains the twelve rows for keys 72–83. `degrees` is the number of source degrees. A short scale repeats some keys. A longer one uses twelve distinct degrees. If the requested grid differs from the score, all its rows are available.
+- `keyboard.rows` lists the physical rows from the bottom. For each slot `10 * row + column`, use `keyboard.steps` for the pitch and `keyboard.midi_keys` for the matching controller key. Piano leaves six gaps among the forty positions. Skip null pitches. In this layout `x` and `y` are zero and `origin` selects a register for the root.
+
+For **Higher** in 24 EDO at tonic 0, the pair **Z X** maps to MIDI 60 and 62, steps −24 and −17. The gap is seven steps, or 350 cents. When a pitch has duplicates, favour the white keys for a five- or seven-note line.
+
 ## Worked example
 
 These eight objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.

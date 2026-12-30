@@ -49,12 +49,20 @@ async function check() {
       docs[0].click();
       return result;
     });
-    assert.equal(examples.images, 25);
+    assert.equal(examples.images, 27);
     assert.ok(examples.code >= 10 && examples.links >= 4);
     assert.equal(examples.commands, 0);
     assert.deepEqual(examples.errors, []);
     await page.waitForFunction(() => document.querySelector('.bookImage img').naturalWidth === 1366);
     await page.screenshot({ path: 'output/playwright/guide-offline.png' });
+    for (const [query, title] of [
+      [english ? 'piano QWERTY' : 'пианино QWERTY', english ? /piano shape/i : /Пианино/],
+      [english ? 'controller octave' : 'контроллер октава', english ? /MIDI keyboard/ : /MIDI-клавиатуру/],
+    ]) {
+      await page.fill('#bookSearch', query);
+      assert.match(await page.textContent('#bookArticle h2'), title);
+      await page.waitForFunction(() => document.querySelector('.bookImage img')?.naturalWidth > 0);
+    }
     await page.fill('#bookSearch', english ? 'pressure brightness' : 'давление яркость');
     await page.waitForSelector('#bookArticle mark');
     assert.match(await page.textContent('#bookArticle h2'), expression);

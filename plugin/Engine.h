@@ -18,6 +18,7 @@ void lr_drop(LRControl *, LRAudio *);
 void lr_free(char *);
 char *lr_html();
 char *lr_rpc(LRControl *, const char *, bool *);
+void lr_cancel_entry(LRControl *);
 char *lr_save(LRControl *);
 bool lr_load(LRControl *, const uint8_t *, size_t);
 bool lr_process(LRAudio *, const LRClock *, float *, float *, size_t, const LRInput *, size_t, void *,

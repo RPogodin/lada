@@ -77,6 +77,65 @@ fn all_edo_values_and_scale_degrees_stay_on_the_roll() {
     }
 }
 #[test]
+fn two_piano_rows_reuse_midi_keys_without_shifting_the_root() {
+    let scale = [0, 7, 10, 14, 20];
+    let layout = Layout {
+        mode: Mode::Piano,
+        ..Layout::default()
+    };
+    let map = keyboard::map(24, 6, &scale, layout).unwrap();
+    assert_eq!(map.origin, -18);
+    let keys = map.midi_keys.unwrap();
+    assert_eq!(keys.len(), 40);
+    assert_eq!(keys.iter().flatten().count(), 34);
+    assert_eq!(&keys[..4], &[Some(60), Some(62), Some(64), Some(65)]);
+    assert_eq!(&keys[10..14], &[None, Some(61), Some(63), None]);
+    assert_eq!(map.steps[10], None);
+    assert_eq!(
+        &map.steps[..8],
+        &[
+            Some(-18),
+            Some(-11),
+            Some(-8),
+            Some(-8),
+            Some(-4),
+            Some(2),
+            Some(2),
+            Some(6)
+        ]
+    );
+    assert_eq!(map.steps[7], map.steps[20]);
+    for i in 0..20 {
+        assert_eq!(map.steps[i + 20], map.steps[i].map(|s| s + 24));
+        assert_eq!(keys[i + 20], keys[i].map(|k| k + 12));
+    }
+    let upper = keyboard::map(
+        24,
+        6,
+        &scale,
+        Layout {
+            origin: Some(95),
+            ..layout
+        },
+    )
+    .unwrap();
+    assert_eq!(upper.origin, 78);
+    assert!(upper.steps[20..].iter().all(Option::is_none));
+    assert!(
+        keyboard::map(
+            24,
+            6,
+            &scale,
+            Layout {
+                origin: Some(96),
+                ..layout
+            }
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn profiles_are_per_edo_and_outside_the_score() {
     let dir = std::env::temp_dir().join(unique());
     let w = Workspace::open(dir.clone()).unwrap();

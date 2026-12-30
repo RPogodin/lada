@@ -203,7 +203,17 @@ try {
   assert.deepEqual(five.choices[1].steps, [0, 7, 10, 14, 20]);
   assert.deepEqual(five.choices[1].cents, [0, 350, 500, 700, 1000]);
   assert.deepEqual((await call('tuning', { edo: 4, five_notes: true })).five_notes.choices, []);
-  const just = await call('tuning', { temperament: 'just', tonic: 5, five_notes: true });
+  const just = await call('tuning', {
+    temperament: 'just', tonic: 5, five_notes: true, octave: true, keyboard: {mode: 'piano'},
+  });
+  assert.equal(just.octave.degrees, 7);
+  assert.deepEqual(just.octave.steps, [5,5,6,6,7,8,8,9,9,10,10,11]);
+  assert.equal(just.octave.keys.length, 128);
+  assert.equal(just.octave.keys[0], null);
+  assert.equal(just.octave.keys[60], -2);
+  assert.equal(just.octave.keys[72], 5);
+  assert.equal(just.keyboard.midi_keys.filter(k => k != null).length, 34);
+  assert.deepEqual(just.keyboard.steps, just.keyboard.midi_keys.map(k=>k==null ? null : just.octave.keys[k]));
   assert.ok(just.five_notes.choices.length);
   for (const { steps, cents } of just.five_notes.choices) {
     for (const [i, step] of steps.entries()) {
@@ -376,13 +386,16 @@ try {
     const trial = await call('edit', {
       revision, dry_run: true,
       edits: [
-        { op: 'settings', edo: 24 },
+        { op: 'settings', edo: 24, scale: [0,7,10,14,20] },
         { op: 'phrase', track: 1, at: 0, unit: 480, steps: [0, 6, 10, 14, 20, 24] },
       ],
     });
     const draft_id = trial.draft_id;
     const selection = {track: 1, ids: [1,2,3,4,5,6]};
-    const suggestion = await call('tuning', {revision, draft_id, selection, five_notes: true});
+    const suggestion = await call('tuning', {revision, draft_id, selection, five_notes: true, octave:true});
+    assert.equal(suggestion.octave.revision,revision);
+    assert.equal(suggestion.octave.keys[62],-17);
+    assert.equal(suggestion.octave.degrees,5);
     assert.equal(suggestion.draft_id, draft_id);
     assert.equal(suggestion.five_notes.revision, revision);
     const higher = suggestion.five_notes.variations.find(v => v.id === 'lift');

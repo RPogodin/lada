@@ -60,7 +60,7 @@ async function check() {
             resolve({ id: req.id, value: true });
             return;
           }
-          if (req.method === 'midiDevices') {
+          if (req.method === 'midiDevices' || req.method === 'midiConnect') {
             resolve({ id: req.id, value: { devices: [], selected: 0 } });
             return;
           }
@@ -302,6 +302,7 @@ async function check() {
     await close();
     await require('./qa-five.cjs')(page);
     await require('./qa-variations.cjs')(page);
+    await require('./qa-octave.cjs')(page, mcp);
     await page.evaluate(async () => {
       await settings({ title: 'Дорожка' }, 'Rename');
       await queue;

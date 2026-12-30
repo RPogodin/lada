@@ -348,6 +348,7 @@ function draw() {
   box(0, 0, W, TOP, '#202228');
   box(0, BOTTOM, W, VEL, '#191b20');
   const heldSteps = new Set([...held.values()].map((v) => v.step));
+  if (window.LADA_VST) for (const step of vstHeldSteps) heldSteps.add(step);
   if (keysOpen) illuminateBoard(heldSteps);
   const baseKey = firstInputRow();
   const ref = selNotes()[0]?.step ?? p.tonic;
@@ -1339,7 +1340,11 @@ function toggleRecord() {
   on('#record', true);
   updateSaveBadge();
   toast(
-    keysOpen ? uiText('Запись · 40 клавиш. Пробел завершает запись') : uiText('Запись · Z–/ и Q–P. Пробел завершает запись'),
+    !keysOpen
+      ? uiText('Запись · Z–/ и Q–P. Пробел завершает запись')
+      : keyMap?.midi_keys
+        ? uiText('Запись · пианино. Пробел завершает запись')
+        : uiText('Запись · 40 клавиш. Пробел завершает запись'),
   );
   takeStarted = performance.now();
   takeOrigin = playing
@@ -1361,11 +1366,20 @@ function toggleStepEntry() {
   chord = [];
   on('#stepEntry', stepEntry);
   keyboardMode = stepEntry ? 'input' : pianoPrefs.labels;
+  if (window.LADA_VST) {
+    vstResetEntry();
+    if (stepEntry && vstAcceptsKeys() && !playing && !vstEntryTarget()) {
+      paint();
+      return toast(uiText('У этой дорожки нет MIDI-канала. Уменьшите номер первого канала.'), true);
+    }
+  }
   toast(
     stepEntry
-      ? keysOpen
-        ? uiText('По шагам · ⌥D для выхода')
-        : uiText('По шагам · Z–/ и Q–P. Клавиша D для выхода')
+      ? window.LADA_VST && vstAcceptsKeys()
+        ? uiText('Остановите FL и сыграйте аккорд. Отпустите все клавиши для следующего шага.')
+        : keysOpen
+          ? uiText('По шагам · ⌥D для выхода')
+          : uiText('По шагам · Z–/ и Q–P. Клавиша D для выхода')
       : uiText('Пошаговый ввод выключен'),
   );
   paint();
@@ -1375,6 +1389,7 @@ function stepForward() {
   const next = (stepCursor ?? at) + noteLen();
   if (next >= tickTotal()) {
     stepEntry = false;
+    if (window.LADA_VST) vstResetEntry(true);
     keyboardMode = pianoPrefs.labels;
     on('#stepEntry', false);
     toast(uiText('Конец проекта'));
@@ -1454,6 +1469,7 @@ function release(code, save = true, when = performance.now()) {
 function releaseKeys(save = true) {
   flushMidiPackets();
   keyPointers.clear();
+  if (!save && stepEntry && window.LADA_VST) vstResetEntry(true);
   if (!save) chord = [];
   for (const code of [...held.keys()]) release(code, save);
   pedal.clear();
@@ -1779,6 +1795,7 @@ const pedal = new Set(),
 const sustained = (channel) => pedal.has(channel) || pedal.has(managerChannel());
 function midiStep(key) {
   const half = key - 69;
+  if (midiMode === 'octave') return octaveStep(key, midiOctave);
   if (midiMode === 'near') return nearestRow(half * 100) + midiOctave * p.edo;
   if (midiMode === 'scale' && p.scale.length) {
     const len = p.scale.length;

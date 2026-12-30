@@ -44,6 +44,17 @@ For a four-note chord in Omnisphere, set first channel 1 and voice count 4. In a
 
 **Live keys only** maps consecutive incoming keys to consecutive Lada rows. Key 69 plays row 0. Move 24 keys for an octave in 24 EDO.
 
+**Live keys · C to C** puts the root on every C. Play **C D E G A** with a five-note scale or use the white keys for a seven-note scale. In 24 EDO try **Five notes → Higher**. The first D above C plays a 350-cent third. Without a scale, 24 EDO supplies twelve ordinary semitones in this mode. Click the keyboard in **Synth and MIDI** to test a note before applying the layout.
+
+### Enter a chord from FL's MIDI input
+
+1. Select the track in Lada Roll. Choose either live keys mode. Stop FL's transport and Lada's local playback.
+2. Click **Step input** or press **D** in Lada. When the computer keyboard panel is open use **⌥D**. Set the desired note length.
+3. Play the controller routed to Lada. The keys light up while held. Release all keys to write one chord and advance by one step. If two keys play the same pitch, Lada keeps the stronger velocity. Undo removes the chord in one action.
+4. Turn off **Step input** to keep playing without adding notes. Switch to **Follow FL Studio** to play the written part with the song.
+
+Step input uses note-on and note-off events while the editor is open and both transports are stopped. FL playback, trigger notes, preview buttons and MIDI controllers such as sustain do not write steps. In **Channel per track** the armed input monitors the selected track. For different simultaneous bends, use **Channel per voice**. A host may intercept computer keys. Try the on-screen controls if shortcuts do not reach the plug-in.
+
 Use **MIDI panic** to release notes, reset bend and clear counters. If previews stop when the transport is idle, check **Smart disable** in the [FL Studio wrapper](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/wrapper.htm).
 
 ## Edit a phrase

@@ -1513,19 +1513,22 @@ async function midiPanel() {
   const cfg = await rpc('midiDevices');
   form(
     uiText('MIDI-клавиатура'),
-    uiText`<label>Вход CoreMIDI<select id="midiSource">${opt(0, uiText('Отключён'), !cfg.selected)}${cfg.devices.map((d) => opt(d.id, d.name, d.id === cfg.selected)).join('')}</select></label>
-    ${cfg.devices.length ? '' : uiText('<p>Источников пока нет. Подключите устройство и откройте это окно снова.</p>')}
+    uiText`<div class="fields">
+    <label>Вход CoreMIDI<select id="midiSource">${opt(0, uiText('Отключён'), !cfg.selected)}${cfg.devices.map((d) => opt(d.id, d.name, d.id === cfg.selected)).join('')}</select></label>
     <label>Каналы<select id="midiRouting">
     ${opt('midi', uiText('Обычный MIDI · без канала 10'), midiRouting === 'midi')}
     ${opt('lower', uiText('MPE · общий канал 1, ноты 2–16'), midiRouting === 'lower')}
-    ${opt('upper', uiText('MPE · общий канал 16, ноты 1–15'), midiRouting === 'upper')}</select></label>
+    ${opt('upper', uiText('MPE · общий канал 16, ноты 1–15'), midiRouting === 'upper')}</select></label></div>
+    ${cfg.devices.length ? '' : uiText('<p>Источников пока нет. Подключите устройство и откройте это окно снова.</p>')}
+    <div class="fields">
     <label>Раскладка<select id="midiMode">
     ${opt('steps', uiText('Клавиша на каждую ступень EDO'), midiMode === 'steps')}
+    ${opt('octave', uiText('По ладу · октава C–C'), midiMode === 'octave')}
     ${opt('near', uiText('Ближайшая ступень к ноте 12-EDO'), midiMode === 'near')}
     ${opt('hz', uiText('Точная высота MIDI · A4 = 440 Гц'), midiMode === 'hz')}
     ${p.scale.length ? opt('scale', uiText('Только ступени лада'), midiMode === 'scale') : ''}</select></label>
-    <div class="fields">${num('midiOct', uiText('Сдвиг в октавах'), midiOctave, -4, 4)}
-    ${num('midiRange', uiText('Pitch Bend, ± полутонов'), midiRange, 1, midiRouting === 'midi' ? 12 : 96)}</div>
+    <div id="midiLimits">${num('midiOct', uiText('Сдвиг в октавах'), midiOctave, -4, 4)}
+    ${num('midiRange', uiText('Pitch Bend, ± полутонов'), midiRange, 1, midiRouting === 'midi' ? 12 : 96)}</div></div>
     <small id="midiHint"></small>
     <small>Записываются сила, длительность с педалью, высота до ±1200 ¢ внутри ноты, давление канала и яркость CC74. Клавиша H открывает кривые. При перезапуске вход выключен.</small>`,
     async () => {
@@ -1537,17 +1540,22 @@ async function midiPanel() {
       midiOctave = +$('#midiOct').value;
       midiRange = +$('#midiRange').value;
     },
+    640,
   );
   const routing = $('#midiRouting'),
     range = $('#midiRange'),
-    mode = $('#midiMode');
+    mode = $('#midiMode'),
+    showOctave = octavePanel($('#midiHint'), $('#midiOct'));
   const explain = () => {
+    showOctave(mode.value === 'octave');
     const basis =
-      mode.value === 'hz'
-        ? uiText('Высота при нажатии сохраняется с поправкой в центах, включая начальный изгиб.')
-        : mode.value === 'scale'
-          ? uiText('Клавиша 69 играет тонику лада.')
-          : uiText('Клавиша 69 играет A4 проекта.');
+      mode.value === 'octave'
+        ? octaveHint()
+        : mode.value === 'hz'
+          ? uiText('Высота при нажатии сохраняется с поправкой в центах, включая начальный изгиб.')
+          : mode.value === 'scale'
+            ? uiText('Клавиша 69 играет тонику лада.')
+            : uiText('Клавиша 69 играет A4 проекта.');
     $('#midiHint').textContent =
       basis +
       (routing.value === 'midi'
@@ -1560,7 +1568,7 @@ async function midiPanel() {
     range.max = mpe ? 96 : 12;
     if (mpe !== wasMpe) {
       range.value = mpe ? 48 : 2;
-      mode.value = mpe ? 'hz' : 'steps';
+      if (mode.value !== 'octave') mode.value = mpe ? 'hz' : 'steps';
     }
     wasMpe = mpe;
     explain();

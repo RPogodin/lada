@@ -247,6 +247,78 @@ struct Instance {
             check(peak > .00001 && notes == 0, "audible audio");
         stop();
     }
+    // Test via the public event bus. The two bottom keys share a pitch in
+    // this five-note map. Release them in reverse order, one with no note ID.
+    void liveKeys(bool running = true) {
+        start();
+        EventList in(64), out(256);
+        auto press = [&](int sample, int16 key, int id, bool down) {
+            Event e{};
+            e.sampleOffset = sample;
+            if (down) {
+                e.type = Event::kNoteOnEvent;
+                e.noteOn = {0, key, 0.f, 0.8f, 0, id};
+            } else {
+                e.type = Event::kNoteOffEvent;
+                e.noteOff = {0, key, 0.f, id, 0.f};
+            }
+            check(in.addEvent(e) == kResultOk, "queue live input");
+        };
+        press(1, 60, 919, true);
+        press(2, 61, -1, true);
+        press(3, 62, 928, true);
+        press(4, 72, -1, true);
+        press(77, 61, -1, false);
+        press(78, 60, 919, false);
+        press(79, 72, -1, false);
+        press(80, 62, 928, false);
+        float l[128]{}, r[128]{};
+        float *stereo[] = {l, r};
+        AudioBusBuffers buffer{};
+        buffer.numChannels = 2;
+        buffer.channelBuffers32 = stereo;
+        ProcessContext clock{};
+        clock.sampleRate = rate;
+        clock.tempo = 120;
+        clock.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
+                      (running ? ProcessContext::kPlaying : 0);
+        ProcessData data{};
+        data.processMode = kRealtime;
+        data.symbolicSampleSize = kSample32;
+        data.numSamples = 128;
+        data.numOutputs = 1;
+        data.outputs = &buffer;
+        data.inputEvents = &in;
+        data.outputEvents = &out;
+        data.processContext = &clock;
+        check(dsp->process(data) == kResultOk, "play physical keys");
+        const int notes[] = {57, 57, 61, 69}, release[] = {78, 77, 80, 79};
+        int bends[16]{}, sounding = 0, ended = 0;
+        for (int i = 0; i < out.getEventCount(); ++i) {
+            Event e{};
+            check(out.getEvent(i, e) == kResultOk, "read live output");
+            if (e.type == Event::kLegacyMIDICCOutEvent && e.midiCCOut.controlNumber == kPitchBend) {
+                const auto &cc = e.midiCCOut;
+                check(cc.channel >= 0 && cc.channel < 16, "wheel channel");
+                bends[cc.channel] = cc.value + 128 * cc.value2;
+            } else if (e.type == Event::kNoteOnEvent) {
+                int ch = e.noteOn.channel;
+                check(ch >= 0 && ch < 4 && e.noteOn.pitch == notes[ch] && e.sampleOffset == 1 + ch &&
+                          bends[ch] == (ch == 2 ? 6144 : 8192) && !(sounding & (1 << ch)),
+                      "C to C pitch, sample and bend");
+                sounding |= 1 << ch;
+            } else if (e.type == Event::kNoteOffEvent) {
+                int ch = e.noteOff.channel;
+                check(ch >= 0 && ch < 4 && e.noteOff.pitch == notes[ch] && e.sampleOffset == release[ch] &&
+                          (sounding & (1 << ch)) && !(ended & (1 << ch)),
+                      "independent note releases");
+                ended |= 1 << ch;
+            }
+        }
+        check(sounding == 15 && ended == 15, "four live pitches and releases");
+        printf("C to C input, four voices, 350-cent third and independent releases OK\n");
+        stop();
+    }
     ~Instance() {
         hide();
         stop();
@@ -345,7 +417,45 @@ static void test(NSString *which) {
         check([js(b.web, @"document.querySelector('#cancel').click();"
                           "return current().notes.find(n=>n.id===4).step===6") boolValue],
               "temporary note shift stays out of project");
+        b.resize(840, 500);
+        check([js(b.web, @"await settings({tonic:0,scale:[0,7,10,14,20]});vstPanel();"
+                         "const mode=$('#lrMode');mode.value='octave';$('#lrRoute').value='voices';"
+                         "mode.onchange();const d=$('#dialogBody');"
+                         "return $('#octaveKeys').children.length===13&&d.scrollHeight<=d.clientHeight+1&&"
+                         "d.scrollWidth<=d.clientWidth+1;") boolValue], "compact VST3 keyboard");
+        capture(b.web, @"compact-midi.png");
+        check([js(b.web, @"$('#octaveKeys [data-key=\"62\"]').click();await rpc('vstInfo');"
+                         "return $('#dialogError').hidden;") boolValue], "play keyboard preview");
+        b.play(@"octave-preview", true, false, true, 1);
+        js(b.web, @"$('#form').requestSubmit();return true");
+        spin(.4);
+        check([js(b.web, @"return !dialog.open && vstStatus.options.run==='octave' &&"
+                         "vstStatus.options.routing==='voices'") boolValue], "keyboard mode");
+        check([js(b.web, @"toggleStepEntry();await rpc('vstInfo');return stepEntry") boolValue],
+              "arm host step input");
+        b.liveKeys();
+        check([js(b.web, @"await poll();await queue;return current().notes.length===4") boolValue],
+              "FL transport does not write its pattern into the score");
+        b.liveKeys(false);
+        spin(.3);
+        check([js(b.web, @"await poll();await queue;const ns=current().notes.filter(n=>n.id>4);"
+                         "return ns.map(n=>n.step).sort((a,b)=>a-b).join()==='-24,-17,0'&&"
+                         "ns.every(n=>n.start===ns[0].start&&n.duration===noteLen()&&n.velocity===102)") boolValue],
+              "input writes one chord without doubling a repeated key");
+        check([js(b.web, @"await historyStep(false);toggleStepEntry();return current().notes.length===4") boolValue],
+              "undo the chord in one step");
+        b.liveKeys(false);
+        check([js(b.web, @"await poll();await queue;return current().notes.length===4") boolValue],
+              "disarmed input is monitoring only");
+        printf("Host step entry: stopped, armed, voice merge, velocity, undo OK\n");
         b.hide();
+        MemoryStream keyboard;
+        b.save(keyboard);
+        {
+            Instance recalled;
+            recalled.load(keyboard);
+            recalled.liveKeys();
+        }
         a.show();
         capture(a.web, @"roll.png");
         check([js(a.web, @"document.querySelector('#tuning').click();return "
