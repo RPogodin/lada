@@ -5,6 +5,8 @@
   "Ошибка чтения акустического инструмента «{}»": "Cannot read acoustic instrument “{}”",
   "Укажите не более {MAX_NOTES} ID нот": "Specify up to {MAX_NOTES} note IDs",
   "Укажите диапазон внутри проекта": "Choose a range inside the project",
+  "Выберите общий фрагмент до 6 секунд в каждой версии": "Choose a range that fits both versions, up to 6 seconds each",
+  "Для сравнения выберите дорожку из обеих версий или слушайте весь микс": "Choose a track present in both versions or compare the full mix",
   "Высота за пределами клавиатуры": "Pitch is outside the keyboard range",
   "Для звука выберите исходную частоту от 20 до 5000 Гц": "Choose a root frequency from 20 to 5,000 Hz",
   "Выберите такт внутри проекта": "Choose a bar inside the project",

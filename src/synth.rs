@@ -1045,7 +1045,7 @@ impl Render {
         out: &mut impl Write,
         preview: bool,
         progress: &mut dyn FnMut(f32) -> Result<()>,
-        mut meter: Option<&mut crate::meter::Meter>,
+        meter: Option<&mut crate::meter::Meter>,
     ) -> Result<()> {
         if self.loop_at.is_some() {
             return Err("Для рендера выберите конечный фрагмент".into());
@@ -1057,6 +1057,34 @@ impl Render {
         };
         let frames = frames.try_into().map_err(|_| "Слишком длинный WAV")?;
         wav::header(out, frames, channels, bits, rate).map_err(|e| e.to_string())?;
+        self.write_samples(out, frames, preview, progress, meter)
+    }
+
+    /// Append one independent side of a comparison using the usual preview
+    /// filter. A short release and the normal final fade leave room for the
+    /// other version without changing the level or cutting off its attack.
+    pub(crate) fn comparison_side(
+        mut self,
+        out: &mut Vec<u8>,
+        progress: &mut dyn FnMut(f32) -> Result<()>,
+    ) -> Result<crate::meter::Report> {
+        self.tail = u64::from(RATE) / 4;
+        let frames = (self.frames() / 2)
+            .try_into()
+            .map_err(|_| "Слишком длинный WAV")?;
+        let mut meter = crate::meter::Meter::default();
+        self.write_samples(out, frames, true, progress, Some(&mut meter))?;
+        Ok(meter.finish(0))
+    }
+
+    fn write_samples(
+        &mut self,
+        out: &mut impl Write,
+        frames: u32,
+        preview: bool,
+        progress: &mut dyn FnMut(f32) -> Result<()>,
+        mut meter: Option<&mut crate::meter::Meter>,
+    ) -> Result<()> {
         let mut block = Vec::with_capacity(24576);
         let mut half = preview.then(crate::resample::HalfRate::new);
         for i in 0..frames {

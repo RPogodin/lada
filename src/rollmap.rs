@@ -425,7 +425,7 @@ pub fn render(
         json!({
             "added":added,"removed":removed,"modified":modified,"outside_view":outside,
             "tracks":compare_tracks(b,p),
-            "tuning":b.edo!=p.edo || b.reference_hz!=p.reference_hz,
+            "tuning":b.grid()!=p.grid() || b.reference_hz!=p.reference_hz,
             "scale":b.scale!=p.scale || b.tonic!=p.tonic,
             "markers":b.markers!=p.markers,
             "time":b.bpm!=p.bpm || b.tempo!=p.tempo || b.bars!=p.bars || b.beats_per_bar!=p.beats_per_bar,
@@ -435,7 +435,7 @@ pub fn render(
         })
     });
     let body = json!({
-        "edo":p.edo,"bpm":p.bpm,"reference_hz":p.reference_hz,"from":from,"to":to,
+        "edo":p.edo,"temperament":p.temperament,"bpm":p.bpm,"reference_hz":p.reference_hz,"from":from,"to":to,
         "notes_in_view":visible,"tracks":tracks,"changes_in_project":changes,"committed":false,
         "legend":"Time in bars from 1. Vertical pitch in cents above the original reference. Track colors include muted parts. White edges mark changed or added notes. Dashed coral shows former pitches and removed notes. Changed note counts cover the full project.",
         "axes":{"zero_hz":view.reference,"low_cents":axes.low,"high_cents":axes.high,
@@ -475,6 +475,40 @@ mod tests {
         assert_eq!(v["changes_in_project"]["outside_view"], 0);
         assert!(render(None, &c, None, 44, 43).is_err());
     }
+    #[test]
+    fn names_changed_temperaments_even_when_the_number_of_rows_stays_the_same() {
+        use crate::temperament::Temperament::{Just, Pythagorean};
+        let mut a = Project::blank();
+        a.edo = 7;
+        a.scale.clear();
+        a.temperament = Some(Just);
+        a.tracks[0].notes.push(Note {
+            id: 1,
+            start: 0,
+            duration: 960,
+            step: 2,
+            velocity: 100,
+            fine: 0.,
+            bend: vec![],
+            modulation: Default::default(),
+        });
+        a.next_note = 2;
+        let mut b = a.clone();
+        for (tuning, id) in [
+            (Some(Pythagorean), json!("pythagorean")),
+            (None, Value::Null),
+        ] {
+            b.temperament = tuning;
+            let (info, _) = render(Some(&a), &b, None, 0, 960).unwrap();
+            assert_eq!(info["changes_in_project"]["tuning"], true);
+            assert_eq!(info["changes_in_project"]["modified"], 1);
+            assert_eq!(info["temperament"], id);
+            let (same, _) = render(Some(&b), &b, None, 0, 960).unwrap();
+            assert_eq!(same["changes_in_project"]["tuning"], false);
+            assert_eq!(same["changes_in_project"]["modified"], 0);
+        }
+    }
+
     #[test]
     fn shows_removed_track_even_without_destination() {
         let a = crate::demo::study();

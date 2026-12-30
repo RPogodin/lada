@@ -37,7 +37,7 @@ impl Drafts {
         });
         Ok(id)
     }
-    fn get(&self, revision: u64, id: &str) -> Result<Arc<Project>> {
+    pub(crate) fn get(&self, revision: u64, id: &str) -> Result<Arc<Project>> {
         let entries = self.0.lock().map_err(|_| "Draft cache unavailable")?;
         let d = entries
             .iter()

@@ -82,8 +82,16 @@ To vary one note while auditioning the whole passage, keep the selection and set
 Check `five_notes.approach` separately. It can be present even when no shift fits. The fields `note`, `start_cents` and `arrival_ms` describe one bend into the target pitch. Its `edits` contain a standard `bend` operation. A negative start approaches from below. Pass a single note ID if the musician has chosen the destination. If the field is absent, leave the existing expression alone.
 
 1. Pick a variation and pass its `edits` to `edit` with `dry_run: true`, the same revision and the same parent draft if used.
-2. Compare the parent and child with `preview` over the same ticks. Omit `track` to include the bass. Use the child draft for `piano_roll` and `propose`.
+2. Set `compare_to` to the parent draft ID and `draft_id` to the child ID in `preview`. Omit `track` to include the bass. Use the same pair for `piano_roll` and send the child to `propose`.
 3. If the revision has changed, fetch the selection again and recalculate. No part of `tuning` changes the score or the editor's active grid.
+
+## Compare two versions
+
+Pass `compare_to: "score"` to hear the current score first, or pass a draft ID from this session and revision. This is A. B is the usual preview target, such as a new draft, edits on top of a draft, or a proposed take. The [worked example](#worked-example) uses the current score and one temporary edit. The same `compare_to` in `piano_roll` shows changes relative to A, including when both drafts contain tracks absent from the saved score.
+
+`preview` returns one mono WAV. Both versions use the same tick range and their own tempo, gain and effects. Each can last up to six seconds plus 250 ms of release. A 100 ms silent gap separates them. Omit `to` for the longest common range within those limits. Choose a track that exists in both versions or omit `track` to hear both mixes.
+
+Read `comparison.a` and `comparison.b` for `start_frame`, `frames` and separate stereo `levels`. Divide `comparison.b.start_frame` by `comparison.rate` (24,000 Hz) to cue B in the WAV. The meters use 48 kHz stereo before downsampling. Omit `compare_to` for a single preview of up to 12 seconds plus a three-second release.
 
 ## Give the player a fingering
 
@@ -194,13 +202,14 @@ These eight objects are the **params** for successive `tools/call` requests. Run
 }
 ```
 
-5. Hear a temporary second voice tuned to a 4/5 ratio. The second content block contains audio.
+5. Hear the saved phrase first, then the same phrase with a temporary second voice at a 4/5 ratio. The second content block contains both passes in one WAV.
 
 ```json
 {
   "name": "preview",
   "arguments": {
     "revision": 3,
+    "compare_to": "score",
     "from": 0,
     "to": 3840,
     "edits": [

@@ -455,6 +455,35 @@ try {
     const both = await call('score', {revision, draft_id:moved.draft_id, ids:[1,2,3,4,5,6,7,8,9]});
     assert.deepEqual(both.notes.sort((a,b) => a.note.id - b.note.id).map(n => n.note.step),
       [0,7,11,14,20,24,-24,-20,-14]);
+    // Both temporary scores contain new tracks. A comparison against
+    // the live, empty sheet would misreport all nine notes as additions.
+    const ab = { revision, compare_to: bass.draft_id, draft_id: moved.draft_id, from: 0, to: 2880 };
+    const map = await call('piano_roll', ab);
+    assert.equal(map.compare_to, ab.compare_to);
+    assert.equal(map.changes_in_project.modified, 2);
+    assert.equal(map.changes_in_project.added, 0);
+    const pair = await client.callTool({ name: 'preview', arguments: ab });
+    assert.equal(pair.isError, false);
+    const { comparison, committed } = pair.structuredContent;
+    assert.equal(committed, false);
+    assert.equal(pair.structuredContent.compare_to, ab.compare_to);
+    assert.equal(pair.structuredContent.draft_id, ab.draft_id);
+    assert.equal(comparison.rate, 24000);
+    assert.equal(comparison.a.levels.rate, 48000);
+    assert.equal(comparison.b.start_frame, comparison.a.frames + 2400);
+    assert.equal(comparison.a.frames, comparison.b.frames);
+    assert.equal(pair.content[1].mimeType, 'audio/wav');
+    const pcm = Buffer.from(pair.content[1].data, 'base64').subarray(44);
+    const start = 2 * comparison.b.start_frame;
+    assert.equal(pcm.length, start + 2 * comparison.b.frames);
+    assert.ok(pcm.subarray(0, 4800).equals(pcm.subarray(start, start + 4800)));
+    assert.ok(!pcm.subarray(0, comparison.a.frames * 2).equals(pcm.subarray(start)));
+    const missing = await client.callTool({
+      name: 'preview', arguments: { ...ab, compare_to: draft_id, track: 2 },
+    });
+    assert.ok(missing.isError);
+    assert.match(missing.content[0].text, /track present in both|дорожку из обеих/);
+    console.log('MCP A/B · parent and child drafts, exact audio boundary, two changed notes, unchanged bass');
     for (const bass_track of [1,3]) {
       const bad = await client.callTool({name:'tuning',arguments:{
         revision,draft_id:bass.draft_id,selection:{...selection,bass_track},

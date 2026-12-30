@@ -7,6 +7,11 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 ### Added
 
 - **A/B** in **Phrase variations** alternates the original and a variation on each loop. The editor and Lada Roll show which version is playing. **Apply** keeps the chosen change even while you hear the original.
+- MCP clients can compare two drafts or a draft against the score with `compare_to`. `preview` returns one WAV with separate meters and an exact cue for B. `piano_roll` highlights changes from the same reference.
+
+### Fixed
+
+- MCP piano roll comparisons now flag a change between tunings with the same number of steps, such as just major and Pythagorean. The response includes the target temperament.
 
 ## [1.6.0] - 2026-12-30
 

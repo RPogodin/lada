@@ -41,6 +41,9 @@ def main():
         assert data[2]["analysis"]["notes"] == 6 and data[2]["dry_run"]
         assert data[3]["revision"] == 3 and data[3]["matching_notes"] == 6
         assert replies[5]["result"]["content"][1]["type"] == "audio"
+        assert data[4]["compare_to"] == "score"
+        pair = data[4]["comparison"]
+        assert pair["a"]["frames"] + pair["gap_frames"] == pair["b"]["start_frame"]
         assert data[5]["review"]["id"] == ""
         assert data[6]["status"] == "proposed" and len(data[6]["takes"]) == 2
         assert data[7]["revision"] == 3 and data[7]["matching_notes"] == 6

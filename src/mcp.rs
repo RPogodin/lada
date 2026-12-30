@@ -1,5 +1,6 @@
 //! Newline-delimited JSON-RPC on stdio. stdout is reserved for protocol frames.
 mod access;
+mod comparison;
 use crate::{
     Result,
     analysis::{self, Query},
@@ -58,7 +59,7 @@ params!(Search{
 });
 params!(Fresh{revision:u64,title:String,edo:i32,temperament:Option<crate::temperament::Temperament>,bars:Option<u32>,bpm:Option<f64>});
 params!(History{revision:u64,redo:Option<bool>});
-params!(Preview{revision:u64,from:Option<u32>,to:Option<u32>,track:Option<u32>,draft_id:Option<String>,edits:Option<Vec<Edit>>,review_id:Option<String>,take_index:Option<usize>});
+params!(Preview{revision:u64,from:Option<u32>,to:Option<u32>,track:Option<u32>,draft_id:Option<String>,edits:Option<Vec<Edit>>,review_id:Option<String>,take_index:Option<usize>,compare_to:Option<String>});
 params!(Levels{revision:u64,from:Option<u32>,to:Option<u32>,track:Option<u32>,draft_id:Option<String>});
 params!(Export{revision:u64,name:String,format:Format,track:Option<u32>,from:Option<u32>,to:Option<u32>,cycle:Option<bool>,master:Option<crate::master::Target>});
 params!(Versions{name:Option<String>,revision:Option<u64>,track:Option<u32>,from:Option<u32>,to:Option<u32>,at:Option<u32>,snap:Option<bool>});
@@ -302,14 +303,14 @@ pub fn tools() -> Vec<Value> {
     add!(
         "piano_roll",
         Preview,
-        "PNG roll and change counts for score, draft_id, edits or review_id + zero-based take_index. Curves in cents. Bars. Optional track, from/to ticks.",
+        "PNG and change counts for score, draft_id, edits or review_id + zero-based take_index. compare_to: 'score' or a draft ID. Optional track, from/to ticks.",
         true,
         false
     );
     add!(
         "preview",
         Preview,
-        "Audition score, draft_id, edits or review_id + zero-based take_index. Mono WAV 24 kHz with stereo levels. 12 s plus tails. Isolated track ignores mute/solo.",
+        "Score, draft_id, edits or review_id + zero-based take_index. Mono WAV 24 kHz, stereo levels. 12 s. track ignores mute/solo. compare_to: 'score' or draft ID for A then B (6 s each).",
         true,
         false
     );
@@ -836,7 +837,7 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             s
         }
         "preview" | "piano_roll" | "levels" => {
-            let a: Preview = if name == "levels" {
+            let mut a: Preview = if name == "levels" {
                 let Levels {
                     revision,
                     from,
@@ -853,6 +854,7 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
                     edits: None,
                     review_id: None,
                     take_index: None,
+                    compare_to: None,
                 }
             } else {
                 args(a)?
@@ -860,7 +862,12 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             let d = w.read()?;
             d.check(a.revision)?;
             let mut range = None;
-            let candidate = match (a.draft_id.as_deref(), a.edits, a.review_id, a.take_index) {
+            let candidate = match (
+                a.draft_id.as_deref(),
+                a.edits.take(),
+                a.review_id.take(),
+                a.take_index,
+            ) {
                 (None, None, None, None) => None,
                 (id, edits, None, None) => Some(w.drafts.candidate(
                     d.revision,
@@ -881,19 +888,29 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
                 }
             };
             let p = candidate.as_ref().unwrap_or(&d.project);
+            let base_draft = a
+                .compare_to
+                .as_deref()
+                .filter(|&id| id != "score")
+                .map(|id| w.drafts.get(d.revision, id))
+                .transpose()?;
+            let reference = base_draft.as_deref().unwrap_or(&d.project);
             let from = a.from.unwrap_or_else(|| range.map_or(0, |r| r.0));
             let end = range.map_or(p.length(), |r| r.1);
             if name == "piano_roll" {
+                let base = (candidate.is_some() || a.compare_to.is_some()).then_some(reference);
                 let to = a.to.unwrap_or_else(|| {
                     if range.is_none() {
-                        p.length().max(d.project.length())
+                        p.length().max(base.map_or(0, Project::length))
                     } else {
                         end
                     }
                 });
-                let base = candidate.as_ref().map(|_| &d.project);
                 let (mut value, image) = crate::rollmap::render(base, p, a.track, from, to)?;
                 value["revision"] = json!(a.revision);
+                if let Some(id) = a.compare_to {
+                    value["compare_to"] = json!(id)
+                }
                 if let Some(id) = a.draft_id {
                     value["draft_id"] = json!(id)
                 }
@@ -902,6 +919,9 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
                     json!({"type":"image","mimeType":"image/png","data":STANDARD.encode(image)}),
                 );
                 return Ok(r);
+            }
+            if a.compare_to.is_some() {
+                return comparison::preview(w, [reference, p], &a, from, end, &mut progress);
             }
             let measure = name == "levels";
             let default_end = if measure {
