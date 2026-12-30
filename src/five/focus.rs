@@ -15,6 +15,7 @@ pub(super) struct Focus {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Change {
     Approach,
+    Neighbor,
     Shift,
 }
 

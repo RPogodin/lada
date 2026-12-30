@@ -210,13 +210,13 @@ module.exports = async function checkVariations(page) {
   assert.deepEqual(await page.evaluate(() => [...selected]), [7]);
   await page.evaluate(() => historyStep(false));
   assert.deepEqual((await score()).p, original.p);
-  // Dense grids have many candidate thirds. Keep the five rows within
+  // Dense grids have many candidate thirds. Keep all six rows within
   // a small plug-in window and leave a new root local to this comparison.
   await page.evaluate(async () => {
     await newProject();
     await settings({ edo: 159, tonic: 0, scale: [] });
     await writeNotes(
-      [0, 40, 67, 41, 67, 43, 67, 47, 67, 49, 67, 51, 67, 130, 93, 134].map((step, i) => ({
+      [0, 0, 0, 40, 67, 41, 67, 43, 67, 47, 67, 49, 67, 51, 67, 130, 93, 134].map((step, i) => ({
         step,
         start: i * 240,
         duration: i === 6 ? 240 : 180,
@@ -228,7 +228,16 @@ module.exports = async function checkVariations(page) {
   await page.setViewportSize({ width: 840, height: 500 });
   await click('#varButton');
   await page.waitForSelector(picker + 'low]');
-  assert.equal(await page.locator('#variations button').count(), 5);
+  assert.equal(await page.locator('#variations button').count(), 6);
+  const repeated = (await score()).p;
+  const neighbor = page.locator('[data-variation=neighbor]');
+  assert.match(await neighbor.innerText(), en ? /Neighbor tone/ : /Соседняя нота/);
+  assert.match(await neighbor.innerText(), /0 → \+52[.,]8 → 0 ¢/);
+  await click('#varLoop');
+  await page.keyboard.press('6');
+  await page.waitForSelector('[data-variation=neighbor][aria-pressed=true]');
+  assert.match(await page.innerText('#varHint'), en ? /middle note/ : /средняя/);
+  assert.deepEqual((await score()).p, repeated);
   if (process.env.LADA_PICTURES) {
     await page.locator('#dialog').screenshot({
       path: (en ? 'output/playwright/en' : 'output/playwright') + '/approach-small.png',
@@ -245,6 +254,24 @@ module.exports = async function checkVariations(page) {
     }),
     true,
   );
+  await page.setViewportSize({ width: 840, height: 601 });
+  assert.ok(await page.evaluate(() => $('#dialogBody').scrollHeight <= $('#dialogBody').clientHeight + 1));
+  await click('#varOne');
+  await page.waitForFunction(() => $('#varAt')?.title.startsWith('#2 '));
+  await page.waitForSelector('[data-variation=neighbor][aria-pressed=true]');
+  assert.equal(await neighbor.getAttribute('aria-keyshortcuts'), '6');
+  await click('#form [type=submit]');
+  await idle();
+  const moved = JSON.parse(JSON.stringify(repeated));
+  moved.tracks[0].notes[1].step += 7;
+  assert.deepEqual((await score()).p, moved);
+  assert.deepEqual(await page.evaluate(() => [...selected]), [moved.tracks[0].notes[1].id]);
+  await page.evaluate(() => historyStep(false));
+  assert.deepEqual((await score()).p, repeated);
+  await page.setViewportSize({ width: 840, height: 500 });
+  await page.evaluate(() => select(current().notes.map((n) => n.id)));
+  await click('#varButton');
+  await page.waitForSelector(picker + 'neighbor]');
   await page.selectOption('#varRoot', '40');
   await click('#cancel');
   await idle();
@@ -258,6 +285,19 @@ module.exports = async function checkVariations(page) {
   await click('#varButton');
   await page.waitForSelector(picker + 'approach]');
   assert.ok(await page.locator('#varRoot').isHidden());
+  assert.equal(await page.locator('#variations button').count(), 2);
+  await click('#cancel');
+  await idle();
+  // These short notes cannot take a bend. Their unequal tuning has a
+  // small local step below A4 even though no third or seventh can move.
+  await page.evaluate(async () => {
+    await settings({ edo: 7, temperament: 'pythagorean', tonic: 0, scale: [] });
+    select(current().notes.slice(0, 3).map((n) => n.id));
+  });
+  assert.ok(await page.locator('#varButton').isVisible());
+  await click('#varButton');
+  await page.waitForSelector(picker + 'neighbor]');
+  assert.match(await neighbor.innerText(), /[−-]90[.,]2 → 0 ¢/);
   assert.equal(await page.locator('#variations button').count(), 2);
   await click('#cancel');
   await idle();

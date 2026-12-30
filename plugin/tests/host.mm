@@ -201,6 +201,7 @@ struct Instance {
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
+        const bool neighbor = [label isEqual:@"neighbor-24"];
         const bool stepDemo = [label isEqual:@"step-24"] || [label isEqual:@"step-pelog"];
         const bool fiveKey = [label isEqual:@"five-key"];
         const bool focus = [label isEqual:@"bass-focus"];
@@ -262,14 +263,15 @@ struct Instance {
                         check(pitch == 69. + notes / 2. && i + e.sampleOffset == notes * 21600,
                               "test pitch and onset at 48 kHz");
                     }
-                    if (stepDemo) {
+                    if (stepDemo || neighbor) {
                         const int ch = e.noteOn.channel;
                         check(ch >= 0 && ch < 16, "tuning demo channel");
                         const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
-                        const double distance = [label isEqual:@"step-24"] ? .5 : 141. * 12. / 1227.;
+                        const double distance = [label isEqual:@"step-pelog"] ? 141. * 12. / 1227. : .5;
                         const double expected = 69. + (notes == 1 ? distance : 0.);
-                        printf("Tuning demo %d, pitch %.6f, expected %.6f\n", notes, pitch, expected);
-                        check(std::abs(pitch - expected) < .001 && i + e.sampleOffset == 21600 * notes,
+                        const int onset = (neighbor ? 12000 : 21600) * notes;
+                        printf("%s %d, pitch %.6f, expected %.6f\n", label.UTF8String, notes, pitch, expected);
+                        check(std::abs(pitch - expected) < .001 && i + e.sampleOffset == onset,
                               "one real step up and back to the reference");
                     }
                     if (expectedPitch >= 0) {
@@ -293,6 +295,8 @@ struct Instance {
                         check(i + e.sampleOffset == (offs ? 55200 : 17280), "test note release at 48 kHz");
                     if (stepDemo)
                         check(i + e.sampleOffset == 21600 * offs + 19425, "step release at 48 kHz");
+                    if (neighbor)
+                        check(i + e.sampleOffset == 12000 * offs + 10500, "unchanged 420-tick gates");
                     if (arrival >= 0) {
                         check(voice == e.noteOff.channel && e.noteOff.pitch == key && settled >= 0,
                               "approach settled before release");
@@ -603,6 +607,18 @@ static void test(NSString *which) {
                                   "return p.tracks[0].notes.every((n,i)=>n.step===i) &&"
                                   "p.tracks[1].notes.every((n,i)=>n.step===i-30);") boolValue],
                   "cancel leaves both parts intact");
+            check([js(duet.web,
+                      @"await edit('Repeat',[{op:'phrase',track:1,at:3840,unit:480,gate:.875,steps:[0,0,0]}]);"
+                       "select(current().notes.filter(n=>n.start>=3840).map(n=>n.id));variationPanel(0);"
+                       "await rpc('vstInfo');$('#varMix').checked=false;"
+                       "const el=$('[data-variation=neighbor]');if(!el)return false;"
+                       "el.click();await rpc('vstInfo');"
+                       "return el.innerText.includes('+50') && $('#dialogError').hidden;") boolValue],
+                  "audition the middle of three repeated notes through the MIDI output");
+            duet.play(@"neighbor-24", true, false, true, 3);
+            check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
+                                "return current().notes.filter(n=>n.start>=3840).every(n=>n.step===0);") boolValue],
+                  "neighbor preview leaves the repeated notes unchanged");
         }
         b.show();
         js(b.web, @"$('#lrTest').click();await rpc('vstInfo');return true");

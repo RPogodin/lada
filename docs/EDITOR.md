@@ -54,6 +54,10 @@ If another part overlaps your selection, open **Reference** and choose its track
 
 The count below the choices shows how many selected notes have one steady lower note throughout. Chords, gaps and moving bass pitches leave that part of the melody alone. The count beside a choice shows how many melody notes it changes. The bass track and project root stay as written.
 
+Try **Neighbor tone** on three consecutive notes at the same pitch. In 24 EDO, draw three eighth notes on A4, select all three, and compare **Original** with **0 → +50 → 0 ¢**. You hear a quarter tone up and back. **Apply** moves just the middle note and selects it. Switch on **One note** to try another repeat inside a longer passage.
+
+Keep each note at least 60 ms long and gaps at most 100 ms. Let the last note ring at least as long as the middle one. The three notes must share a row and fine offset, with no bends or overlaps. The change follows the active tuning, up to 100 cents. Under **Follow bass**, each note needs a steady bass and only upward moves are offered.
+
 Try **Pitch approach** to ease into one sustained note. In the example, **+50 ¢ · 50 ms** starts a quarter tone above the seventh note and settles in 50 milliseconds. Alternate **4** and **1** to hear the difference. Applying selects the changed note. Press **H** to edit its curve.
 
 Lada Roll uses the host tempo when you open the list. If the tempo changes, the bend keeps its place in beats. Reopen the list to calculate a new approach at the current tempo.

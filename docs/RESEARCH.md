@@ -33,6 +33,12 @@ A [pooled analysis of 12 frequency discrimination studies](https://doi.org/10.10
 
 **One note** keeps the listening passage intact. Lada suggests a note that can move on the grid, falling back to a note that can take a pitch approach. Within a group it favours a longer duration at the playback tempo, then a stronger attack, then a later occurrence. This last choice leaves the opening intact when the same figure repeats. These are editing defaults. The arrows let the player choose any other eligible note.
 
+## Why change a repeated note?
+
+The [neighbour tone](https://milnepublishing.geneseo.edu/fundamentals-function-form/chapter/15-nonharmonic-tones/) leaves a pitch and returns to it. [Bharucha](https://doi.org/10.2307/40286176) describes how closeness in pitch and the order of tones affect the sense of melodic resolution. [Laden](https://doi.org/10.2307/40285651) found that relative durations can strengthen or weaken this effect in short melodies. Those experiments did not establish an ideal microtonal interval.
+
+**Neighbor tone** is a listening experiment. Select three consecutive repeats. Only the middle attack moves. Lada aims for 50 cents on the current grid and rejects moves over 100 cents. It tries the upper pitch first, then the lower one if the upper move is unavailable. Following a bass limits the move to the upper side. The return lasts at least as long as the excursion. Within a longer run, the default favours a shorter middle note, then a softer one. The 60 ms minimum note, 100 ms maximum gap and movement limits are editing choices. Use **Loop** and **A/B** to judge the result on your patch.
+
 ## Why play the scale before drawing?
 
 In [a recognition study with pianists](https://pubmed.ncbi.nlm.nih.gov/27027544/), participants learned melodies by playing or listening and later heard them with or without a changed pitch. Their responses to a pitch change depended on how they learned the melody. The experiment concerned familiar tonal expectations. It did not test a microtonal keyboard.

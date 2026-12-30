@@ -4,6 +4,14 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+### Added
+
+- **Neighbor tone** in **Phrase variations** moves the middle of three repeated notes and returns to the original pitch. In 24 EDO, try **0 → +50 → 0 ¢**. Lada Roll follows the host tempo. MCP clients can audition the same edit with `tuning` and `five_notes.neighbor.edits`.
+
+### Fixed
+
+- Switching to **One note** keeps the note you just auditioned with **Pitch approach** or **Neighbor tone**. The comparison and action buttons fit in a compact 840 × 500 plug-in window even with six choices.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added

@@ -940,7 +940,7 @@ output {
 .fiveLine span:last-child {
   color: var(--muted);
 }
-@media (max-height: 600px) {
+@media (max-height: 690px) {
   #dialog:has(#variations) {
     max-height: 96dvh;
   }
@@ -968,6 +968,16 @@ output {
   }
   #variations:has(button:nth-child(5)) {
     gap: 3px;
+  }
+}
+@media (max-height: 548px) {
+  #variations:has(button:nth-child(6)) button {
+    min-height: 36px;
+    padding-block: 1px;
+    line-height: 1.18;
+  }
+  #variations:has(button:nth-child(6)) canvas {
+    height: 30px;
   }
 }
 #canvasArea {

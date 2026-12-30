@@ -3,7 +3,9 @@
 function canVary(notes = selNotes()) {
   return (
     notes.length > 0 &&
-    (lastDoc.supports_variations || notes.some((n) => !n.bend?.length && noteSeconds(n) + 1e-9 >= 0.12))
+    (lastDoc.supports_variations ||
+      (lastDoc.supports_neighbors && notes.length >= 3) ||
+      notes.some((n) => !n.bend?.length && noteSeconds(n) + 1e-9 >= 0.12))
   );
 }
 
@@ -111,6 +113,9 @@ function variationPanel(root = p.tonic) {
   const hint = $('#varHint');
   const compareText = uiText('Сравните с оригиналом. Изменится только высота отмеченных нот.');
   const bendText = uiText('Подъезд плавно ведёт к высоте одной ноты. Ритм останется прежним.');
+  const neighborText = uiText('Из трёх одинаковых нот сдвинется только средняя.');
+  const hints = { approach: bendText, neighbor: neighborText };
+  const labels = { ...fiveLabels, approach: uiText('Подъезд'), neighbor: uiText('Соседняя нота') };
   const mix = $('#varMix');
   const loop = $('#varLoop');
   const submit = $('#form [type=submit]');
@@ -190,7 +195,7 @@ function variationPanel(root = p.tonic) {
       key = result.audition.key;
       stop.dataset.key = key;
       chosen = option;
-      hint.textContent = !chosen.edits ? initialHint : chosen.id === 'approach' ? bendText : compareText;
+      hint.textContent = chosen.edits ? hints[chosen.id] || compareText : initialHint;
       if (window.LADA_VST && result.routing_warning) {
         hint.textContent = vstRoutingText(result.routing_warning) + ' ' + vstRoutingHint(result.routing_warning);
       }
@@ -217,6 +222,7 @@ function variationPanel(root = p.tonic) {
       const {
         variations,
         approach,
+        neighbor,
         bass,
         focus: offered,
         host_bpm: offeredTempo,
@@ -241,6 +247,7 @@ function variationPanel(root = p.tonic) {
       $('#dialogError').hidden = true;
       const offeredRows = [{ id: 'original', changed: 0, intervals: [] }, ...variations];
       if (approach) offeredRows.push({ id: 'approach', changed: 1, intervals: [], ...approach });
+      if (neighbor) offeredRows.push({ id: 'neighbor', changed: 1, intervals: [], ...neighbor });
       // Keep each shortcut and the arrows under the same finger when a
       // different note only accepts a subset of the available changes.
       if (!one.checked) slots = [];
@@ -249,7 +256,7 @@ function variationPanel(root = p.tonic) {
       list.innerHTML = all
         .map((v, i) => {
           if (v.unavailable) {
-            const name = v.id === 'approach' ? uiText('Подъезд') : fiveLabels[v.id];
+            const name = labels[v.id];
             const tip = uiText('Для этой ноты вариант недоступен');
             return `<button type="button" data-variation="${v.id}" disabled title="${tip}" aria-label="${name} · ${tip}">
               <kbd aria-hidden="true">${i + 1}</kbd>
@@ -278,14 +285,15 @@ function variationPanel(root = p.tonic) {
             const extra = summary.length - 1;
             summary.splice(1, extra, uiText('Другие интервалы') + ' · ' + extra);
           }
+          let title = label;
           if (v.id === 'approach') {
-            summary.push(uiText('Подъезд'));
+            summary.push(labels.approach);
             summary.push(signed(asCents(v.start_cents)) + ' ¢ · ' + Math.round(v.arrival_ms) + uiText(' мс'));
+            title = uiText('Плавный вход в одну ноту. После применения нажмите H, чтобы править изгиб.');
+          } else if (v.id === 'neighbor') {
+            summary.push(labels.neighbor, '0 → ' + signed(asCents(v.cents)) + ' → 0 ¢');
+            title = neighborText;
           }
-          const title =
-            v.id === 'approach'
-              ? uiText('Плавный вход в одну ноту. После применения нажмите H, чтобы править изгиб.')
-              : label;
           return `<button type="button" data-variation="${v.id}" aria-pressed="false" aria-keyshortcuts="${i + 1}" title="${esc(title)}">
           <kbd aria-hidden="true">${i + 1}</kbd>
           ${icon('play', 14)}
@@ -299,12 +307,14 @@ function variationPanel(root = p.tonic) {
         if (!all[i].unavailable) button.onclick = () => hear(all[i]);
         drawVariation(button.querySelector('canvas'), notes, all[i].edits, one.checked ? focus.note : null);
       }
-      initialHint = variations.length
-        ? compareText
-        : approach
-          ? bendText
-          : lastDoc.supports_variations
-            ? uiText('Сдвигов нет. Выберите другую тонику или выделите одну мелодическую линию без аккордов.')
+      if (variations.length) initialHint = compareText;
+      else if (neighbor) initialHint = neighborText;
+      else if (approach) initialHint = bendText;
+      else
+        initialHint = lastDoc.supports_variations
+          ? uiText('Сдвигов нет. Выберите другую тонику или выделите одну мелодическую линию без аккордов.')
+          : lastDoc.supports_neighbors
+            ? uiText('Выделите три повтора одной ноты без изгиба или одну ноту от 120 мс.')
             : approachHint;
       if (bass) {
         const coverage =
@@ -314,7 +324,7 @@ function variationPanel(root = p.tonic) {
         initialHint = bass.covered
           ? coverage +
             ' ' +
-            (variations.length || approach
+            (variations.length || approach || neighbor
               ? uiText('Сравните с оригиналом.')
               : uiText('Подходящих сдвигов нет.'))
           : uiText('Выберите дорожку, где одна нижняя нота звучит от начала до конца ноты мелодии.');
@@ -331,7 +341,8 @@ function variationPanel(root = p.tonic) {
     $('#varScope').hidden = true;
     populate();
   };
-  one.onchange = () => populate(one.checked ? focus.note : undefined, true);
+  // Keep the note the player just heard when narrowing the comparison.
+  one.onchange = () => populate(one.checked ? chosen?.note ?? focus.note : undefined, true);
   prev.onclick = () => populate(focus.previous, true);
   next.onclick = () => populate(focus.next, true);
   mix.onchange = loop.onchange = alternate.onchange = () => {

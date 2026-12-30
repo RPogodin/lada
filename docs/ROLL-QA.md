@@ -91,6 +91,10 @@ Each row reports one render. The patch can vary on the next pass. After the corr
 
 The test host sends four physical keys, two of which share a pitch in the five-note layout. It checks three written notes, a common start, the grid duration and the incoming velocity. The host then suspends processing and asks the editor for the cursor three times. The next step stays selected. Undo removes the chord in one transaction. With the transport running, the same keys play without entering notes.
 
+## One neighbour tone in a repeated phrase
+
+At 120 BPM and 48 kHz, the test host selects three consecutive A4s in 24 EDO and auditions **Neighbor tone** on MIDI output. The three attacks stay at frames 0, 12,000 and 24,000. Each gate lasts 10,500 frames. MIDI note numbers plus channel pitch bend give 69, 69.5 and 69. Cancelling leaves all three notes at 69. The check runs with the transport stopped in both interface languages.
+
 ## Alternating a pitch approach with the original
 
 The host test plays an 800-tick note at 120 BPM. At 48 kHz, the four attacks fall on frames 0, 20,000, 40,000 and 60,000 even with 257-frame buffers. A starts at MIDI pitch 72. B starts at 71.5 and reaches 72 after 100 ms, within one MIDI control interval. The test checks the letter in the plug-in, sends **0** during the second B pass and counts four releases. It runs with the transport stopped.

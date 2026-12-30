@@ -6,7 +6,9 @@ use serde::Serialize;
 mod approach;
 mod bass;
 mod focus;
+mod neighbor;
 mod phrase;
+pub(crate) use neighbor::supports_neighbors;
 pub use phrase::{Selection, Variation};
 
 #[derive(Debug, Serialize)]

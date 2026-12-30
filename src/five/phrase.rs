@@ -1,6 +1,6 @@
-//! Compare shifts around the third and seventh, or approach one sustained
-//! pitch with a bend. Protect chord voices and the rest of the line.
-use super::{Choice, approach, choices, focus};
+//! Compare shifts around the third and seventh, a pitch approach or
+//! a neighbour tone. Protect chord voices and the rest of the line.
+use super::{Choice, approach, choices, focus, neighbor};
 use crate::{
     Result,
     edit::{Edit, ids_checked},
@@ -41,25 +41,27 @@ pub struct Movement {
     pub steps: i32,
 }
 
+impl Movement {
+    fn into_edit(self) -> Edit {
+        Edit::Shift(Shift {
+            track: self.track,
+            ids: self.ids,
+            steps: Some(self.steps),
+            ..Default::default()
+        })
+    }
+}
+
 impl Variation {
     pub(crate) fn into_edits(self) -> Vec<Edit> {
-        self.edits
-            .into_iter()
-            .map(|m| {
-                Edit::Shift(Shift {
-                    track: m.track,
-                    ids: m.ids,
-                    steps: Some(m.steps),
-                    ..Default::default()
-                })
-            })
-            .collect()
+        self.edits.into_iter().map(Movement::into_edit).collect()
     }
 }
 
 pub(crate) struct Comparison {
     pub variations: Vec<Variation>,
     pub approach: Option<approach::Approach>,
+    pub neighbor: Option<neighbor::Neighbor>,
     bass: Option<(u32, usize)>,
     focus: Option<focus::Focus>,
 }
@@ -76,11 +78,18 @@ impl Comparison {
         if let Some(approach) = self.approach {
             sets["approach"] = serde_json::json!(approach);
         }
+        if let Some(neighbor) = self.neighbor {
+            sets["neighbor"] = serde_json::json!(neighbor);
+        }
     }
 
     pub(crate) fn edits(self, id: &str) -> Option<Vec<Edit>> {
         if id == "approach" {
             return self.approach.map(|a| vec![a.into_edit()]);
+        }
+        if id == "neighbor" {
+            let [movement] = self.neighbor?.edits;
+            return Some(vec![movement.into_edit()]);
         }
         self.variations
             .into_iter()
@@ -122,7 +131,7 @@ fn role_map(grid: crate::temperament::Grid, tonic: i32, choices: &[Choice]) -> V
     role
 }
 
-const MAX_MOVE: f64 = 100. + 1e-7;
+pub(super) const MAX_MOVE: f64 = 100. + 1e-7;
 
 pub(super) fn possible(grid: crate::temperament::Grid, tonic: i32) -> bool {
     let Ok(set) = choices(grid, tonic) else {
@@ -198,6 +207,7 @@ impl Selection {
         let bass = self.bass_track.map(|id| (id, references.len()));
         let mut targets = focus::Targets::new(self.focus_id, notes.len());
         let approach = approach::suggest(p, clock, self.track, &notes, &line, &mut targets);
+        let neighbor = neighbor::suggest(p, clock, self, &notes, &line, &mut targets);
         let mut result: Vec<Variation> = vec![];
         // Equal grids share one projection at every root. An unequal
         // grid needs a separate projection for each rotation we use.
@@ -283,6 +293,7 @@ impl Selection {
         Ok(Comparison {
             variations: result,
             approach,
+            neighbor,
             bass,
             focus: targets.resolve(&notes, clock)?,
         })
@@ -690,6 +701,93 @@ mod tests {
         assert!(wrong.compare(&p, 0).is_err());
         wrong.bass_track = Some(1);
         assert!(wrong.compare(&p, 0).is_err());
+    }
+
+    #[test]
+    fn neighbor_keeps_the_return_pitch_and_expression_in_both_edit_paths() {
+        let (mut p, mut s) = line(&[0, 0, 0]);
+        for note in &mut p.tracks[0].notes {
+            note.fine = 7.25;
+        }
+        p.tracks[0].notes[1].modulation.pressure = vec![Control {
+            at: 0.4,
+            value: 94.,
+        }];
+        s.ids.reverse();
+        let all = s.compare(&p, 0).unwrap();
+        assert_eq!(all.focus.as_ref().unwrap().note, 2);
+        let mut offer = json!({});
+        all.attach(&mut offer);
+        assert_eq!(
+            offer["neighbor"],
+            json!({
+                "note":2, "cents":50.0, "edits":[{"op":"shift","track":1,"ids":[2],"steps":1}]
+            })
+        );
+        let edits = serde_json::from_value(offer["neighbor"]["edits"].clone()).unwrap();
+        let mcp = edited(&p, edits).unwrap();
+        s.focus_id = Some(2);
+        let changed = edited(&p, s.compare(&p, 0).unwrap().edits("neighbor").unwrap()).unwrap();
+        let mut expected = p.clone();
+        expected.tracks[0].notes[1].step += 1;
+        assert_eq!(changed, expected);
+        assert_eq!(mcp, expected);
+        assert!(s.compare(&changed, 0).unwrap().neighbor.is_none());
+        s.focus_id = Some(1);
+        assert!(s.compare(&p, 0).unwrap().edits("neighbor").is_none());
+    }
+
+    #[test]
+    fn neighbor_needs_three_consecutive_plain_selected_notes() {
+        let (p, mut s) = line(&[0, 0, 0, 0]);
+        s.ids = vec![1, 2, 4];
+        assert!(s.compare(&p, 0).unwrap().neighbor.is_none());
+        s.ids = vec![1, 2, 3];
+        for i in 0..3 {
+            let mut q = p.clone();
+            q.tracks[0].notes[i].fine = 0.5;
+            assert!(s.compare(&q, 0).unwrap().neighbor.is_none());
+            q.tracks[0].notes[i].fine = 0.;
+            q.tracks[0].notes[i].bend.push(Bend {
+                at: 0.5,
+                cents: 13.,
+            });
+            assert!(s.compare(&q, 0).unwrap().neighbor.is_none());
+            q.tracks[0].notes[i].bend.clear();
+            q.tracks[0].notes[i].duration += 1;
+            assert!(s.compare(&q, 0).unwrap().neighbor.is_none());
+        }
+        let mut q = p.clone();
+        q.tracks[0].notes[0].duration = 100;
+        assert!(s.compare(&q, 0).unwrap().neighbor.is_none());
+        q.tracks[0].notes[0].duration = 480;
+        q.tracks[0].notes[2].duration = 479;
+        assert!(s.compare(&q, 0).unwrap().neighbor.is_none());
+    }
+
+    #[test]
+    fn neighbor_uses_the_host_clock_and_protects_the_bass() {
+        let (mut p, s) = with_bass(&[0, 0, 0], &[-1, -1, -1]);
+        p.bpm = 120.;
+        for t in &mut p.tracks {
+            for n in &mut t.notes {
+                n.duration = 120;
+                n.start /= 4;
+            }
+        }
+        let clock = crate::tempo::Clock::host(140.).unwrap();
+        assert!(s.compare_at(&p, 0, &clock).unwrap().neighbor.is_none());
+        let target = s.compare(&p, 0).unwrap();
+        assert_eq!(target.neighbor.unwrap().cents, 50.);
+        assert_eq!(target.focus.unwrap().count, 1);
+        p.tempo = vec![crate::tempo::Point {
+            tick: 240,
+            bpm: 140.,
+        }];
+        assert!(s.compare(&p, 0).unwrap().neighbor.is_none());
+        p.tempo.clear();
+        p.tracks[1].notes[2].duration -= 1;
+        assert!(s.compare(&p, 0).unwrap().neighbor.is_none());
     }
 
     #[test]

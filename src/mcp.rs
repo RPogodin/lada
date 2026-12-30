@@ -227,7 +227,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament (preset.cents), default current. five_notes:true for scales above tonic 0..edo-1. With revision, optional draft_id: pattern.keys 'Z X,V:2 . N@90' (ZXCVBN) → five_notes.choices[].edits, selection → variations, approach, bass.covered, focus. Try via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI (72=tonic), piano:true adds spelling. scl: Scala text → scala.fit.",
+        "2–600 EDO or temperament (preset.cents), default current. five_notes:true for scales above tonic 0..edo-1. With revision, optional draft_id: pattern.keys 'Z X,V:2 . N@90' (ZXCVBN) → five_notes.choices[].edits, selection → variations, approach, neighbor (3 repeats), bass.covered, focus. Try via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI (72=tonic), piano:true adds spelling. scl: Scala text → scala.fit.",
         true,
         false
     );

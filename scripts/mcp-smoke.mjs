@@ -521,6 +521,24 @@ try {
     assert.ok(!raw.subarray(0, 2 * frames.a.frames).equals(raw.subarray(2 * frames.b.start_frame)));
     assert.equal((await call('score', { revision })).matching_notes, 0);
     console.log('MCP Five notes · keyboard pattern, chord, rest, accent and A/B of sibling drafts');
+    const repeated = await call('edit', {
+      revision, dry_run: true,
+      edits: [
+        { op: 'settings', edo: 24 },
+        { op: 'phrase', track: 1, at: 0, unit: 240, steps: [0, 0, 0] },
+      ],
+    });
+    const base = { revision, draft_id: repeated.draft_id };
+    const repeats = await call('tuning', { ...base, selection: { track: 1, ids: [3, 1, 2] } });
+    const neighbor = repeats.five_notes.neighbor;
+    assert.equal(neighbor.note, 2);
+    assert.equal(neighbor.cents, 50);
+    const touch = await call('edit', { ...base, dry_run: true, edits: neighbor.edits });
+    const shifted = await call('score', { revision, draft_id: touch.draft_id });
+    assert.deepEqual(shifted.notes.map(({ note }) => note.step), [0, 1, 0]);
+    assert.deepEqual((await call('score', base)).notes.map(({ note }) => note.step), [0, 0, 0]);
+    assert.equal((await call('score', { revision })).matching_notes, 0);
+    console.log('MCP neighbor tone · one quarter tone, original draft and score unchanged');
   }
   const edits = [
     { op: 'phrase', track: 1, at: 0, unit: 480, steps: [0, 5, null, 9, 10, 8, 5, 0] },
