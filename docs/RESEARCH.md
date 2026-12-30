@@ -51,6 +51,8 @@ The [neighbour tone](https://milnepublishing.geneseo.edu/fundamentals-function-f
 
 **Next note** offers contrasting continuations. After a leap of at least 500 cents it tries the opposite direction first. The search stays within the selected scale and favours nearby pitches, familiar degrees and intervals that fit the notes sounding on other tracks. **Color** looks for a degree at least 20 cents from the closest semitone relative to the tonic. These thresholds are editing defaults chosen for Lada. Listen to the alternatives over the same backing to decide whether to confirm or break the pattern.
 
+A [passing tone](https://milnepublishing.geneseo.edu/fundamentals-function-form/chapter/15-nonharmonic-tones/) connects pitches by moving in the same direction on both sides. **Between** borrows that contour for a short gap. Lada listens from the release of the first pitch to the attack of the next. It looks for a legal row with two moves of 20 to 300 cents each and favours a point near the middle. These bounds are design choices for a short, audible gesture. There is no assumption that the endpoints are chord tones.
+
 ## Why play the scale before drawing?
 
 In [a recognition study with pianists](https://pubmed.ncbi.nlm.nih.gov/27027544/), participants learned melodies by playing or listening and later heard them with or without a changed pitch. Their responses to a pitch change depended on how they learned the melody. The experiment concerned familiar tonal expectations. It did not test a microtonal keyboard.

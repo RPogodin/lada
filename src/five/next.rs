@@ -10,6 +10,8 @@ pub(crate) struct Next {
     pub track: u32,
     pub anchor: u32,
     pub context: Vec<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arrival: Option<u32>,
     pub at: u32,
     pub duration: u32,
     pub choices: Vec<OptionNote>,
@@ -19,6 +21,8 @@ pub(crate) struct OptionNote {
     pub id: &'static str,
     pub step: i32,
     pub cents: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to_arrival: Option<f64>,
     pub hz: f64,
     pub edits: Vec<Value>,
 }
@@ -33,6 +37,36 @@ struct Candidate {
 
 fn ending(p: &Project, n: &Note) -> f64 {
     p.cents(n.step) + n.fine + n.bend_at_tick(n.end())
+}
+
+// Keep a nearby arrival in the audition. A chord or a long break does
+// not identify one reliable destination for this voice.
+fn arrival(t: &Track, after: u32) -> Option<&Note> {
+    let target = t
+        .notes
+        .iter()
+        .filter(|n| n.start >= after && n.start - after <= PPQ)
+        .min_by_key(|n| n.start)?;
+    if t.notes.iter().any(|other| {
+        other.id != target.id && other.start < target.end() && other.end() > target.start
+    }) {
+        return None;
+    }
+    Some(target)
+}
+
+fn between(options: &[Candidate], span: f64) -> Option<Candidate> {
+    // Both legs must travel in the same direction. Score the actual
+    // cents on each side so this works with uneven steps and bends.
+    let cost = |c: &Candidate| (c.cents - span * 0.5).abs() / 50. + c.cost * 0.35;
+    options
+        .iter()
+        .copied()
+        .filter(|c| {
+            let leg = c.cents * span.signum();
+            (20. ..=300.).contains(&leg) && (20. ..=300.).contains(&(span.abs() - leg))
+        })
+        .min_by(|a, b| cost(a).total_cmp(&cost(b)))
 }
 
 // Do not learn a pulse from a single long silence. Keep the last regular
@@ -113,8 +147,10 @@ impl Selection {
         {
             return Err("После выделения уже есть нота. Выберите конец фразы".into());
         }
-        let (_, bars) = edit::answer_region(p, t, at, n.duration, 1)?;
+        let (to, bars) = edit::answer_region(p, t, at, n.duration, 1)?;
         let last = ending(p, n);
+        let target = arrival(t, to);
+        let span = target.map(|n| p.cents(n.step) + n.fine + n.bend_at_tick(n.start) - last);
         let motion = notes.get(1).map_or(0., |prev| last - ending(p, prev));
         let up_first = (motion >= 0.) != (motion.abs() >= 500.);
         let aim = if (100. ..=260.).contains(&motion.abs()) {
@@ -162,12 +198,22 @@ impl Selection {
                 id,
                 step: item.step,
                 cents: item.cents,
+                to_arrival: span.map(|distance| distance - item.cents),
                 hz: p.step_hz(item.step, 0.),
                 edits,
             });
             options.retain(|c| c.step != item.step);
         };
+        // A passing step takes the place of Up or Down. Keep the opposite
+        // direction audible and the same four keyboard shortcuts.
+        let passing = span.and_then(|s| between(&options, s));
+        if let Some(item) = passing {
+            push("between", item, &mut options);
+        }
         for up in [up_first, !up_first] {
+            if passing.is_some_and(|item| (item.cents > 0.) == up) {
+                continue;
+            }
             let item = options
                 .iter()
                 .copied()
@@ -212,6 +258,7 @@ impl Selection {
         Ok(Next {
             track: self.track,
             anchor: n.id,
+            arrival: target.map(|n| n.id),
             context: notes.iter().rev().map(|n| n.id).collect(),
             at,
             duration: n.duration,
@@ -370,6 +417,68 @@ mod tests {
         p.validate().unwrap();
         assert!(s.next(&p, 240).is_err());
     }
+    #[test]
+    fn bridges_two_exact_pitches_in_both_directions_without_touching_either_note() {
+        for dir in [-1, 1] {
+            let (mut p, mut s) = line(&[0, 2 * dir]);
+            let sign = f64::from(dir);
+            s.ids = vec![1];
+            p.tracks[0].notes[0].bend = vec![Bend {
+                at: 0.9,
+                cents: 10. * sign,
+            }];
+            p.tracks[0].notes[1].start = 960;
+            p.tracks[0].notes[1].fine = -5. * sign;
+            p.tracks[0].notes[1].bend = vec![
+                Bend {
+                    at: 0.,
+                    cents: -15. * sign,
+                },
+                Bend {
+                    at: 1.,
+                    cents: 100.,
+                },
+            ];
+            let next = s.next(&p, 240).unwrap();
+            let choice = &next.choices[0];
+            assert_eq!(next.arrival, Some(2));
+            assert_eq!(choice.id, "between");
+            assert_eq!(choice.step, dir);
+            assert_eq!(choice.cents, 40. * sign);
+            assert_eq!(choice.to_arrival, Some(30. * sign));
+            assert!(next.choices.len() <= 4);
+            let after = apply(&p, choice);
+            assert_eq!(after.tracks[0].notes[0], p.tracks[0].notes[0]);
+            assert_eq!(after.tracks[0].notes[2], p.tracks[0].notes[1]);
+            assert_eq!(after.tracks[0].notes[1].start, 480);
+        }
+    }
+
+    #[test]
+    fn no_forced_passing_step_through_an_excluded_row_a_rest_or_a_chord() {
+        let (mut p, mut s) = line(&[0, 2, 7]);
+        s.ids = vec![1];
+        p.tracks[0].notes[1].start = 960;
+        p.tracks[0].notes[2].start = 960;
+        assert_eq!(s.next(&p, 240).unwrap().arrival, None);
+        p.tracks[0].notes[2].start = 3000;
+        p.scale = vec![0, 2, 7];
+        let limited = s.next(&p, 240).unwrap();
+        assert_eq!(limited.arrival, Some(2));
+        assert!(limited.choices.iter().all(|c| c.id != "between"));
+        p.scale.clear();
+        p.tracks[0].notes[1].start = 2000;
+        assert_eq!(s.next(&p, 240).unwrap().arrival, None);
+        p.tracks[0].notes[1].start = 960;
+        p.temperament = Some(Just);
+        p.edo = Just.rows();
+        let offered = s.next(&p, 240).unwrap();
+        assert_eq!(offered.choices[0].id, "between");
+        let choice = &offered.choices[0];
+        assert_eq!(choice.step, 1);
+        assert!((choice.to_arrival.unwrap() + choice.cents - p.cents(2)).abs() < 1e-8);
+    }
+
     #[test]
     fn extends_only_when_needed_and_allows_touching_endpoints() {
         let (mut p, s) = line(&[0]);

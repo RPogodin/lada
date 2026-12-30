@@ -81,6 +81,8 @@ Use **MIDI panic** to release notes, reset bend and clear counters. If previews 
 
 Stop the host transport and select notes in Lada Roll. Click **Variations** beside **Listen**. Compare **Original** with a candidate through the current output. **In mix** includes the other Lada tracks routed through this plug-in instance. Other FL Studio channels stay stopped. Use **Apply** to keep a change or **Cancel** to return to the original.
 
+To add a note through the same patch, stop the host, select a note in Lada Roll and press **⌥N**. If the DAW takes the shortcut, right-click **Listen** and choose **Next note**. Compare the numbered options. With a rest before another note, **Between** can play both sides of the gap. **Insert** adds one note to Lada Roll. The FL Studio pattern stays unchanged.
+
 Click **Five notes** on an empty track, or find it with **⌘K**. The five-note choices, the scale picker and Scala previews play through the selected output. With **Channel per track**, Lada uses the channel of the current track. Stop the host when comparing patches on a single channel so another note cannot compete for the same pitch bend. Close the picker to cancel the remaining notes.
 
 Play a rhythm on the six buttons in **Five notes**. Click each scale to replay it through your synth. **Insert** puts the notes in Lada Roll at the displayed cursor position, using the host tempo. The active FL pattern stays untouched. **Clear** lets you hear the ascending scales again.

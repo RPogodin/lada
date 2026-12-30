@@ -567,6 +567,22 @@ try {
     ]);
     assert.equal((await call('score', base)).matching_notes, 3);
     console.log('MCP next note · draft pulse and color, stale or incomplete requests rejected');
+    const withArrival = await call('edit', { ...base, dry_run: true, edits: [
+      { op: 'write', track: 1, notes: [{ step: 2, start: 960, duration: 180 }] },
+    ] });
+    const gap = { ...base, draft_id: withArrival.draft_id };
+    const bridge = (await call('tuning', { ...request, ...gap })).five_notes.next;
+    assert.equal(bridge.arrival, 4);
+    const [passing] = bridge.choices;
+    assert.equal(passing.id, 'between');
+    assert.deepEqual([passing.cents, passing.to_arrival], [50, 50]);
+    const connected = await call('edit', { ...gap, dry_run: true, edits: passing.edits });
+    const gapScore = await call('score', { revision, draft_id: connected.draft_id });
+    assert.deepEqual(gapScore.notes.slice(-3).map(({ note }) => [note.step, note.start, note.id]), [
+      [0, 480, 3], [1, 720, 5], [2, 960, 4],
+    ]);
+    assert.equal((await call('score', gap)).matching_notes, 4);
+    console.log('MCP between · 50 cents into and out of a gap, arrival unchanged');
     assert.deepEqual((await call('score', base)).notes.map(({ note }) => note.step), [0, 0, 0]);
     assert.equal((await call('score', { revision })).matching_notes, 0);
     console.log('MCP neighbor tone · one quarter tone, original draft and score unchanged');

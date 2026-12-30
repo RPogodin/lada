@@ -61,6 +61,9 @@ pub(super) fn phrase_preview(
             .ok_or("Этот вариант недоступен для выбранных нот")?;
         selection.ids = next.context;
         selection.ids.push(p.next_note);
+        if let Some(id) = next.arrival {
+            selection.ids.push(id);
+        }
         crate::edit::edited(p, parse(&json!(option.edits))?)?
     } else if let Some(at) = after {
         let answer = crate::five::Repeat {

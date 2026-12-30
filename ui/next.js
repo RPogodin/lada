@@ -1,6 +1,6 @@
 // Every audition starts from the same few notes. Only Insert writes the
 // chosen continuation, on the same revision that supplied the options.
-async function nextNotePanel() {
+async function nextNotePanel(keepMix) {
   if (armed) return toast(uiText('Сначала завершите запись'));
   if (pending) await queue;
   if (!selected.size) return toast(uiText('Выделите ноты мелодии'));
@@ -17,6 +17,7 @@ async function nextNotePanel() {
   const inMix = audible(part) && p.tracks.some((t) => t !== part && audible(t) && t.notes.length);
   const title = uiText('Следующая нота');
   const labels = {
+    between: uiText('Между'),
     up: uiText('Вверх'),
     down: uiText('Вниз'),
     color: uiText('Микротон'),
@@ -25,6 +26,7 @@ async function nextNotePanel() {
   let offer,
     chosen,
     key,
+    continueAfterInsert = false,
     playingRequest = 0;
   form(
     title + ' · ' + gridName(),
@@ -40,6 +42,7 @@ async function nextNotePanel() {
     async () => {
       if (!chosen) return false;
       const note = chosen;
+      const again = continueAfterInsert;
       await enqueue(async () => {
         const s = await rpc('edit', { revision: base, label: title, edits: note.edits });
         applyState(s);
@@ -52,14 +55,25 @@ async function nextNotePanel() {
         select([p.next_note - 1]);
       });
       key = null;
+      // Reopen with a fresh revision and selection. Closing manually
+      // before a slow edit returns must never open another dialog.
+      if (again && active()) {
+        const keep = mix.checked;
+        close();
+        await nextNotePanel(keep);
+      }
     },
     548,
     uiText('Вставить'),
   );
   const list = $('#nextChoices');
   const mix = $('#nextMix');
+  if (typeof keepMix === 'boolean') mix.checked = keepMix;
   const hint = $('#nextHint');
   const insert = $('#form [type=submit]');
+  insert.setAttribute('aria-keyshortcuts', 'Enter Shift+Enter');
+  const keys = uiText('Enter · Вставить　⇧Enter · Вставить и продолжить');
+  insert.title = keys;
   insert.disabled = true;
   $('#form .actions').insertAdjacentHTML(
     'afterbegin',
@@ -76,7 +90,8 @@ async function nextNotePanel() {
     key = null;
   }
   function shortcuts(e) {
-    if (!active() || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!active() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.shiftKey && e.key !== 'Enter') return;
     const digit = /^(?:Digit|Numpad)([0-4])$/.exec(e.code);
     const button = digit
       ? +digit[1] === 0
@@ -84,13 +99,18 @@ async function nextNotePanel() {
         : list.children[+digit[1] - 1]
       : e.key === 'Enter' &&
           chosen &&
-          (!e.target.matches('button') || e.target.getAttribute('aria-pressed') === 'true')
+          (e.target === insert ||
+            !e.target.matches('button') ||
+            e.target.getAttribute('aria-pressed') === 'true')
         ? insert
         : null;
     if (!button) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.repeat) button.click();
+    if (e.repeat || button.disabled) return;
+    continueAfterInsert = button === insert && e.shiftKey;
+    button.click();
+    continueAfterInsert = false;
   }
   stop.onclick = pause;
   dialog.addEventListener('keydown', shortcuts);
@@ -98,7 +118,7 @@ async function nextNotePanel() {
     dialog.removeEventListener('keydown', shortcuts);
     pause();
   });
-  const guide = uiText('Слушайте конец фразы с каждой нотой. Интервал учитывает изгиб последней ноты.');
+  let guide = uiText('Слушайте конец фразы с каждой нотой. Интервал учитывает изгиб последней ноты.');
   function show(option) {
     chosen = option;
     insert.disabled = !chosen;
@@ -125,7 +145,7 @@ async function nextNotePanel() {
       hint.textContent =
         window.LADA_VST && result.routing_warning
           ? vstRoutingText(result.routing_warning) + ' ' + vstRoutingHint(result.routing_warning)
-          : guide;
+          : keys;
       playState(result.playing, result.at, 0, result.audition);
     } catch (e) {
       if (active() && stamp === playingRequest) {
@@ -144,6 +164,10 @@ async function nextNotePanel() {
     offer = data.next;
     const context = offer.context.map((id) => part.notes.find((n) => n.id === id));
     const last = context.at(-1);
+    if (offer.arrival != null) {
+      context.push(part.notes.find((n) => n.id === offer.arrival));
+      guide = uiText('Зелёная нота встанет в паузу. Справа показан интервал до неё и до следующей ноты.');
+    }
     const from = pitch(last.step, (last.fine || 0) + bendAt(last.bend || [], 1));
     $('#nextAt').textContent =
       from.name +
@@ -156,6 +180,7 @@ async function nextNotePanel() {
     hint.textContent = guide;
     for (const [i, n] of offer.choices.entries()) {
       const delta = signed(fmt(n.cents, 1).replace(/[.,]0$/, '')) + ' ¢';
+      const after = n.to_arrival == null ? '' : signed(fmt(n.to_arrival, 1).replace(/[.,]0$/, '')) + ' ¢';
       const freq = fmt(n.hz, 2) + ' ' + uiText('Гц');
       const tip = pitchReadout(n.step, 0, '');
       list.insertAdjacentHTML(
@@ -164,7 +189,7 @@ async function nextNotePanel() {
         <kbd aria-hidden="true">${i + 1}</kbd>${icon('play', 14)}
         <span>${labels[n.id]}</span>
         <canvas width="360" height="76" aria-hidden="true"></canvas>
-        <span class="nextDelta">${delta}</span><small>${freq}</small>
+        <span class="nextDelta">${delta}</span><small class="${after ? 'nextAfter' : ''}">${after || freq}</small>
       </button>`,
       );
       const b = list.lastElementChild;
@@ -185,7 +210,9 @@ async function nextNotePanel() {
 function drawNextNote(canvas, context, offer, option) {
   const c = canvas.getContext('2d');
   const first = context[0].start;
-  const scale = canvas.width / (offer.at + offer.duration - first);
+  const end =
+    offer.arrival == null ? offer.at + offer.duration : context.at(-1).start + context.at(-1).duration;
+  const scale = canvas.width / (end - first);
   const lines = context.map((n) =>
     withEnds(n.bend || []).map((b) => [
       n.start + n.duration * b.at,
@@ -206,5 +233,6 @@ function drawNextNote(canvas, context, offer, option) {
   }
   c.fillStyle = '#7ce4bd';
   const w = Math.min(canvas.width, Math.max(5, offer.duration * scale - 3));
-  c.fillRect(canvas.width - w, top(stepCents(option.step)) - 5, w, 10);
+  const left = Math.min(canvas.width - w, x(offer.at) + 1.5);
+  c.fillRect(left, top(stepCents(option.step)) - 5, w, 10);
 }

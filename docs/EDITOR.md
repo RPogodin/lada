@@ -85,9 +85,15 @@ Select the last note of a phrase and press **⌥N**. Or choose **Next note** fro
 
 1. Press the number beside an option to hear the lead-in and one possible ending. **0** stops playback. Turn on **In mix** to include the backing. **Esc** leaves the score untouched.
 2. Watch the green note. **Up** and **Down** move away from the last pitch. **Color** explores a pitch between semitones relative to the tonic. **Home** lands on the tonic. The list skips duplicates and respects your scale. A bend at the end of the phrase affects the distance shown in cents.
-3. Choose **Insert** to keep one note. It becomes selected, ready for **⌥N** again. Undo once to remove it and any extra bars.
+3. Press **Enter** to insert and close. **Shift+Enter** inserts the note and brings up the next choices in the same listening mode. Each insertion has its own undo, including any extra bars.
 
 Lada listens back over up to four notes. Select several notes to limit the lead-in. Three regular attacks set the spacing when the new note fits. Otherwise Lada rounds the last note's duration up to the grid. The new note inherits its length and velocity. Leave room on this track. A note in the way blocks insertion.
+
+### Connect two notes
+
+In 24 EDO with the full grid, draw a quarter note on A4, leave a quarter rest, then put a quarter note on A♯4. Select only the first A4 and press **⌥N**. Choose **Between**. Listen for two 50-cent steps into the existing A♯. The green note occupies the rest. The two distances on the right show the move into the green note and the move out. Click **Insert** to keep just that new note.
+
+Lada includes a single following note when it starts within a quarter note of the proposed ending. **Between** appears only if a pitch in the scale leads in the same direction on both sides. A long rest or an overlapping chord leaves the usual choices. Right-click **Listen** to find **Next note** in the playback menu.
 
 ## Choose a tuning
 

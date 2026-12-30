@@ -839,9 +839,13 @@ output {
 }
 #dialogBody #nextHint {
   color: var(--dim);
-  min-height: 34px;
+  min-height: 2.8em;
   margin: 0;
   line-height: 1.4;
+}
+#nextChoices .nextAfter::before {
+  content: '→';
+  float: left;
 }
 #nextChoices button[aria-pressed='true'],
 #variations button[aria-pressed='true'] {

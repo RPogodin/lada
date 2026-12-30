@@ -60,12 +60,10 @@ module.exports = async function checkNext(page) {
   assert.deepEqual(await score(), original);
   assert.equal(await fits(), true);
   if (process.env.LADA_PICTURES)
-    await page
-      .locator('#dialog')
-      .screenshot({
-        path: (en ? 'output/playwright/en' : 'output/playwright') + '/next-note.png',
-        animations: 'disabled',
-      });
+    await page.locator('#dialog').screenshot({
+      path: (en ? 'output/playwright/en' : 'output/playwright') + '/next-note.png',
+      animations: 'disabled',
+    });
   await page.keyboard.press('Escape');
   await idle();
   assert.deepEqual(await score(), original);
@@ -105,6 +103,75 @@ module.exports = async function checkNext(page) {
   await page.click('#cancel');
   await idle();
   assert.deepEqual((await score()).p, original.p);
+  await page.evaluate(async () => {
+    await newProject();
+    await settings({ edo: 24, scale: [], tonic: 0 });
+    $('#grid').value = '240';
+    await writeNotes([0, 2].map((step, i) => ({ step, start: i * 960, duration: 480, velocity: 87 })));
+    select([1]);
+  });
+  await idle();
+  const pair = await score();
+  await page.locator('#playPick').click({ button: 'right' });
+  await page.getByRole('button', { name: new RegExp(title) }).click();
+  await page.waitForSelector('[data-next=between]');
+  assert.equal(await page.locator('[data-next]').first().getAttribute('data-next'), 'between');
+  assert.match(await page.innerText('[data-next=between] span.nextDelta'), /\+50 ¢/);
+  assert.match(await page.innerText('[data-next=between] small'), /\+50 ¢/);
+  assert.equal(await fits(), true);
+  if (en) assert.doesNotMatch(await page.innerText('#dialog'), /[а-яё]/i);
+  await page.keyboard.press('1');
+  await page.waitForFunction(() => pickPlayback?.ids.size === 3 && !pickPlayback.mix);
+  assert.deepEqual(await score(), pair);
+  await page.click('#form [type=submit]');
+  await idle();
+  const bridged = (await score()).p.tracks[0].notes;
+  assert.deepEqual(
+    bridged.map((n) => [n.start, n.step, n.id]),
+    [
+      [0, 0, 1],
+      [480, 1, 3],
+      [960, 2, 2],
+    ],
+  );
+  assert.deepEqual([bridged[0], bridged[2]], pair.p.tracks[0].notes);
+  await page.evaluate(() => historyStep(false));
+  await idle();
+  assert.deepEqual((await score()).p, pair.p);
+  // Keep the new note selected across two successive commits. Close a
+  // third offer without writing, then undo one step at a time.
+  await page.evaluate(async () => {
+    select([2]);
+    await nextNotePanel();
+  });
+  await page.click('#nextMix');
+  for (const id of [3, 4]) {
+    await page.keyboard.press('1');
+    await page.waitForSelector('[data-next][aria-pressed=true]');
+    assert.match(await page.innerText('#nextHint'), en ? /Insert and continue/ : /Вставить и продолжить/);
+    await page.keyboard.press('Shift+Enter');
+    await page.waitForFunction(
+      (id) =>
+        !pending &&
+        dialog.open &&
+        selected.has(id) &&
+        !!$('[data-next]') &&
+        !document.querySelector('[data-next][aria-pressed=true]'),
+      id,
+    );
+    assert.equal(await page.isChecked('#nextMix'), true);
+    assert.equal(await page.isDisabled('#form [type=submit]'), true);
+    assert.equal(await fits(), true);
+  }
+  await page.keyboard.press('Escape');
+  await idle();
+  assert.equal((await score()).p.tracks[0].notes.length, 4);
+  await page.evaluate(() => historyStep(false));
+  await idle();
+  assert.equal((await score()).p.tracks[0].notes.length, 3);
+  await page.evaluate(() => historyStep(false));
+  await idle();
+  assert.deepEqual((await score()).p, pair.p);
   await page.setViewportSize(size);
   console.log('Next note · Solo, mix, exact bend and rhythm, no write on cancel, one undo including length');
 };

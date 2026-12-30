@@ -64,6 +64,7 @@ function playChoices() {
       ...(pickPlayback ? [['stop', uiText('Завершить пробу'), 'Esc', togglePicked], null] : []),
       ['play', uiText('Слушать ') + phrase + uiText(' соло'), uiText('⇧Пробел'), hearSolo, empty],
       ['wave', uiText('Слушать в миксе'), uiText('⌥⇧Пробел'), hearMix, empty],
+      ...(selected.size ? [['plus', uiText('Следующая нота'), '⌥N', nextNotePanel]] : []),
       ...(canVary()
         ? [['variations', uiText('Варианты фразы'), '', () => variationPanel()]]
         : []),

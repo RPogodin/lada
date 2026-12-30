@@ -109,6 +109,8 @@ Read `five_notes.next`. The last selected note is `anchor`. The `context` array 
 
 To compare endings, pass each choice's complete `edits` to `edit` with `dry_run:true` on the same parent. A settings edit may extend the score. Compare the two child drafts in `preview` and check for a single addition in `piano_roll` against the parent. Offer the two drafts for review with `propose`. A stale revision or an occupied destination requires a fresh selection.
 
+When the proposed note fits before a nearby single note, `arrival` is the ID of that following note. Each `to_arrival` is the signed interval in cents from the proposed pitch to its attack. A `between` choice connects the notes in one direction. Include the arrival when previewing. Its ID stays outside the edit.
+
 ## Compare two versions
 
 Pass `compare_to: "score"` to hear the current score first, or pass a draft ID from this session and revision. This is A. B is the usual preview target, such as a new draft, edits on top of a draft, or a proposed take. The [worked example](#worked-example) uses the current score and one temporary edit. The same `compare_to` in `piano_roll` shows changes relative to A, including when both drafts contain tracks absent from the saved score.
