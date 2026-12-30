@@ -1144,15 +1144,6 @@ pub fn audition(
     if !(0.02..=30.).contains(&seconds) {
         return Err("Прослушивание длится 0,02–30 с".into());
     }
-    let mut p = Project::blank();
-    let grid = grid.into();
-    p.edo = grid.rows;
-    p.temperament = grid.temperament;
-    p.reference_hz = reference;
-    p.bpm = 60.;
-    p.loop_on = false;
-    p.echo = 0.;
-    p.space = 0.065;
     let duration = (seconds * PPQ as f64) as u32;
     let notes = vec![Note {
         modulation: n.modulation,
@@ -1164,6 +1155,32 @@ pub fn audition(
         fine: n.fine.unwrap_or(0.),
         bend: n.bend,
     }];
+    audition_notes(track, grid.into(), reference, notes, cache, load)
+}
+
+/// Render all attacks on one sample clock, with the selected track's patch.
+pub(crate) fn audition_notes(
+    track: &Track,
+    grid: crate::temperament::Grid,
+    reference: f64,
+    notes: Vec<Note>,
+    cache: &mut Cache,
+    load: &Loader,
+) -> Result<Render> {
+    let mut p = Project::blank();
+    p.edo = grid.rows;
+    p.temperament = grid.temperament;
+    p.reference_hz = reference;
+    p.bpm = 60.;
+    p.loop_on = false;
+    p.echo = 0.;
+    p.space = 0.065;
+    let duration = notes
+        .iter()
+        .map(Note::end)
+        .max()
+        .ok_or("Выберите ноты мелодии")?;
+    p.next_note = notes.len() as u32 + 1;
     let mut t = Track::new(1, track.name.clone(), track.instrument);
     t.tone = track.tone;
     t.pan = track.pan;
@@ -1172,7 +1189,6 @@ pub fn audition(
     t.zones = track.zones.clone();
     t.notes = notes;
     p.tracks[0] = t;
-    p.next_note = 2;
     Render::new(
         &p,
         Region {

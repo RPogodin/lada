@@ -302,6 +302,7 @@ async function check() {
     await close();
     await require('./qa-five.cjs')(page);
     await require('./qa-variations.cjs')(page);
+    await require('./qa-chords.cjs')(page);
     await require('./qa-octave.cjs')(page, mcp);
     await page.evaluate(async () => {
       await settings({ title: 'Дорожка' }, 'Rename');

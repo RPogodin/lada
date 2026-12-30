@@ -1,5 +1,6 @@
 use crate::takes;
 mod assembly;
+mod chord;
 #[cfg(test)]
 mod excerpt_tests;
 mod glide;
@@ -1184,6 +1185,20 @@ impl Desktop {
                 self.player.off(9806)?;
                 self.player.preview(render, 9806)?;
                 Ok(json!({"seconds": seconds}))
+            }
+            "previewChord" => {
+                let p = &self.doc.project;
+                let render = synth::audition_notes(
+                    p.track(track()?)?,
+                    p.grid(),
+                    p.reference_hz,
+                    chord::notes(p, a)?,
+                    &mut self.cache,
+                    &|s| w.audio(s),
+                )?;
+                self.player.off(chord::TOKEN)?;
+                self.player.preview(render, chord::TOKEN)?;
+                Ok(Value::Null)
             }
             "preview" => {
                 let p = &self.doc.project;

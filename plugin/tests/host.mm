@@ -202,6 +202,7 @@ struct Instance {
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
         const bool neighbor = [label isEqual:@"neighbor-24"];
+        const bool chord = [label isEqual:@"move-chord"];
         const bool stepDemo = [label isEqual:@"step-24"] || [label isEqual:@"step-pelog"];
         const bool fiveKey = [label isEqual:@"five-key"];
         const bool focus = [label isEqual:@"bass-focus"];
@@ -263,6 +264,15 @@ struct Instance {
                         check(pitch == 69. + notes / 2. && i + e.sampleOffset == notes * 21600,
                               "test pitch and onset at 48 kHz");
                     }
+                    if (chord) {
+                        const int ch = e.noteOn.channel;
+                        check(ch == notes && notes < 3 && i + e.sampleOffset == 0,
+                              "all three attacks arrive together on independent channels");
+                        const double pitches[] = {69.5, 72.945, 76.5};
+                        const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
+                        printf("Chord preview %d, pitch %.6f\n", notes, pitch);
+                        check(std::abs(pitch - pitches[notes]) < .001, "chord keeps the middle pitch offset");
+                    }
                     if (stepDemo || neighbor) {
                         const int ch = e.noteOn.channel;
                         check(ch >= 0 && ch < 16, "tuning demo channel");
@@ -297,6 +307,8 @@ struct Instance {
                         check(i + e.sampleOffset == 21600 * offs + 19425, "step release at 48 kHz");
                     if (neighbor)
                         check(i + e.sampleOffset == 12000 * offs + 10500, "unchanged 420-tick gates");
+                    if (chord)
+                        check(i + e.sampleOffset == 18000, "chord preview ends after 375 ms");
                     if (arrival >= 0) {
                         check(voice == e.noteOff.channel && e.noteOff.pitch == key && settled >= 0,
                               "approach settled before release");
@@ -619,6 +631,14 @@ static void test(NSString *which) {
             check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
                                 "return current().notes.filter(n=>n.start>=3840).every(n=>n.step===0);") boolValue],
                   "neighbor preview leaves the repeated notes unchanged");
+            check([js(duet.web,
+                      @"vstStatus=await rpc('vstOptions',{...vstStatus.options,routing:'voices',channels:3});"
+                       "await writeNotes([0,7,14,4].map((step,i)=>({step,start:i<3?5760:6720,"
+                       "duration:480,fine:i===1?-5.5:0,velocity:85+i})));"
+                       "await nudgeNotes(true,1,false,true);await rpc('vstInfo');"
+                       "return selected.size===4 && selNotes().some(n=>n.step===8&&n.fine===-5.5);") boolValue],
+                  "move a chord and a later note together on the grid");
+            duet.play(@"move-chord", true, false, true, 3);
         }
         b.show();
         js(b.web, @"$('#lrTest').click();await rpc('vstInfo');return true");

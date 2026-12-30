@@ -114,6 +114,10 @@ Use **Shift** while dragging to select a group. Shift-click toggles an individua
 | Undo, redo | ⌘Z, ⇧⌘Z |
 | Open, save a copy, export | ⌘O, ⌘S, ⇧⌘E |
 
+Select the notes of a chord and drag one up or down. Each time you cross a row, you hear the selected notes starting with that note. With **↑** and **↓**, you hear the earliest selected attack. Try rows 0, 7 and 14 in 24 EDO. Later notes in the selection move with the group and keep their own timing.
+
+The 375 ms chord preview keeps each velocity and fine offset. For more than 16 simultaneous notes or a chord with pitch or expression curves, you hear the note under the pointer or the first selected attack. To hear the full line, use **⇧Space**.
+
 For exact transposition, open **⌥S**. Set a ratio, a number of steps or a fine pitch offset. Check the preview and remaining headroom before applying it to several notes.
 
 ## Design a keyboard

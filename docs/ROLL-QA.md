@@ -91,6 +91,10 @@ Each row reports one render. The patch can vary on the next pass. After the corr
 
 The test host sends four physical keys, two of which share a pitch in the five-note layout. It checks three written notes, a common start, the grid duration and the incoming velocity. The host then suspends processing and asks the editor for the cursor three times. The next step stays selected. Undo removes the chord in one transaction. With the transport running, the same keys play without entering notes.
 
+## Moving a chord in the piano roll
+
+The host selects three simultaneous notes and a later note, then moves the selection up one step in 24 EDO. With three voice channels, the MIDI preview sends exactly three attacks at frame 0 and three releases at frame 18,000 (48 kHz). The measured MIDI pitches are 69.5, 72.945068 and 76.5. The second includes a −5.5 cent fine offset. The later note stays out of the preview. Engine tests also cover compatible bends on shared channels, insufficient free channels and a held MIDI key.
+
 ## One neighbour tone in a repeated phrase
 
 At 120 BPM and 48 kHz, the test host selects three consecutive A4s in 24 EDO and auditions **Neighbor tone** on MIDI output. The three attacks stay at frames 0, 12,000 and 24,000. Each gate lasts 10,500 frames. MIDI note numbers plus channel pitch bend give 69, 69.5 and 69. Cancelling leaves all three notes at 69. The check runs with the transport stopped in both interface languages.

@@ -6,6 +6,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Added
 
+- Drag a selected chord or press **↑** or **↓** to hear notes that start together. The preview keeps their velocity and fine tuning. Lada Roll checks the available MIDI channels before sounding the chord.
 - **Neighbor tone** in **Phrase variations** moves the middle of three repeated notes and returns to the original pitch. In 24 EDO, try **0 → +50 → 0 ¢**. Lada Roll follows the host tempo. MCP clients can audition the same edit with `tuning` and `five_notes.neighbor.edits`.
 
 ### Fixed

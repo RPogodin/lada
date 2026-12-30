@@ -231,6 +231,12 @@ impl Control {
                 self.editor.scale(&preview, ticks, index)?;
                 Value::Null
             }
+            "previewChord" => {
+                let p = &self.desk.doc.project;
+                let index = self.preview_track(parse(&a["track"])?)?;
+                self.editor.chord(p, &chord::notes(p, a)?, index)?;
+                Value::Null
+            }
             "preview" if a["instrument"].is_null() => {
                 let p = &self.desk.doc.project;
                 let grid = if a["edo"].is_null() {

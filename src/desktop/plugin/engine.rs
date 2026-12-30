@@ -3,6 +3,7 @@
 mod entry;
 mod probe;
 mod routing;
+mod voicing;
 use crate::desktop::scale::TOKEN as SCALE_TOKEN;
 use crate::keyboard::Octave;
 use crate::{Result, automation::Lane, music::*, temperament::Grid};
@@ -253,6 +254,7 @@ pub enum Command {
     },
     Scale(ScaleRun),
     Off(u32),
+    Chord(voicing::Voicing),
 }
 impl Command {
     fn position(&self) -> Option<u32> {
@@ -1100,6 +1102,7 @@ impl Engine {
                 self.scale_at = self.frame;
                 self.scale = Some(run);
             }
+            Command::Chord(v) => self.chord(v, port),
             Command::Off(token) => {
                 if token == SCALE_TOKEN {
                     self.cancel_scale();

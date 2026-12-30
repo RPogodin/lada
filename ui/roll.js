@@ -906,7 +906,7 @@ function moveDrag(e) {
       d.draft = moveGroup(d.ns, dt, indexes.get(step) - indexes.get(d.step));
       const note = d.draft.find((n) => n.id === d.id);
       if (note.step !== d.played) {
-        preview(note.step, { velocity: note.velocity, fine: note.fine });
+        previewMove(note, d.draft);
         d.played = note.step;
       }
     }
@@ -926,6 +926,35 @@ function moveDrag(e) {
   }
   paint();
 }
+// Only preview a chord when its attacks are actually simultaneous.
+// The first tone is also the fallback if the MIDI route cannot carry it.
+function previewMove(note, group) {
+  if (window.LADA_AUDIO) return;
+  const tones = [note];
+  for (const n of group) {
+    if (n.id !== note.id && n.start === note.start) tones.push(n);
+    if (tones.length > 16) break;
+  }
+  const expressive = (n) => n.bend?.length || n.modulation;
+  if (tones.length <= 16 && !tones.some(expressive)) {
+    rpc('previewChord', {
+      track: trackID,
+      notes: tones.map(({ step, fine, velocity }) => ({ step, fine, velocity })),
+    }).catch(fail);
+    return;
+  }
+  // Keep the entire gesture on the focused note, including pressure.
+  rpc('off', { token: 9824 }).catch(fail);
+  preview(note.step, {
+    token: 9824,
+    velocity: note.velocity,
+    fine: note.fine,
+    bend: auditionCurve(note, note.bend),
+    modulation: auditionControls(note),
+    seconds: expressive(note) ? clamp(noteSeconds(note), 0.08, 4) : undefined,
+  });
+}
+
 function pointerDown(e) {
   if (drag || !p || e.button > 2) return;
   e.preventDefault();
@@ -1050,13 +1079,7 @@ function pointerDown(e) {
         d.edge === 'start' ? shortest - 1 : tickTotal() - Math.max(...d.ns.map((v) => v.start + v.duration));
     }
     d.played = n.step;
-    preview(n.step, {
-      velocity: n.velocity,
-      fine: n.fine,
-      bend: auditionCurve(n, n.bend),
-      modulation: auditionControls(n),
-      seconds: n.bend?.length || n.modulation ? clamp(noteSeconds(n), 0.08, 4) : undefined,
-    });
+    previewMove(n, d.ns);
     selectionInfo();
     paint();
     return;

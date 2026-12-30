@@ -1,5 +1,4 @@
 // Relative edits keep the original MIDI expression and pitch curves.
-// Relative edits keep the original MIDI expression and pitch curves.
 // Resolve the IDs inside the command queue. Key repeat can run faster than
 // autosave on a large score, so computing absolute coordinates too early
 // would repeatedly apply the same move.
@@ -40,7 +39,8 @@ function nudgeNotes(vertical, direction, shift, option) {
     const s = await rpc('edit', { revision, label, edits: [op] });
     applyState(s);
     if (trackID !== track || !vertical) return;
-    const first = current().notes.find((n) => n.id === ns[0].id);
+    const changed = current().notes.filter((n) => ids.has(n.id));
+    const first = changed.reduce((a, n) => (!a || n.start < a.start ? n : a), null);
     if (first) {
       const y = yAt(first.step);
       if (y < TOP || y >= BOTTOM) {
@@ -48,8 +48,7 @@ function nudgeNotes(vertical, direction, shift, option) {
         geometry();
         paint();
       }
-      rpc('off', { token: 9824 }).catch(fail);
-      preview(first.step, { fine: first.fine, velocity: first.velocity, token: 9824 });
+      previewMove(first, changed);
     }
   });
 }

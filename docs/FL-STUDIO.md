@@ -42,6 +42,8 @@ To play the synth directly in FL Studio without routing notes through Lada Roll,
 
 A MIDI channel has one pitch bend at a time. Two simultaneous pitches that need different corrections must reach independent channels.
 
+When you drag a selected chord or move it with **↑** or **↓**, the preview uses the current channel layout. Use **Channel per voice** for independent bends. On a shared channel, the notes can play together if their MIDI keys differ and their bends agree. If the full chord cannot fit, Lada Roll tries just the focused note. If that would cut a held key, it skips the preview.
+
 If **Note cut** appears above the roll, open it to find the first affected bar and beat. For example, **2.3** means beat three of bar two. Two different bends can share a channel only if the notes do not overlap. The same MIDI key can also retrigger a held note.
 
 Click the suggested layout to fill the routing form. Check that the synth receives each indicated channel independently. **Apply** saves the route in Lada. **Cancel** keeps your previous settings. Lada does not change the synth's parts. The check covers the written notes and their bends. Listen for conflicts from live playing and effects separately.
