@@ -4,6 +4,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
 ### Added
 
 - **Insert after** in **Phrase variations** plays the original and its answer back to back. Listen against the backing tracks, then insert the whole answer with one click. Lada protects occupied passages and extends the project when needed. One undo removes the copy and restores the previous length.
@@ -119,7 +121,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/RPogodin/lada/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/RPogodin/lada/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/RPogodin/lada/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/RPogodin/lada/compare/v1.4.0...v1.5.0
