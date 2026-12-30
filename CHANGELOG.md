@@ -20,6 +20,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - Lada Roll uses the host BPM to time single-note previews and the pitch editor's duration readout. An imported tempo map stays in the saved project.
 - **Test** in Lada Roll schedules both tones on the audio clock. **MIDI panic** cancels the second tone even during the gap. Repeated clicks restart the pair cleanly.
 - Exported tuning bundles include setup instructions in English and Russian. Scala keyboard files identify unequal tunings by name. Their scale descriptions use ASCII for compatibility with older readers.
+- Links in the plug-in ZIP now open the full editor and build guides on GitHub. The two plug-in guides, their screenshots and the tuning tables remain available offline.
 
 ## [1.4.0] - 2026-12-30
 
