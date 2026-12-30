@@ -201,6 +201,7 @@ struct Instance {
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
+        const bool fiveKey = [label isEqual:@"five-key"];
         const bool focus = [label isEqual:@"bass-focus"];
         const bool bass = focus || [label isEqual:@"bass-reference"];
         unsigned matched[2]{};
@@ -212,6 +213,12 @@ struct Instance {
         NSMutableData *audio = [NSMutableData data];
         NSMutableData *right = [label hasPrefix:@"meter-"] ? [NSMutableData data] : nil;
         for (int i = 0; i < 97000;) {
+            if (fiveKey && i == 64 * 257) {
+                check([js(web, @"dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));"
+                               "await rpc('vstInfo');return !$('#fiveKeys .sounding') &&"
+                               "$('#fiveKeys button:nth-child(2)').dataset.step==='6';") boolValue],
+                      "switch scale with a held key");
+            }
             if (alternate && (i == 120 * 257 || i == 180 * 257)) {
                 id side = js(web, @"await poll();return $('#varSide').textContent[0];");
                 check([side isEqual:(i < 40000 ? @"B" : @"A")], "display follows the host loop");
@@ -597,6 +604,11 @@ static void test(NSString *which) {
                          "await rpc('vstInfo');return document.querySelector('#dialogError').hidden;") boolValue],
               "five-note preview");
         b.play(@"five-midi", true, false, true);
+        check([js(b.web, @"$('[data-five=lift]').click();"
+                         "dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX'}));"
+                         "await rpc('vstInfo');return $('#fiveKeys .sounding').dataset.step==='7';")
+                   boolValue], "a played key interrupts the scale");
+        b.play(@"five-key", true, false, true, 1, 72.5);
         js(b.web, @"document.querySelector('#cancel').click();return true");
         check([js(b.web, @"await edit('Test third',[{op:'shift',track:1,ids:[4],steps:3}]);"
                           "select([4]);variationPanel(0);return !!document.querySelector('#varMix')") boolValue],
@@ -674,11 +686,27 @@ static void test(NSString *which) {
         check([js(b.web, @"await poll();await queue;return current().notes.length===4") boolValue],
               "FL transport does not write its pattern into the score");
         b.liveKeys(false);
-        spin(.3);
-        check([js(b.web, @"await poll();await queue;const ns=current().notes.filter(n=>n.id>4);"
-                         "return ns.map(n=>n.step).sort((a,b)=>a-b).join()==='-24,-17,0'&&"
-                         "ns.every(n=>n.start===ns[0].start&&n.duration===noteLen()&&n.velocity===102)") boolValue],
-              "input writes one chord without doubling a repeated key");
+        // A timer poll can already own the WebKit bridge. Wait for the
+        // actual edit and seek, including an in-flight reply to that poll.
+        bool chord = [js(b.web, @"for(let i=0;i<60;i++){"
+                                "await poll();await queue;"
+                                "if(!pending&&stepCursor==null&&current().notes.length>4)break;"
+                                "await new Promise(done=>setTimeout(done,25));}"
+                                "const ns=current().notes.filter(n=>n.id>4);"
+                                "return ns.map(n=>n.step).sort((a,b)=>a-b).join()==='-24,-17,0'&&"
+                                "ns.every(n=>n.start===ns[0].start&&n.duration===noteLen()&&n.velocity===102)")
+                        boolValue];
+        if (!chord) {
+            id diag = js(b.web, @"return JSON.stringify({pending,polling,playing,stepEntry,trackID,"
+                                "target:vstEntryTarget(),noteLen:noteLen(),notes:current().notes.filter(n=>n.id>4),"
+                                "toast:$('#toast').textContent})");
+            fprintf(stderr, "Step input: %s\n", [diag description].UTF8String);
+        }
+        check(chord, "input writes one chord without doubling a repeated key");
+        check([js(b.web, @"const n=current().notes.find(n=>n.id>4);"
+                         "for(let i=0;i<3;i++){await rpc('vstInfo');await poll();}"
+                         "return at===n.start+n.duration;") boolValue],
+              "step cursor stays on the next grid position while the host is suspended");
         check([js(b.web, @"await historyStep(false);toggleStepEntry();return current().notes.length===4") boolValue],
               "undo the chord in one step");
         b.liveKeys(false);

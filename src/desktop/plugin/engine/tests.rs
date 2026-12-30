@@ -255,6 +255,8 @@ fn edit_storm_panic_seek_and_bypass_do_not_leave_notes() {
     assert_eq!(messages(&m, 128), [(0, 0, 74)]);
     let again = block(&mut e, 0., 256, true, 120., &[]);
     assert_eq!(messages(&again, 144), [(0, 0, 74)]);
+    a.command(Command::Seek(987)).unwrap();
+    assert_eq!(a.position(), 987);
     let mut events = vec![];
     e.process(
         Clock {
@@ -273,6 +275,21 @@ fn edit_storm_panic_seek_and_bypass_do_not_leave_notes() {
     );
     assert_eq!(messages(&events, 128), [(0, 0, 74)]);
     assert!(messages(&events, 144).is_empty());
+    assert_eq!(a.position(), e.time as u32);
+    assert_ne!(a.position(), 987);
+    // A failed post provokes panic. Do not retain the rejected position
+    // or an earlier request discarded when the host resumes.
+    let space = a.send.slots() as u32;
+    for at in 1..=space {
+        a.command(Command::Seek(at)).unwrap();
+    }
+    assert!(a.command(Command::Seek(1000)).is_err());
+    assert_eq!(a.position(), space);
+    block(&mut e, 0., 64, false, 120., &[]);
+    assert_eq!(a.position(), 0);
+    a.command(Command::Seek(480)).unwrap();
+    block(&mut e, 0., 64, false, 120., &[]);
+    assert_eq!(a.position(), 480);
 }
 
 #[test]
@@ -691,6 +708,34 @@ fn repeated_approach_keeps_the_offered_bend_and_restores_the_original_host_part(
     assert!(messages(&ended, 0x90).is_empty());
     assert_eq!(messages(&ended, 0x80).len(), 1);
     assert_eq!(audio.engine.plan.p, c.desk.doc.project);
+}
+
+#[test]
+fn a_stopped_host_does_not_move_the_step_cursor_back_between_blocks() {
+    let (mut c, mut audio) = super::super::Control::create().unwrap();
+    let revision = c.desk.doc.revision;
+    let poll = serde_json::json!({"method":"poll","args":{"revision":revision,"view":{}}});
+    let seek = |at| {
+        serde_json::json!({"method":"transport","args":{
+            "revision":revision, "action":"seek","at":at
+        }})
+    };
+    block(&mut audio.engine, 0., 64, false, 120., &[]);
+    for next in [240, 480, 720] {
+        let result = c.request(&seek(next)).unwrap();
+        assert_eq!(result["at"], next);
+        for _ in 0..3 {
+            let view = c.request(&poll).unwrap();
+            assert_eq!(view["at"], next);
+            assert_eq!(view["playing"], false);
+        }
+    }
+    let out = block(&mut audio.engine, 0., 64, false, 120., &[]);
+    assert!(messages(&out, 0x90).is_empty());
+    assert_eq!(c.request(&poll).unwrap()["at"], 720);
+    // Once host playback resumes, it owns the position again.
+    block(&mut audio.engine, 2., 64, true, 120., &[]);
+    assert_eq!(c.request(&poll).unwrap()["at"], 1922);
 }
 
 #[test]

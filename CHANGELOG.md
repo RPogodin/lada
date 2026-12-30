@@ -12,6 +12,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Fixed
 
+- In Lada Roll, the cursor now stays on the next grid step after entering a chord while the host suspends audio processing. Moving the cursor just before auditioning a change no longer cancels the comparison.
 - MCP piano roll comparisons now flag a change between tunings with the same number of steps, such as just major and Pythagorean. The response includes the target temperament.
 
 ## [1.6.0] - 2026-12-30

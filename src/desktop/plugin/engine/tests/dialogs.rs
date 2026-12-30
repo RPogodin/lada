@@ -35,6 +35,32 @@ fn ask(c: &mut Control, method: &str, mut args: Value) -> crate::Result<Value> {
 }
 
 #[test]
+fn a_queued_seek_parks_the_next_preview_but_a_later_seek_cancels_it() {
+    let (mut c, mut a) = setup();
+    let play = json!({"plan":{"track":1,"ids":[1],"steps":1}});
+    for at in [120, 240] {
+        ask(&mut c, "transport", json!({"action":"seek","at":at})).unwrap();
+    }
+    ask(&mut c, "shiftPlay", play.clone()).unwrap();
+    assert_eq!(ask(&mut c, "poll", json!({})).unwrap()["at"], 240);
+    let first = block(&mut a.engine, 0., 128, false, 120., &[]);
+    assert_eq!(messages(&first, 0x90), [(0, 2, 70)]);
+    assert_eq!(ask(&mut c, "poll", json!({})).unwrap()["at"], 240);
+    let end = block(&mut a.engine, 0., 12000, false, 120., &[]);
+    assert_eq!(messages(&end, 0x80).len(), 1);
+    assert_eq!(a.engine.time, 240.);
+    assert_eq!(c.editor.position(), 240);
+    ask(&mut c, "shiftPlay", play).unwrap();
+    ask(&mut c, "transport", json!({"action":"seek","at":360})).unwrap();
+    assert_eq!(c.editor.position(), 360);
+    let skip = block(&mut a.engine, 0., 128, false, 120., &[]);
+    assert!(messages(&skip, 0x90).is_empty());
+    assert!(!a.engine.running());
+    assert_eq!(a.engine.time, 360.);
+    assert_eq!(c.editor.position(), 360);
+}
+
+#[test]
 fn shift_solo_mix_clock_and_dialog_close_match_the_active_candidate() {
     let (mut c, mut a) = setup();
     let before = c.encode().unwrap();

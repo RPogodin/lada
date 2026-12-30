@@ -321,7 +321,7 @@ impl Control {
             "transport" => {
                 let t: Transport = parse(a)?;
                 self.desk.doc.check(t.revision)?;
-                let position = self.editor.status.position.load(Relaxed);
+                let position = self.editor.position();
                 let start = t.at.unwrap_or(position);
                 let at = if start >= self.desk.doc.project.length() {
                     0
@@ -382,7 +382,7 @@ impl Control {
                     // process call. Keep Stop available for the queued piece.
                     let waiting = self.excerpt.is_some() && self.editor.awaiting_excerpt();
                     v["playing"] = json!(s.running.load(Acquire));
-                    v["at"] = json!(s.position.load(Relaxed));
+                    v["at"] = json!(self.editor.position());
                     v["lead_frames"] = json!(0);
                     if (waiting || s.excerpt.load(Acquire))
                         && let Some(source) = &self.excerpt

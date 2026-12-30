@@ -46,7 +46,7 @@ impl PreviewOutput for Instrument<'_> {
         desk.playing = false;
         desk.audition = None;
         if !matches!(self.excerpt, Some(Excerpt::Dialog(_))) {
-            desk.seek = self.editor.status.position.load(Relaxed);
+            desk.seek = self.editor.position();
         }
         self.editor
             .audition(&desk.doc.project, p, self.options, r.from, to)?;

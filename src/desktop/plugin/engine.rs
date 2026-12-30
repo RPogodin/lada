@@ -113,6 +113,7 @@ struct Plan {
     missing: usize,
     excerpt: Option<(u32, u32)>,
     excerpt_id: u64,
+    transport_before: u64,
     other: Option<Box<Plan>>,
     alternate: Option<Box<Alternate>>,
 }
@@ -174,6 +175,7 @@ impl Plan {
             missing,
             excerpt: None,
             excerpt_id: 0,
+            transport_before: 0,
             other: None,
             alternate: None,
         }
@@ -186,6 +188,7 @@ pub struct Status {
     pub running: AtomicBool,
     pub excerpt: AtomicBool,
     pub variant: AtomicBool,
+    processed_transport: AtomicU64,
     processed_excerpt: AtomicU64,
     cancelled_excerpt: AtomicU64,
     pub follows: AtomicBool,
@@ -251,6 +254,14 @@ pub enum Command {
     Scale(ScaleRun),
     Off(u32),
 }
+impl Command {
+    fn position(&self) -> Option<u32> {
+        match *self {
+            Self::Start(at) | Self::Seek(at) | Self::Stop(at) => Some(at),
+            _ => None,
+        }
+    }
+}
 pub struct Editor {
     pub entry: entry::Receiver,
     send: Producer<Command>,
@@ -260,6 +271,8 @@ pub struct Editor {
     test_id: u32,
     completed: Option<Box<probe::Probe>>,
     excerpt_id: u64,
+    transport_id: u64,
+    pending_position: u32,
     pub status: Arc<Status>,
     pub clipped: usize,
     pub missing: usize,
@@ -326,11 +339,21 @@ impl Editor {
         self.preview_warning = warning;
         self.excerpt_id = self.excerpt_id.wrapping_add(1).max(1);
         plan.excerpt_id = self.excerpt_id;
+        plan.transport_before = self.transport_id;
         self.post(plan);
         Ok(())
     }
     pub fn awaiting_excerpt(&self) -> bool {
         self.status.processed_excerpt.load(Acquire) != self.excerpt_id
+    }
+    pub fn position(&self) -> u32 {
+        // A stopped host can leave the queue untouched between two chords.
+        // Until that block arrives, show the last accepted transport command.
+        if self.status.processed_transport.load(Acquire) != self.transport_id {
+            self.pending_position
+        } else {
+            self.status.position.load(Relaxed)
+        }
     }
     pub fn finish_excerpt(&self) {
         // A stop can arrive between taking the pending score and draining
@@ -377,10 +400,15 @@ impl Editor {
         if owned && self.in_flight == PREVIEWS {
             return Err("Дождитесь окончания прослушивания".into());
         }
+        let position = c.position();
         self.send.push(c).map_err(|_| {
             self.status.panic.store(true, Release);
             "FL приостановила обработку. Запустите транспорт или отключите Smart disable"
         })?;
+        if let Some(at) = position {
+            self.transport_id += 1;
+            self.pending_position = at;
+        }
         self.in_flight += usize::from(owned);
         Ok(())
     }
@@ -545,6 +573,7 @@ pub struct Engine {
     plan: Box<Plan>,
     entry: entry::Sender,
     recv: Consumer<Command>,
+    transport_id: u64,
     retire: Producer<Box<Plan>>,
     status: Arc<Status>,
     voices: [Voice; VOICE_LIMIT],
@@ -585,6 +614,8 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             test_id: 0,
             completed: None,
             excerpt_id: 0,
+            transport_id: 0,
+            pending_position: 0,
             status: status.clone(),
             clipped: plan.clipped,
             missing: plan.missing,
@@ -595,6 +626,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             entry: keys,
             plan,
             recv,
+            transport_id: 0,
             retire,
             status,
             voices: [Voice::default(); VOICE_LIMIT],
@@ -1144,6 +1176,7 @@ impl Engine {
         if self.plan.excerpt.is_some()
             && (follow
                 || self.bypassed
+                || self.transport_id > self.plan.transport_before
                 || self.status.cancelled_excerpt.load(Acquire) == self.plan.excerpt_id)
         {
             self.leave_excerpt(port);
@@ -1179,6 +1212,19 @@ impl Engine {
         }
         let panic = self.status.panic.swap(false, AcqRel);
         while let Ok(c) = self.recv.pop() {
+            // Count accepted moves in FIFO order, including ones discarded
+            // on bypass or panic. The score mailbox is separate from this
+            // queue, so an earlier seek may arrive alongside a newer preview.
+            if let Some(at) = c.position() {
+                self.transport_id += 1;
+                if self.plan.excerpt.is_some() && self.transport_id <= self.plan.transport_before {
+                    if matches!(c, Command::Stop(_)) {
+                        self.silence(port, true);
+                    }
+                    self.home = f64::from(at);
+                    continue;
+                }
+            }
             if !panic && !self.bypassed {
                 self.command(c, port)
             } else {
@@ -1342,6 +1388,9 @@ impl Engine {
             Relaxed,
         );
         self.status.running.store(self.running(), Release);
+        self.status
+            .processed_transport
+            .store(self.transport_id, Release);
         self.status
             .processed_excerpt
             .store(self.plan.excerpt_id, Release)
