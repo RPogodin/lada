@@ -4,13 +4,16 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-30
+
 ### Added
 
 - **Next note** in Lada and Lada Roll plays the end of a phrase with up to four continuations from your scale. Select a note and press **⌥N**. Try the numbered choices in solo or in the mix, press **0** to stop and **Enter** to insert. **Esc** leaves the score untouched.
-- The new note follows a steady pulse and keeps the previous note’s length and velocity. Each interval starts at the end of the last pitch bend. One undo removes the note and any extra bars.
-- **Shift+Enter** inserts one note and offers the next choices immediately. The listening mode stays the same and each insertion has its own undo.
-- **Between** connects two existing pitches across a short rest. Hear the note on each side before you insert. Both distances in cents include the actual pitch at release and attack. Right-click **Listen** to reach **Next note** when a DAW captures the shortcut.
-- MCP clients can pass `selection`, `revision` and `next_unit` in ticks to `tuning`. Each entry in `five_notes.next.choices` includes the signed interval, frequency and edits to try in a draft.
+- The new note keeps the previous note’s length and velocity. Three evenly spaced attacks set the pulse. Otherwise Lada rounds the last note’s length up to the grid to place the next attack. The intervals in cents account for pitch bends.
+- **Shift+Enter** inserts one note and offers the next choices in the same listening mode. One undo removes the most recent note and any bars added with it.
+- **Between** connects two existing pitches across a short rest. Hear the note on each side before you insert. In 24 EDO, try two 50-cent steps from A4 to A♯4. [Connect two notes](docs/EDITOR.md#connect-two-notes)
+- Right-click **Listen** to reach **Next note** when a DAW captures the shortcut. Lada Roll uses the host tempo and plays through the current output.
+- MCP clients can call `tuning` with the current `revision`, a `selection` and the grid size in ticks (`next_unit`). Each entry in `five_notes.next.choices` includes the signed interval, frequency and edits to try in a draft.
 
 ## [1.8.0] - 2026-12-30
 
@@ -129,7 +132,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/RPogodin/lada/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/RPogodin/lada/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/RPogodin/lada/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/RPogodin/lada/compare/v1.5.0...v1.6.0
