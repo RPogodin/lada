@@ -114,6 +114,8 @@ Use **Shift** while dragging to select a group. Shift-click toggles an individua
 | Undo, redo | ⌘Z, ⇧⌘Z |
 | Open, save a copy, export | ⌘O, ⌘S, ⇧⌘E |
 
+Drag a note up or down and watch **Δ** beside the pointer. It shows the distance from the starting row in cents. One row in 24 EDO always moves by 50 ¢. In the Pythagorean tuning, moving from row −1 to 0 adds 90.2 ¢ and moving from 0 to +1 adds 203.9 ¢. The frequency next to it includes fine tuning and the pitch curve at the pointer.
+
 Select the notes of a chord and drag one up or down. Each time you cross a row, you hear the selected notes starting with that note. With **↑** and **↓**, you hear the earliest selected attack. Try rows 0, 7 and 14 in 24 EDO. Later notes in the selection move with the group and keep their own timing.
 
 The 375 ms chord preview keeps each velocity and fine offset. For more than 16 simultaneous notes or a chord with pitch or expression curves, you hear the note under the pointer or the first selected attack. To hear the full line, use **⇧Space**.

@@ -223,7 +223,7 @@ async function tempoPanel() {
     x = (t) => left + (w * (t - view.from)) / (view.to - view.from),
     y = (b) => h + 14 - ((b - low) * h) / (high - low);
   const time = (t) => tempoClock(local).seconds(t);
-  const mark = (t) => timeAt(t) + '  ·  ' + t + uiText(' т.  ·  ') + fmt(time(t), 2) + uiText(' с');
+  const mark = (t) => timeAt(t) + '  ·  ' + tickText(t) + '  ·  ' + fmt(time(t), 2) + uiText(' с');
   function measure() {
     const values = points.map((pt) => pt.bpm);
     low = clamp(Math.floor((Math.min(...values) - 24) / 10) * 10, 20, 330);

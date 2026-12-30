@@ -979,7 +979,7 @@ async function shapePanel() {
     [uiText('Середина'), -60, 60, ''],
     [uiText('Конец'), -60, 60, ''],
     [uiText('Длина'), 5, 200, '%'],
-    [uiText('Сдвиг атаки'), 0, 120, uiText(' т.')],
+    [uiText('Сдвиг атаки'), 0, 120, tickText],
     [uiText('Разброс силы'), 0, 32, ''],
   ];
   let seed = 1,
@@ -1080,10 +1080,10 @@ async function shapePanel() {
     clearTimeout(timer);
     ok.disabled = true;
     if (playingSide) stop();
-    controls.forEach(
-      ([, , , suffix], i) =>
-        ($('#shapeVal' + i).textContent = (i < 3 ? signed(+refs[i].value) : refs[i].value) + suffix),
-    );
+    controls.forEach(([, , , unit], i) => {
+      const n = +refs[i].value;
+      $('#shapeVal' + i).textContent = typeof unit === 'function' ? unit(n) : (i < 3 ? signed(n) : n) + unit;
+    });
     $$('#shapeControls [data-shape]').forEach((b, i) => b.classList.toggle('on', i === active));
     $('#shapeSeed').disabled = !(+refs[4].value || +refs[5].value);
     sliders();

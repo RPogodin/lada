@@ -178,9 +178,5 @@ function moveControl(d, e) {
   d.nodes.push(d.moving);
   d.nodes.sort((a, b) => a.tick - b.tick);
   d.changed = true;
-  const hint = $('#hint');
-  hint.hidden = false;
-  hint.style.left = clamp(d.x + 12, 0, W - 198) + 'px';
-  hint.style.top = clamp(d.y - 34, 4, H - 35) + 'px';
-  hint.textContent = timeAt(tick) + ' · ' + laneLabel(value);
+  showRollHint(d.x, d.y, timeAt(tick) + ' · ' + laneLabel(value));
 }

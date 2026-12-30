@@ -207,7 +207,7 @@ async function seekFromSearch(tick) {
 function jumpAction(q) {
   const order = (title, detail, run, symbol = 'follow') => ({ symbol, title, detail, run });
   const unavailable = (title) => ({ symbol: 'follow', title, blocked: true });
-  const pos = (tick) => order(uiText('Перейти к ') + timeAt(tick), tick + uiText(' т.'), () => seekFromSearch(tick));
+  const pos = (tick) => order(uiText('Перейти к ') + timeAt(tick), tickText(tick), () => seekFromSearch(tick));
   let m = /^(?:(?:такт|bar)\s*)?(\d+)(?:\.(\d+)(?:\.(\d+))?)?$/.exec(q);
   if (m) {
     const [, bar, beat = 1, part = 1] = m.map((x) => (x === undefined ? undefined : Number(x)));

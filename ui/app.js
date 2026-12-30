@@ -69,6 +69,12 @@ const signed = (v) => (Number(String(v).replace(',', '.')) > 0 ? '+' : '') + v;
 const fmt = (v, d = 1) => Number(v).toFixed(d).replace('.', uiEnglish ? '.' : ',');
 const pad = (n, k = 2) => String(n).padStart(k, '0');
 const tickTotal = () => p.bars * p.beats_per_bar * ppq;
+function tickText(ticks) {
+  const n = Math.abs(ticks);
+  if (uiEnglish) return ticks + (n === 1 ? ' tick' : ' ticks');
+  if (n % 100 >= 11 && n % 100 <= 14) return ticks + ' тиков';
+  return ticks + (n % 10 === 1 ? ' тик' : n % 10 >= 2 && n % 10 <= 4 ? ' тика' : ' тиков');
+}
 const color = (t) => palette[t.color];
 const current = () => p.tracks.find((t) => t.id === trackID) || p.tracks[0];
 const selNotes = () => (selected.size ? current().notes.filter((n) => selected.has(n.id)) : []);
@@ -399,6 +405,7 @@ function applyState(doc, externalChange = false) {
   on('#tempoMap', !!p.tempo?.length);
   $('#meter').textContent = p.beats_per_bar + '/4';
   $('#tuning b').textContent = gridName();
+  $('#tuning').title = gridName() + ' · ' + uiText('Строй и точность интервалов');
   $('#stepSize').textContent = tune.preset
     ? p.edo + uiText(' ст. · 2/1')
     : uiText('1 шаг = ') + fmt(tune.step_cents, 2) + ' ¢';
@@ -508,7 +515,7 @@ function selectionInfo() {
   );
   x.textContent =
     ns.length === 1
-      ? uiText`Шаг ${signed(n.step)} · ${fmt(toHz(n.step, n.fine), 2)} Гц · ${n.duration} тиков · ${n.velocity}${n.fine ? ' · ' + signed(n.fine.toFixed(1)) + ' ¢' : ''}`
+      ? uiText`Шаг ${signed(n.step)} · ${fmt(toHz(n.step, n.fine), 2)} Гц · ${tickText(n.duration)} · ${n.velocity}${n.fine ? ' · ' + signed(fmt(n.fine)) + ' ¢' : ''}`
       : ns.length
         ? uiText`Выбрано нот · ${ns.length}`
         : uiText('Нет выделения');

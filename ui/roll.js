@@ -783,6 +783,33 @@ function edgeScroll(d) {
     } else if (ySpeed && !n) edgeScroll(d);
   });
 }
+function fineAtPointer(n, x) {
+  const at = n?.bend?.length ? clamp((tickAt(x) - n.start) / n.duration, 0, 1) : 0;
+  return (n?.fine || 0) + (n?.bend?.length ? bendAt(n.bend, at) : 0);
+}
+
+function pitchReadout(step, fine, position) {
+  const key = pitch(step, fine);
+  const hz = fmt(toHz(step, fine), 2);
+  const interval = keyboardMode === 'ratio' ? intervalName(step) : null;
+  return interval?.nearest
+    ? uiText`${interval.nearest.ratio} · ${fmt(interval.nearest.error, 2)} ¢ · ${hz} Гц`
+    : uiText`${key.name} ${signed(key.cents)} ¢  ·  ${hz} Гц  ·  ${signed(step)}${position}`;
+}
+
+function showRollHint(x, y, value, change = '') {
+  const hint = $('#hint');
+  $('#pitchChange').textContent = change;
+  $('#hintValue').textContent = value;
+  // Place the label on the other side near the right edge. No layout
+  // measurement is needed for either language during a fast drag.
+  const left = x > Math.max(W / 2, W - 312);
+  hint.style.left = left ? 'auto' : x + 12 + 'px';
+  hint.style.right = left ? W - x + 12 + 'px' : 'auto';
+  hint.style.top = clamp(y - 34, 4, H - 35) + 'px';
+  hint.hidden = false;
+}
+
 function moveDrag(e) {
   const pt = point(e),
     x = clamp(pt.x, 0, W),
@@ -819,13 +846,9 @@ function moveDrag(e) {
     }
     roll.style.cursor = cursor;
     if (hoverStep !== null) {
-      const step = hoverStep,
-        f = (n?.fine || 0) + (n?.bend ? bendAt(n.bend, (tickAt(x) - n.start) / n.duration) : 0),
-        key = pitch(step, f);
-      const interval = keyboardMode === 'ratio' ? intervalName(step) : null;
-      $('#hover').textContent = interval?.nearest
-        ? uiText`${interval.nearest.ratio} · ${fmt(interval.nearest.error, 2)} ¢ · ${fmt(toHz(step, f), 2)} Гц`
-        : uiText`${key.name} ${signed(key.cents)} ¢  ·  ${fmt(toHz(step, f), 2)} Гц  ·  ${signed(step)}${x >= KEYS ? '  ·  ' + timeAt(Math.max(0, tickAt(x))) : ''}`;
+      const step = hoverStep;
+      const position = x >= KEYS ? '  ·  ' + timeAt(Math.max(0, tickAt(x))) : '';
+      $('#hover').textContent = pitchReadout(step, fineAtPointer(n, x), position);
       if (n && cursor === 'ew-resize')
         $('#hover').textContent =
           (noteEdge(n, x) === 'start' ? uiText('Начало') : uiText('Конец')) + uiText(' ноты · ⌥ сохранить время кривых');
@@ -911,18 +934,19 @@ function moveDrag(e) {
       }
     }
   }
-  const hint = $('#hint');
   if (d.draft?.length) {
     const n = d.draft.find((n) => n.id === d.id) || d.draft.at(-1);
-    hint.hidden = false;
-    hint.style.left = clamp(x + 12, 0, W - 216) + 'px';
-    hint.style.top = clamp(y - 34, 4, H - 35) + 'px';
-    hint.textContent =
-      d.kind === 'resize'
-        ? uiText`${timeAt(n.start)} · ${n.duration} т.${d.fixed ? ' · ⌥' : ''}`
-        : d.kind === 'velocity'
-          ? uiText('Сила ') + n.velocity
-          : uiText`${signed(n.step)} · ${fmt(toHz(n.step, n.fine), 2)} Гц · ${n.duration} т. `;
+    if (d.kind === 'resize') {
+      showRollHint(x, y, timeAt(n.start) + ' · ' + tickText(n.duration) + (d.fixed ? ' · ⌥' : ''));
+    } else if (d.kind === 'velocity') {
+      showRollHint(x, y, uiText('Сила ') + n.velocity);
+    } else {
+      const cents = d.kind === 'move' ? stepCents(n.step) - stepCents(d.originalStep) : 0;
+      const change = cents ? 'Δ ' + signed(fmt(cents).replace(/[.,]0$/, '')) + ' ¢' : '';
+      const fine = fineAtPointer(n, x);
+      $('#hover').textContent = pitchReadout(n.step, fine, '  ·  ' + timeAt(n.start));
+      showRollHint(x, y, uiText`${signed(n.step)} · ${fmt(toHz(n.step, fine), 2)} Гц · ${tickText(n.duration)}`, change);
+    }
   }
   paint();
 }
@@ -1071,6 +1095,7 @@ function pointerDown(e) {
     d.edge = noteEdge(n, x);
     d.kind = d.edge ? 'resize' : 'move';
     d.id = n.id;
+    d.originalStep = n.step;
     d.ns = selNotes();
     if (d.edge) {
       const shortest = Math.min(...d.ns.map((v) => v.duration));
@@ -1108,6 +1133,7 @@ function endDrag(e, cancel = false) {
   $('#hint').hidden = true;
   if (d.kind === 'key') rpc('off', { token: 9000 });
   if (cancel) {
+    $('#hover').textContent = '';
     select(d.initial);
     return;
   }

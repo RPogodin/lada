@@ -289,6 +289,7 @@ header {
   margin-right: 6px;
 }
 #title,
+#tuning b,
 #scale span,
 #channelName,
 .patchText b,
@@ -582,6 +583,7 @@ output {
 }
 #editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 .toolbar {
@@ -1047,6 +1049,7 @@ output {
 }
 #hint {
   position: absolute;
+  width: max-content;
   pointer-events: none;
   font: 11px var(--mono);
   padding: 6px 8px;
@@ -1054,6 +1057,10 @@ output {
   border-radius: 6px;
   background: #101217f5;
   white-space: nowrap;
+}
+#pitchChange:not(:empty) {
+  margin-right: 10px;
+  color: var(--green);
 }
 footer {
   min-width: 0;
@@ -1568,6 +1575,11 @@ pre {
   }
 }
 @media (max-width: 960px) {
+  #scale,
+  #tuning {
+    padding: 0 5px;
+    gap: 3px;
+  }
   #tuning i {
     display: none;
   }
@@ -5048,7 +5060,6 @@ button.readout {
 .unequal button { flex:auto; padding: 0 8px; background:var(--panel2,#252b33); font-size:12px; }
 #gridDetail small {display:block; margin-bottom:8px;}
 #gridDetail button {font-variant-numeric:tabular-nums; font-size:11px;}
-#tuning b {white-space:nowrap;}
 
 #edoList + .unequal [data-grid].on {
   color: var(--green);
