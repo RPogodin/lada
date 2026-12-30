@@ -46,7 +46,9 @@ pub fn html() -> String {
                 "\n",
                 include_str!("../ui/continuum.css"),
                 "\n",
-                include_str!("../ui/studio.css")
+                include_str!("../ui/studio.css"),
+                "\n",
+                include_str!("../ui/wave.css")
             ),
         )
         .replace(
@@ -90,6 +92,7 @@ pub fn html() -> String {
                 include_str!("../ui/expression.js"),
                 include_str!("../ui/voice.js"),
                 include_str!("../ui/studio.js"),
+                include_str!("../ui/wave-desk.js"),
                 include_str!("../ui/wave.js"),
                 include_str!("../ui/channel-fx.js"),
                 include_str!("../ui/rack.js"),
@@ -548,10 +551,14 @@ impl Desktop {
                 let table = crate::wave::Table::read(&data, parse(&a["cycle"])?)?;
                 Ok(json!({"frames":table.frames(),"data":table}))
             }
-            "waveShape" => {
+            "waveShape" | "waveFrames" => {
                 let patch: crate::wave::Patch = parse(&a["patch"])?;
                 patch.check()?;
-                Ok(json!(patch.waveforms()))
+                if method == "waveFrames" {
+                    Ok(json!(patch.frame_previews()))
+                } else {
+                    Ok(json!(patch.waveforms()))
+                }
             }
             "hearSound" => self.hear_sound(a, out),
             "duplexStart" => {
@@ -804,14 +811,25 @@ impl Desktop {
             "presetList" | "presetArchive" | "presetSave" | "presetApply" => {
                 self.preset_command(method, a)
             }
-            "favorites" => {
-                let path = w.root.join("favorites.json");
+            "favorites" | "waveFavorites" => {
+                let wave = method == "waveFavorites";
+                let path = w.root.join(if wave {
+                    "wave-favorites.json"
+                } else {
+                    "favorites.json"
+                });
                 if path.is_symlink() {
                     return Err("Проверьте файл избранного".into());
                 }
                 if let Some(values) = a.get("values") {
                     let mut list: Vec<u16> = parse(values)?;
-                    list.retain(|i| bank::valid(*i));
+                    list.retain(|i| {
+                        if wave {
+                            (1..=crate::wave::COUNT).contains(i)
+                        } else {
+                            bank::valid(*i)
+                        }
+                    });
                     list.sort_unstable();
                     list.dedup();
                     workspace::atomic_write(&path, |out| {

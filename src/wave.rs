@@ -211,6 +211,11 @@ impl Patch {
     pub fn waveforms(&self) -> [Vec<f32>; 2] {
         self.oscillators().map(|osc| osc.preview())
     }
+    /// One cycle of every frame at the preview bandwidth. The editor can
+    /// scrub between adjacent frames without rebuilding tables on each move.
+    pub fn frame_previews(&self) -> [Vec<Vec<f32>>; 2] {
+        self.oscillators().map(|osc| osc.frame_previews())
+    }
     fn oscillators(&self) -> [tables::Oscillator; 2] {
         let osc =
             |wave, to, amount, table| tables::Oscillator::new(wave, to, amount, &self.draw, table);

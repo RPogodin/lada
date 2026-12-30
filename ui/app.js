@@ -233,6 +233,11 @@ window.ladaBeforeClose = async () => {
 window.ladaMenu = (name) => {
   if (!p || drag) return true;
   const textEdit = ['cut', 'copy', 'paste', 'selectAll', 'undo', 'redo'].includes(name);
+  if (dialog.open && $('#waveDesk') && (name === 'undo' || name === 'redo') &&
+      !document.activeElement?.matches('input:not([type=range],[type=checkbox])')) {
+    $(name === 'undo' ? '#waveUndo' : '#waveRedo').click();
+    return true;
+  }
   if (textEdit && inField()) return false;
   if (dialog.open) {
     if (name === 'guide' && $('#bookSearch')) {

@@ -56,6 +56,9 @@ fn import_single_cycles_and_tables_preserves_phase_and_position() {
     for i in 0..mid.len() {
         assert!((mid[i] - 0.5 * (last[i] + first[i])).abs() < 1e-5);
     }
+    let [a, b] = patch.frame_previews();
+    assert_eq!(a, [first, last]);
+    assert_eq!(b, [fixed]);
     let mut p = new_score();
     p.tracks[0].wave = Some(patch);
     let encoded = serde_json::to_string(&p).unwrap();

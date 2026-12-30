@@ -75,7 +75,13 @@ python3 -I -c 'from pathlib import Path
 import json
 p = Path("dist").resolve()
 entry = {"command": str(p/"Lada.app/Contents/MacOS/edo"), "args": ["mcp"]}
-for name,args in [("lada.mcp.json",["mcp"]),("lada-review.mcp.json",["mcp","--review-only"])]:
+for name,args in [
+    ("lada.mcp.json", ["mcp"]),
+    ("lada-review.mcp.json", ["mcp", "--review-only"]),
+    ("lada-wave.mcp.json", ["mcp", "--wave"]),
+    ("lada-wave-review.mcp.json", ["mcp", "--wave", "--review-only"]),
+]:
     entry["args"]=args
-    (p/name).write_text(json.dumps({"mcpServers": {"lada": entry}},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")'
+    key = "lada-wave" if "--wave" in args else "lada"
+    (p/name).write_text(json.dumps({"mcpServers": {key: entry}},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")'
 echo "Ready: $PWD/dist/Lada.app"

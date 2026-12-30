@@ -5,7 +5,7 @@ module.exports = async function checkStudio(page, shot) {
   shot ??= async (name) => {
     if (!process.env.LADA_PICTURES) return;
     const en = await page.evaluate(() => uiEnglish);
-    const target = name === 'effects' ? page.locator('dialog[open]') : page;
+    const target = ['wave', 'effects'].includes(name) ? page.locator('dialog[open]') : page;
     await target.screenshot({ path: 'output/playwright/' + (en ? 'en/' : '') + name + '.png' });
   };
   const done = () => page.waitForFunction(() => !pending && !dialog.open);
@@ -23,10 +23,11 @@ module.exports = async function checkStudio(page, shot) {
     () => $('#shape_a').width > 20 && $('#shape_a').getContext('2d').getImageData(1, 1, 1, 1).data[3],
   );
   await shot('wave');
+  await require('./qa-wave.cjs')(page);
   await page.uncheck('#labAuto');
-  assert.equal(await page.locator('#waveResults button').count(), 192);
+  assert.equal(await page.locator('#waveResults [data-voice]').count(), 192);
   await page.selectOption('#waveGroup', 'bass');
-  assert.equal(await page.locator('#waveResults button').count(), 24);
+  assert.equal(await page.locator('#waveResults [data-voice]').count(), 24);
   await page.fill('#waveFind', 'carbon');
   await page.click('[data-voice="8"]');
   await page.selectOption('#wave_a', '15');

@@ -18,7 +18,9 @@ The [offline listening edition](https://github.com/RPogodin/lada/releases/latest
 
 ## Find a sound in Lada Wave
 
-Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/download/v1.11.0/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Play the keys below the synth or listen to the same selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 192 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
+Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/download/v1.12.0/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Play the keys below the synth or listen to the same selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 192 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
+
+Drag across a wave to morph it, or drag the A, D, S and R handles to shape a note. **Shift** gives finer control. Try a new preset, then press **⌘Z** to recover your edits. A [dedicated Wave MCP profile](docs/MCP.md#wave-mcp) lets an agent audition and propose patches while you keep control of the score.
 
 ![Lada Wave with two oscillator displays, voice controls and keys in the project tuning](docs/figures/wave.png)
 

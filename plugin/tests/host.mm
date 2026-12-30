@@ -628,10 +628,21 @@ static void test(NSString *which) {
         if (wave) {
             check([js(b.web, @"await wavePanel();$('#labAuto').checked=false;"
                               "$('[data-voice=\"1\"]').click();"
-                              "const fits=$('#waveDesk').scrollWidth<=$('#waveDesk').clientWidth+1;"
-                              "await $('#labApply').onclick();await queue;return fits&&!!current().wave;")
-                      boolValue],
-                  "Wave on dedicated track");
+                              "for(const i of [1,2,3,4,0]){"
+                              "$('#waveTabs').children[i].click();"
+                              "for(const s of ['#waveDesk','.waveMain','#wavePage','#waveTabs']){"
+                              "const el=$(s);if(el.scrollWidth>el.clientWidth+1||"
+                              "el.scrollHeight>el.clientHeight+1)return false;}}"
+                              "const v=$('#val_mix');v.value='31';v.onchange();"
+                              "$('#waveUndo').click();return $('#val_mix').value==='23';") boolValue],
+                  "Wave layout and draft history at 840x500");
+            check([js(b.web, @"return ['#shape_a','#shape_b'].every(s=>$(s).getContext('2d')."
+                              "getImageData(1,1,1,1).data[3]);") boolValue],
+                  "Wave receives visible oscillator frames");
+            capture(b.web, [which stringByAppendingString:@"-scan.png"]);
+            check(
+                [js(b.web, @"await $('#labApply').onclick();await queue;return !!current().wave;") boolValue],
+                "Wave on dedicated track");
         } else {
             const bool omni = [which containsString:@"omni"];
             const bool vst = [which hasSuffix:@"vst"];

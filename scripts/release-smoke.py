@@ -111,8 +111,14 @@ def check(executable, dist):
         assert archive.read('Lada.app/Contents/Resources/scripts/sound-duplex.py') == Path('scripts/sound-duplex.py').read_bytes()
 
     assert run(executable, 'guide') == (dist / 'Lada-guide.html').read_bytes()
-    for name, args, count in [('lada.mcp.json', [], 31), ('lada-review.mcp.json', ['--review-only'], 24)]:
-        mcp = json.loads((dist / name).read_bytes())['mcpServers']['lada']
+    for name, args, count in [
+        ('lada.mcp.json', [], 31),
+        ('lada-review.mcp.json', ['--review-only'], 24),
+        ('lada-wave.mcp.json', ['--wave'], 11),
+        ('lada-wave-review.mcp.json', ['--wave', '--review-only'], 10),
+    ]:
+        key = 'lada-wave' if '--wave' in args else 'lada'
+        mcp = json.loads((dist / name).read_bytes())['mcpServers'][key]
         assert mcp['args'] == ['mcp'] + args
         assert Path(mcp['command']).read_bytes() == executable.read_bytes()
         tools = json.loads(run(executable, 'tools', *args))

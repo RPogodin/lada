@@ -6,6 +6,8 @@ Lada exposes the same Rust engine as a local stdio server. Start with [the setup
 
 | Launch arguments | Tools | Capabilities |
 | --- | ---: | --- |
+| `mcp --wave --review-only` | 10 | Inspect, audition and propose Wave patches |
+| `mcp --wave` | 11 | Also apply a Wave draft to the current revision |
 | `mcp --review-only` | 24 | Read the project, create temporary drafts, audition, propose takes and exchange audio |
 | `mcp` | 31 | Also commit edits, restore versions, create projects, control playback, import and export |
 
@@ -337,6 +339,25 @@ These ten objects are the **params** for successive `tools/call` requests. Run t
   }
 }
 ```
+
+## Wave MCP
+
+In the standalone app, open **MCP → Connect MCP** and choose **Wave · Proposals only**. Copy the Codex command or JSON configuration. This starts a separate `lada-wave` server in the editor’s workspace. **Wave · Apply sounds** also allows replacing an instrument on a track. The Wave profiles have no general score editor, transport, file import or export tools.
+
+```sh
+EDO=/Applications/Lada.app/Contents/MacOS/edo
+"$EDO" tools --wave --review-only
+"$EDO" --workspace "$HOME/Library/Application Support/Lada" mcp --wave --review-only
+```
+
+1. Read `score` with `{"limit":0}` for the revision, track IDs and tuning. Read `studio` for the active selection and `collaboration` for the musician’s brief.
+2. Call `wave_search` with `{"query":"carbon"}` or request a complete factory patch with `{"id":8}`. Use `wave_parameters` for units, ranges and menu indices.
+3. Call `wave_patch` with `{"revision":1,"track":1,"preset":8,"name":"Soft onset","set":{"punch":210,"attack":12}}`. Substitute the current IDs. The response includes a `draft_id`. Omit `preset` to keep a track’s Wave sound and change only the keys in `set`. Include an earlier `draft_id` to branch it. With only `track` and `revision`, this tool reads the sound. Imported wavetables stay in place and the reply reports their frame counts.
+4. Use `wave_audition` with `{"revision":1,"track":1,"draft_id":"DRAFT","steps":[-24,-23,0],"chord":true,"duration":480}` in a 24 EDO project. Replace `DRAFT` with the returned ID. The tool plays one to eight steps, even on an empty track. It keeps the project tuning, base BPM, track effects and master. It ignores written notes, tempo changes and track automation. The response includes a mono WAV, exact frequencies and stereo levels.
+5. Hear the actual phrase with `preview` or check `levels`. Use `compare_to` with another draft ID or `"score"`. Read `collaboration` again and send `propose` with the current `review_id` and one to four takes. Each take needs a `draft_id`, `name` and `description`.
+6. In direct Wave mode, `wave_apply` takes only `revision` and `draft_id`. It replaces the source on the affected tracks. Use it when the musician has chosen a sound. The eight latest drafts belong to this session and revision. A new revision requires a fresh draft.
+
+For an existing full Lada connection, `instruments` also supports `{"source":"wave","revision":1,"track":1,"id":8,"set":{"cutoff":1600}}`. Omit `id` to tweak the existing Wave patch. Reuse the resulting draft with the familiar preview and review tools.
 
 ## Lada Wave and effects for agents
 

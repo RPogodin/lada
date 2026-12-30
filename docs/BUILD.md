@@ -27,7 +27,7 @@ target/debug/edo tools --review-only
 target/debug/edo --workspace "$session" gui
 ```
 
-The executable is named `edo`. Run `edo --help` for the command list. A client starts `edo --workspace DIR mcp --review-only`. For repeatable language checks, set `LADA_LANG=en` or `LADA_LANG=ru` before launching a process. Remove this override to test the saved preference.
+The executable is named `edo`. Run `edo --help` for the command list. A client starts `edo --workspace DIR mcp --review-only`. For the focused Wave server use `edo --workspace DIR mcp --wave --review-only`. The local packaging script also writes `dist/lada-wave-review.mcp.json` and `dist/lada-wave.mcp.json` with paths to that build. Copy the configuration from the app after moving it. For repeatable language checks, set `LADA_LANG=en` or `LADA_LANG=ru` before launching a process. Remove this override to test the saved preference.
 
 ## Verify the engine
 

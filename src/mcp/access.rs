@@ -14,10 +14,19 @@ use std::{
 pub enum Mode {
     Direct,
     Review,
+    Wave,
+    #[serde(rename = "wave-review")]
+    WaveReview,
 }
 impl Mode {
+    pub(super) fn wave(self) -> bool {
+        matches!(self, Self::Wave | Self::WaveReview)
+    }
     fn offers(self, name: &str) -> bool {
-        self == Self::Direct
+        if self.wave() {
+            return super::wave_tools::offers(name, self == Self::Wave);
+        }
+        self == Self::Direct && !name.starts_with("wave_")
             || matches!(
                 name,
                 "score"
@@ -47,6 +56,17 @@ impl Mode {
             )
     }
     pub(super) fn check(self, name: &str, a: &Value) -> Result<()> {
+        if self.wave() {
+            if !self.offers(name) {
+                return Err(format!(
+                    "Tool {name} is unavailable in this Wave session. Use wave_patch to draft a sound and propose for review."
+                ));
+            }
+            return super::wave_tools::check(name, a);
+        }
+        if name.starts_with("wave_") {
+            return Err("Start mcp --wave for dedicated Wave tools or use instruments with source=wave here.".into());
+        }
         if !self.offers(name) {
             return Err(format!(
                 "Review-only MCP session. {name} is unavailable. Use edit with dry_run=true and propose alternatives for the musician."
@@ -59,6 +79,9 @@ impl Mode {
     }
     pub(super) fn instructions(self) -> String {
         let access = match self {
+            Self::Wave | Self::WaveReview => {
+                return super::wave_tools::instructions(self == Self::Wave);
+            }
             Self::Direct => {
                 "Use edit with draft_id and revision only for requested direct changes."
             }
@@ -69,6 +92,9 @@ impl Mode {
         format!("{access} {INSTRUCTIONS}")
     }
     pub fn tools(self) -> Vec<Value> {
+        if self.wave() {
+            return super::wave_tools::tools(self == Self::Wave);
+        }
         let mut tools = super::tools();
         if self == Self::Review {
             tools.retain(|t| self.offers(t["name"].as_str().unwrap_or_default()));

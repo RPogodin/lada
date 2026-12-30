@@ -23,7 +23,9 @@ Choose **One note**, **Phrase** or **In the mix** beside **Play**. When notes ar
 
 ### Find a sound
 
-The 192 presets come from 48 designs across eight families. Use the family selector or type part of a name. The arrow buttons beside the name step through the filtered list. Try the same design in four versions.
+The 192 presets come from 48 designs across eight families. Filter by family or search by name, preset number or oscillator shape. Try `glass keys`. Use **↑ / ↓** to step through the results. Click the star beside a preset, or press **F** on the focused row, to keep it in Favorites. Use the star beside the family menu to show just those sounds. The standalone app keeps favorites in the workspace. Lada Roll keeps them for the current plug-in session.
+
+The keyboard shows step numbers from the reference, or note names in 12 EDO. With a key focused, **← / →** walks the grid one step at a time. Read the frequency and the offset from the nearest 12 EDO note at the right. Try the same design in four versions.
 
 | Version | What to listen for |
 | --- | --- |
@@ -34,14 +36,16 @@ The 192 presets come from 48 designs across eight families. Use the family selec
 
 ### Build a patch
 
-- **Oscillators** blends A and B. Pick one of 16 shapes per oscillator. Pick a second shape after the arrow to set the morph destination. **Auto** follows the next shape in the bank. Sweep **Morph A** or **Morph B** from 0 to 100 to hear the transition. B tuning is relative to A in cents. Try +1200 for an octave, then +1203 for a slowly moving octave. FM lets B modulate A even with B blend at zero.
+Drag a knob up or down. Hold **Shift** to make smaller changes or click its value and type a number. Double-click a knob or slider to reset it. **Undo** and **Redo** inside Wave cover 64 changes, including edits to the patch name, preset switches, **Init** and WAV imports. If you browse past your own adjustment, press **⌘Z** before closing Wave.
+
+- **Voice** blends A and B. Pick one of 16 shapes per oscillator. Pick a second shape after the arrow to set the morph destination. **Auto** follows the next shape in the bank. Drag across either display or sweep **Morph A** or **Morph B** from 0 to 100. The bright trace is the current shape. The other traces show positions along the sweep. B tuning is relative to A in cents. Try +1200 for an octave, then +1203 for a slowly moving octave. FM lets B modulate A even with B blend at zero.
 - **Voices** stacks up to seven copies of A. Start at one for bass. Try three with 4 cents of detune on a lead. Sub adds a centered octave below A. Noise adds a short attack texture.
-- **Envelope & filter** controls attack, decay, sustain and release. Pick low pass, high pass, band pass, notch or off. A second envelope moves the cutoff. Negative amounts sweep in the opposite direction. Key track follows pitch and Velocity changes brightness with playing strength.
+- **Envelope & filter** controls attack, decay, sustain and release. Drag **A**, **D** and **R** horizontally for time, and **S** vertically for the held level. Pick low pass, high pass, band pass, notch or off. A second envelope moves the cutoff. Negative amounts sweep in the opposite direction. Key track follows pitch and Velocity changes brightness with playing strength.
 - **LFO** repeats a pattern at a free rate or in sync with tempo. Choose a shape or draw a cycle on the graph. Use the controls on the right to move the filter, morph, pitch, volume or pan. Try one cycle per bar with a low amount of tremolo. Increase the amount to hear the pattern.
 - **Pitch & space** sets the pitch offset at the attack, its glide time, drift, chorus, tempo echo and reverb. Try **Carbon 808**. Reduce Pitch attack to zero, then try +900 cents over 38 ms. The attack slides into the written pitch. Damping darkens the repeats and reverb.
 - **Harmonics / WAV** lets you paint the strengths of the first 16 partials. Drawing assigns the custom shape to A if it is unused as a source or destination. Both oscillators can share the drawing.
 
-Type a value next to a slider for precise edits. Double-click the slider to reset that setting. **Init** starts from a simple sine. Name the patch before applying it. In Lada, save a copy under **My instruments** to use it on another track. The project keeps its own copy.
+**Init** starts from a simple sine. Name the patch before applying it. In Lada, save a copy under **My instruments** to use it on another track. The project keeps its own copy.
 
 ### Use your own wavetable
 

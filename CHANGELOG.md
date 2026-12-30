@@ -4,6 +4,20 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-31
+
+### Added
+
+- **[Wave MCP](docs/MCP.md#wave-mcp)** lets an agent try a sound on an isolated note or a chord in the project tuning. Ask for two patches on the same phrase and choose between them in Lada. Use `mcp --wave --review-only` for proposals, or `mcp --wave` to also allow applying a patch.
+- Wave has its own 64-step undo history. Recover a modified patch after changing presets, importing a WAV or starting over with **Init**. The project still records a single change when you click **Apply**.
+- Star factory sounds and filter the browser to favorites. Search by oscillator shape as well as by name, number or family.
+
+### Changed
+
+- **[Lada Wave](docs/EDITOR.md#lada-wave)** now shows both oscillator sweeps and the active waveforms. Drag directly across a display to morph it. Adjust ten voice knobs with vertical drags, hold **Shift** for smaller steps or type an exact value.
+- Shape the amplitude envelope by moving its A, D, S and R handles. The keyboard shows pitch steps, frequency and distance from the nearest 12 EDO note. All five pages fit the 840 × 500 plug-in window in English and Russian.
+- Existing MCP connections can use `instruments` with `source: "wave"`, `track`, `revision` and `set` to draft a few control changes while retaining the other settings and imported tables.
+
 ## [1.11.0] - 2026-12-31
 
 ### Added
@@ -176,7 +190,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/RPogodin/lada/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/RPogodin/lada/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/RPogodin/lada/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/RPogodin/lada/compare/v1.8.0...v1.9.0

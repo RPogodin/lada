@@ -1135,6 +1135,11 @@ async function soundPanel() {
   };
 }
 let mcpClients = [];
+function mcpAccessName(mode) {
+  if (mode === 'wave-review') return lab('Wave · Proposals only', 'Wave · Только предложения');
+  if (mode === 'wave') return lab('Wave · Apply sounds', 'Wave · Применение звуков');
+  return mode === 'review' ? uiText('Только предложения') : uiText('Прямое редактирование');
+}
 function drawClients() {
   const target = $('#mcpConnections');
   if (!target) return;
@@ -1142,7 +1147,7 @@ function drawClients() {
     ? mcpClients
         .map(
           (c) =>
-            `<div><b>${esc(c.name)}</b><span>${c.mode === 'review' ? uiText('Только предложения') : uiText('Прямое редактирование')}</span></div>`,
+            `<div><b>${esc(c.name)}</b><span>${mcpAccessName(c.mode)}</span></div>`,
         )
         .join('')
     : uiText('<small>К этой папке пока никто не подключён</small>');
@@ -1170,7 +1175,7 @@ function connectMcp() {
     </div>
     <div class="stack tight">
       <div class="row"><h3>Новое подключение</h3><select id="mcpAccess" aria-label="Режим нового подключения">
-      ${opt('review', uiText('Только предложения'))}${opt('direct', uiText('Прямое редактирование'))}</select></div>
+      ${['review','direct','wave-review','wave'].map(mode => opt(mode, mcpAccessName(mode))).join('')}</select></div>
       <p id="mcpRights"></p>
     </div>
     <div class="stack tight">
@@ -1198,9 +1203,11 @@ function connectMcp() {
     revert;
   function show() {
     clearTimeout(revert);
-    const review = access.value === 'review';
-    const args = ['mcp', ...(review ? ['--review-only'] : []), '--workspace', root];
-    const config = { mcpServers: { lada: { command: binary, args } } };
+    const review = access.value.endsWith('review');
+    const wave = access.value.startsWith('wave');
+    const server = wave ? 'lada-wave' : 'lada';
+    const args = ['mcp', ...(wave ? ['--wave'] : []), ...(review ? ['--review-only'] : []), '--workspace', root];
+    const config = { mcpServers: { [server]: { command: binary, args } } };
     const captions = {
       codex:
         uiText('Выполните команду в Терминале и запустите новую сессию Codex. Сам редактор не меняет настройки клиента.'),
@@ -1209,9 +1216,10 @@ function connectMcp() {
     };
     const texts = {
       codex:
-        'codex mcp add lada -- ' +
+        'codex mcp add ' + server + ' -- ' +
         shell(binary) +
         ' mcp ' +
+        (wave ? '--wave ' : '') +
         (review ? '--review-only ' : '') +
         '--workspace ' +
         shell(root),
@@ -1221,6 +1229,21 @@ function connectMcp() {
     $('#mcpRights').textContent = review
       ? uiText('Агент может слушать проект, загружать WAV во входящие и предлагать варианты. Вы решаете, какой вариант попадёт в партитуру.')
       : uiText('Агент может менять и откатывать партитуру, управлять воспроизведением, работать с WAV и сохранять файлы в папке проекта.');
+    if (wave) {
+      captions.json = lab(
+        'Add lada-wave to mcpServers in your local stdio client and restart the client.',
+        'Добавьте lada-wave в mcpServers локального клиента с поддержкой stdio и перезапустите его.',
+      );
+      texts.task = lab(
+        'Use lada-wave. Read score, studio and collaboration. Design two sounds for the selected track using wave_search and wave_patch. Keep the notes and tuning intact. Audition each with wave_audition and compare the same phrase with preview if it has notes. Submit both draft IDs via propose for my review.',
+        'Подключись к lada-wave. Прочитай score, studio и collaboration. Через wave_search и wave_patch подбери два тембра для выбранной дорожки. Сохрани ноты и строй. Прослушай оба с wave_audition. Если в партии есть ноты, сравни их на одном фрагменте через preview. Пришли оба draft_id через propose на мой выбор.',
+      );
+      $('#mcpRights').textContent = review
+        ? lab('The agent can read the score, audition Wave patches and propose sounds. You choose which one to apply.',
+          'Агент может читать партитуру, слушать и предлагать тембры Wave. Вы сами выбираете звук для дорожки.')
+        : lab('The agent can read the score, audition Wave patches and replace track instruments. Notes and tuning stay intact.',
+          'Агент может читать партитуру, слушать тембры Wave и заменять инструменты дорожек. Ноты и строй сохраняются.');
+    }
     output.textContent = texts[tab];
     $('#mcpHow').textContent = captions[tab];
     copy.querySelector('span').textContent = uiText('Скопировать');

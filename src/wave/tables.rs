@@ -184,6 +184,14 @@ impl Oscillator {
             position,
         }
     }
+    pub fn frame_previews(mut self) -> Vec<Vec<f32>> {
+        (0..self.frames.len())
+            .map(|index| {
+                self.position = index as f32 / (self.frames.len() - 1).max(1) as f32;
+                self.preview()
+            })
+            .collect()
+    }
     pub fn preview(&self) -> Vec<f32> {
         let bands = Band::new(1. / 140.);
         (0..256)

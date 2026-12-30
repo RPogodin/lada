@@ -1,0 +1,780 @@
+/* Lada Wave. The library and keyboard stay in place as pages change. */
+#dialog:has(#waveDesk) {
+  --rail: 248px;
+  --pad: 20px;
+  --head: 56px;
+  --gap: 16px;
+  --ink-b: #94beff;
+  --dial: 56px;
+  --scope: clamp(80px, 15dvh, 140px);
+  --foot: 60px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+}
+#dialog:has(#waveDesk) .dialogHead {
+  height: var(--head);
+  min-height: var(--head);
+  padding: 0 12px 0 var(--pad);
+}
+#dialog:has(#waveDesk) #modalName {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 600;
+  max-width: calc(100% - 224px);
+}
+#dialog:has(#waveDesk) #modalName svg {
+  color: var(--green);
+}
+#dialog:has(#waveDesk) #modalName span,
+#dialog:has(#waveDesk) #modalName small {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#dialog:has(#waveDesk) #modalName span {
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+  margin-left: 4px;
+}
+#dialog:has(#waveDesk) #modalName small {
+  color: var(--muted);
+  font: 12px var(--mono);
+  flex-shrink: 0;
+  max-width: 25vw;
+}
+.waveTools {
+  position: absolute;
+  right: 56px;
+  top: calc((var(--head) - 32px) / 2);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#dialog:has(#waveDesk) #wireHead {
+  margin-right: 152px;
+}
+#waveInit {
+  margin-left: 4px;
+  background: var(--high);
+}
+.waveBody {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  height: min(656px, calc(100dvh - 34px - var(--head) - var(--foot)));
+}
+.waveBank,
+.waveMain {
+  min-height: 0;
+  min-width: 0;
+}
+.waveBank {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #191c20;
+  padding: 16px 12px 0;
+  border-right: 1px solid var(--line);
+}
+.waveLookup {
+  position: relative;
+}
+.waveLookup svg {
+  color: var(--muted);
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#waveFind {
+  background: #131519;
+  padding-left: 36px;
+  width: 100%;
+}
+.waveFilters,
+.waveBankCaption,
+.waveEntry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#waveGroup {
+  flex: 1;
+  background: var(--panel);
+}
+#waveStars {
+  height: 36px;
+  width: 36px;
+  border-color: var(--border);
+}
+.waveBankCaption {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px 8px 4px;
+  justify-content: space-between;
+}
+#waveCount {
+  font: 11px var(--mono);
+}
+#waveResults {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 4px 8px;
+  margin: 0 -4px;
+}
+#waveResults p {
+  padding: 0 8px;
+}
+#waveResults button:focus-visible {
+  outline-offset: -2px;
+}
+.waveEntry {
+  height: 36px;
+  border-radius: 6px;
+  gap: 0;
+}
+.waveEntry button[data-voice] {
+  flex: 1;
+  height: 100%;
+  justify-content: space-between;
+  padding: 0 0 0 8px;
+  gap: 8px;
+  font-weight: 400;
+  color: var(--text);
+  text-align: left;
+  background: none;
+}
+.waveEntry span,
+.waveEntry small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.waveEntry small {
+  color: var(--muted);
+  font-size: 11px;
+  flex-shrink: 0;
+  max-width: 42%;
+}
+.waveEntry button[data-star] {
+  width: 32px;
+  color: var(--muted);
+  padding: 0;
+}
+.waveEntry:has(.on) {
+  background: #263c38;
+}
+.waveEntry button.on,
+.waveEntry .on small,
+#waveDesk [aria-pressed='true'][data-star],
+#waveStars[aria-pressed='true'] {
+  color: var(--green);
+}
+#waveStars[aria-pressed='true'] {
+  background: #243831;
+  border-color: #426b5f;
+}
+.waveEntry:not(:hover, :focus-within, :has(.on)) [data-star][aria-pressed='false'] {
+  opacity: 0;
+}
+.waveEntry:hover:not(:has(.on)) {
+  background: var(--high);
+}
+.waveEntry button[data-voice]:hover {
+  background: none;
+}
+.waveMain {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(128px, 1fr) auto;
+  padding: 0 var(--pad);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.waveTitle,
+.waveHead,
+.waveManual,
+.waveRename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.waveTitle {
+  height: 64px;
+}
+.waveTitle button {
+  background: var(--high);
+  min-height: 32px;
+}
+.waveRename {
+  position: relative;
+  flex: 1;
+  margin: 0 20px 0 4px;
+}
+#waveName {
+  font-size: 18px;
+  font-weight: 500;
+  width: 100%;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+  background: none;
+  border-color: transparent;
+}
+.waveRename svg {
+  position: absolute;
+  right: 8px;
+  color: var(--muted);
+  pointer-events: none;
+}
+#waveName:hover,
+#waveName:focus {
+  background: var(--base);
+  border-color: var(--border);
+}
+#waveName.modified {
+  color: var(--green);
+}
+#waveOut {
+  flex-basis: 36%;
+}
+#waveOut .labFader {
+  grid-template-columns: auto minmax(48px, 1fr) 76px;
+}
+.wavePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.wavePair > div {
+  --fill: var(--green);
+  overflow: hidden;
+  background: #24272d;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.wavePair > div + div {
+  --fill: var(--ink-b);
+}
+.waveHead {
+  padding: 4px 8px;
+  height: 40px;
+}
+.waveHead strong {
+  text-align: center;
+  min-width: 24px;
+  color: var(--fill);
+  font: 600 14px var(--mono);
+}
+.waveHead svg {
+  color: var(--muted);
+}
+.waveHead select {
+  flex: 1;
+  background: transparent;
+  height: 28px;
+  padding: 0 4px;
+  border-color: transparent;
+  text-overflow: ellipsis;
+}
+.waveHead select:hover {
+  background: var(--raised);
+}
+.waveHead select:last-child {
+  flex: 1.24;
+  color: var(--dim);
+}
+.wavePair canvas {
+  height: var(--scope);
+  border-radius: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.wavePair .labFader {
+  grid-template-columns: auto minmax(36px, 1fr) 72px;
+  gap: 12px;
+  padding: 0 8px 0 16px;
+  min-height: 36px;
+}
+#waveDesk .labFader > div {
+  color: var(--dim);
+  gap: 0;
+}
+#waveDesk input[type='range'] {
+  height: 24px;
+}
+#waveTabs {
+  margin-top: 8px;
+  min-height: 40px;
+  gap: 16px;
+}
+#waveTabs button {
+  min-height: 40px;
+  padding: 0 8px;
+}
+#wavePage {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 4px;
+  margin: 0 -4px;
+}
+#wavePage[data-page='0'] .labColumns {
+  grid-template-columns: 1fr;
+  height: 100%;
+  align-content: space-evenly;
+  gap: 8px;
+}
+.waveDials {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.waveDials .labFader {
+  --fill: var(--green);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.waveDials .labFader:is(:has(#lab_mix), :has(#lab_tune), :has(#lab_fm)) {
+  --fill: var(--ink-b);
+}
+#waveDesk .waveDials label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.waveDial {
+  position: relative;
+  display: block;
+  width: var(--dial);
+  height: var(--dial);
+  border-radius: 50%;
+  background:
+    conic-gradient(from var(--start), var(--fill) var(--length), transparent 0),
+    conic-gradient(from 225deg, #454a53 270deg, transparent 0);
+}
+.waveDial::before,
+.waveDial::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.waveDial::before {
+  background: linear-gradient(#3a3f48, #2a2e36);
+  border: 3px solid var(--panel);
+  box-shadow: inset 0 1px 0 #ffffff20;
+}
+.waveDial::after {
+  background: linear-gradient(var(--text), var(--text)) 50% 15%/2px 25% no-repeat;
+  transform: rotate(var(--angle));
+}
+#waveDesk .waveDial input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  cursor: ns-resize;
+  opacity: 0;
+  touch-action: none;
+}
+.waveDial:hover::before {
+  background: #404650;
+}
+.waveDial:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.waveDials .labFader > div {
+  width: 100%;
+  max-width: 96px;
+  margin-top: -4px;
+  justify-content: center;
+}
+.waveDials .labFader > div span {
+  width: auto;
+  min-width: 14px;
+}
+.waveDials .labFader input[type='number'] {
+  width: clamp(28px, calc(var(--digits) * 1ch + 6px), 74px);
+  text-align: center;
+  height: 24px;
+  padding: 0;
+  color: var(--text);
+}
+#waveDesk .waveDials input[type='number']:focus {
+  width: 74px;
+}
+#waveDesk .waveDials .labFader > div span {
+  width: auto;
+  min-width: 0;
+}
+.waveDials .labFader > div span:empty {
+  display: none;
+}
+#waveEnv {
+  touch-action: none;
+  height: 60px;
+  margin-bottom: 8px;
+}
+#waveCycle,
+#waveDraw {
+  cursor: crosshair;
+  touch-action: none;
+  height: 104px;
+}
+#waveCycle {
+  margin: 4px 0 8px;
+}
+.lfoHint {
+  display: block;
+  min-height: 32px;
+  line-height: 1.5;
+  padding-top: 4px;
+}
+.spectrum {
+  display: grid;
+  gap: 8px;
+}
+.waveImport {
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.waveManual {
+  border-top: 1px solid var(--line);
+  min-height: 72px;
+  gap: 8px;
+}
+#waveKeys {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+#waveKeys button {
+  flex: 1;
+  height: 48px;
+  border-radius: 4px;
+  padding: 0;
+  align-items: flex-end;
+  background: #2e323a;
+  border: 1px solid #ffffff0a;
+  color: var(--dim);
+  font: 11px var(--mono);
+}
+#waveKeys span {
+  padding-bottom: 6px;
+  pointer-events: none;
+}
+#waveKeys .inKey {
+  background: #444c58;
+  color: var(--text);
+}
+#waveKeys .root {
+  color: var(--green);
+  border-top: 3px solid var(--green);
+}
+#waveKeys button:hover {
+  background: #565f6d;
+}
+#waveKeys button.on {
+  color: #18241f;
+  background: var(--green);
+  font-weight: 600;
+}
+.waveReadout {
+  display: grid;
+  gap: 4px;
+  font: 12px var(--mono);
+  min-width: 84px;
+  text-align: right;
+  color: var(--dim);
+}
+#waveNote {
+  color: var(--text);
+}
+#waveDesk .studioFoot {
+  padding: 0 var(--pad);
+  height: var(--foot);
+  background: #1b1e23;
+}
+#waveDesk .studioFoot button {
+  min-width: 80px;
+}
+#waveDesk #labApply {
+  min-width: 120px;
+}
+#waveDesk #labMode {
+  min-width: 136px;
+}
+@media (max-width: 1020px) {
+  #dialog:has(#waveDesk) {
+    --rail: 212px;
+    --pad: 12px;
+    --gap: 12px;
+  }
+  .waveBank {
+    padding: 12px 8px 0;
+  }
+  .waveEntry small {
+    display: none;
+  }
+  #waveTabs {
+    gap: 4px;
+  }
+  #waveTabs button {
+    padding: 0 6px;
+  }
+  #waveName {
+    font-size: 16px;
+  }
+  .waveRename {
+    margin-right: 8px;
+  }
+  .wavePair .labFader {
+    gap: 8px;
+    padding: 0 4px 0 12px;
+    grid-template-columns: auto minmax(36px, 1fr) 66px;
+  }
+  #waveDesk .labFader > div span {
+    width: auto;
+  }
+}
+@media (max-width: 900px) {
+  #dialog:has(#waveDesk) {
+    --rail: 188px;
+    --gap: 8px;
+  }
+  #waveTabs button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .waveManual {
+    gap: 4px;
+  }
+  .waveReadout {
+    font-size: 11px;
+    min-width: 76px;
+  }
+  .waveHead {
+    padding: 4px;
+  }
+  .waveHead strong {
+    min-width: 18px;
+  }
+  .waveHead select {
+    font-size: 12px;
+    padding: 0;
+  }
+  #waveDesk .labFader input[type='number'] {
+    font-size: 11px;
+  }
+}
+@media (max-height: 775px) {
+  #dialog:has(#waveDesk) {
+    --dial: 48px;
+    --head: 48px;
+    --foot: 52px;
+    --scope: clamp(72px, 14dvh, 108px);
+  }
+  .waveTitle {
+    height: 52px;
+  }
+  .waveHead {
+    height: 36px;
+  }
+  .wavePair .labFader {
+    min-height: 32px;
+  }
+  #waveTabs {
+    margin-top: 4px;
+  }
+  #wavePage {
+    padding: 8px 4px;
+  }
+  #wavePage .labColumns:not(:has(.waveDials)) .labFader {
+    min-height: 30px;
+  }
+  #waveDraw {
+    height: 88px;
+  }
+  .spectrum {
+    gap: 4px;
+  }
+  .waveManual {
+    min-height: 60px;
+  }
+  #waveKeys button {
+    height: 40px;
+  }
+}
+@media (max-height: 680px) {
+  #dialog:has(#waveDesk) {
+    --dial: 40px;
+    --head: 44px;
+    --foot: 48px;
+    --scope: clamp(44px, 11dvh, 80px);
+    max-height: calc(100dvh - 8px);
+    max-width: calc(100vw - 8px);
+  }
+  .waveBody {
+    height: calc(100dvh - 10px - var(--head) - var(--foot));
+  }
+  .waveTitle {
+    height: 44px;
+  }
+  .waveHead {
+    height: 32px;
+  }
+  .wavePair .labFader {
+    min-height: 28px;
+  }
+  #waveTabs {
+    margin-top: 0;
+  }
+  #waveTabs,
+  #waveTabs button {
+    min-height: 32px;
+  }
+  .waveDials .labFader {
+    gap: 2px;
+  }
+  #waveDesk .waveDials label {
+    font-size: 12px;
+  }
+  .waveManual {
+    min-height: 48px;
+  }
+  #waveKeys button {
+    height: 36px;
+  }
+  .waveEntry {
+    height: 32px;
+  }
+  #wavePage .labColumns:not(:has(.waveDials)) .labFader {
+    min-height: 24px;
+  }
+  #wavePage .labFader input[type='number'] {
+    height: 24px;
+  }
+  #wavePage .row select,
+  #wavePage .row button {
+    height: 26px;
+    min-height: 26px;
+  }
+  #waveCycle {
+    height: 80px;
+  }
+  #waveEnv {
+    height: 46px;
+    margin-bottom: 4px;
+  }
+  #waveDraw {
+    height: 80px;
+  }
+  .spectrum {
+    gap: 4px;
+  }
+  .waveImport {
+    padding-top: 4px;
+  }
+  .lfoHint {
+    min-height: 28px;
+    padding-top: 2px;
+  }
+}
+@media (max-height: 550px) {
+  #dialog:has(#waveDesk) {
+    --dial: 34px;
+    --head: 40px;
+    --foot: 44px;
+    --scope: 48px;
+  }
+  .waveTitle {
+    height: 40px;
+  }
+  #waveDraw {
+    height: 72px;
+  }
+  #waveCycle {
+    height: 70px;
+  }
+  #waveDesk #wavePage .labColumns .row {
+    margin-bottom: 2px;
+  }
+  #wavePage .row select,
+  #wavePage .row button {
+    height: 24px;
+    min-height: 24px;
+  }
+  .waveHead {
+    height: 28px;
+    padding-block: 0;
+  }
+  .wavePair .labFader {
+    min-height: 26px;
+  }
+  .waveManual {
+    min-height: 40px;
+  }
+  #waveKeys button {
+    height: 32px;
+  }
+  #wavePage {
+    padding-block: 4px;
+  }
+  #waveDesk .waveDials input[type='number'] {
+    height: 20px;
+  }
+  .waveDials .labFader > div {
+    margin-top: -2px;
+  }
+  #wavePage[data-page='0'] .labColumns {
+    gap: 4px;
+  }
+}
+@media (max-width: 780px) {
+  #dialog:has(#waveDesk) {
+    --rail: 164px;
+    --pad: 8px;
+  }
+  .waveRename svg,
+  #waveOut input[type='range'] {
+    display: none;
+  }
+  #waveName {
+    padding-right: 4px;
+  }
+  #waveOut .labFader {
+    grid-template-columns: auto 64px;
+  }
+  #waveOut {
+    flex-basis: auto;
+  }
+  #waveDesk .studioFoot button,
+  #waveDesk #labMode,
+  #waveDesk #labApply {
+    min-width: 0;
+  }
+  #waveDesk .studioFoot {
+    height: auto;
+    min-height: var(--foot);
+    padding: 4px 8px;
+  }
+  .wavePair .labFader {
+    grid-template-columns: auto minmax(20px, 1fr) 48px;
+    padding-inline: 4px;
+  }
+  #waveKeys button {
+    overflow: hidden;
+  }
+}

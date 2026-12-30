@@ -20,9 +20,9 @@ fn usage() -> Result<()> {
     if edo::language::english() {
         return output(format_args!(
             "Lada {} by Mar Zinger · microtonal piano roll
-edo [--workspace DIR] [gui | mcp [--review-only] | score | tools [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
+edo [--workspace DIR] [gui | mcp [--wave] [--review-only] | score | tools [--wave] [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
 No arguments opens the editor. MCP uses JSON-RPC over stdio.
-Use mcp --review-only for proposals without direct score edits.
+Use mcp --wave for Lada Wave sound design. Add --review-only for proposals without direct score edits.
 Export supports .wav, .mid (SMF 0), .midi (SMF 1), .tun (C to C), .scl, .kbm, .lada and .stems, .scala, .mpe or .midstems folders.
 WAV loudness options: --lufs -16 [--peak -1] [--limit-db 0]. Measurements use JSON.
 Pass --loop to render or export one loop without a tail (.wav and .stems).
@@ -32,9 +32,9 @@ Select a workspace with --workspace DIR or LADA_HOME. Override the language with
     }
     output(format_args!(
         "Lada {} · микро­тональный редактор
-edo [--workspace DIR] [gui | mcp [--review-only] | score | tools [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
+edo [--workspace DIR] [gui | mcp [--wave] [--review-only] | score | tools [--wave] [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
 Без аргументов запускается окно приложения. mcp использует JSON-RPC по stdio.
-Режим mcp --review-only разрешает агенту присылать варианты без прямых изменений партитуры.
+Режим mcp --wave открывает инструменты Lada Wave. Добавьте --review-only для предложений без прямых изменений партитуры.
 export поддерживает .wav, .mid (SMF 0), .midi (SMF 1), .tun (C–C), .scl, .kbm, .lada и новые папки .stems, .scala, .mpe или .midstems.
 Для настройки громкости WAV после пути добавьте --lufs -16 [--peak -1] [--limit-db 0]. Результат измерения выводится в JSON.
 Для одного оборота между границами петли без хвоста добавьте --loop к render или export (.wav и .stems).
@@ -113,6 +113,13 @@ fn run() -> Result<()> {
             match &args[1..] {
                 [] => mcp::Mode::Direct,
                 [flag] if flag == "--review-only" => mcp::Mode::Review,
+                [flag] if flag == "--wave" => mcp::Mode::Wave,
+                [a, b]
+                    if (a == "--wave" && b == "--review-only")
+                        || (a == "--review-only" && b == "--wave") =>
+                {
+                    mcp::Mode::WaveReview
+                }
                 _ => return Err(
                     "Проверьте параметры MCP. Для режима предложений используйте mcp --review-only"
                         .into(),
