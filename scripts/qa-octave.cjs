@@ -179,6 +179,40 @@ module.exports = async function checkOctave(page, mcp) {
   await click('#form [type=submit]');
   await idle();
   assert.equal(await page.evaluate(() => midiStep(69)), 0);
+  for (const width of [840, 1366]) {
+    await page.setViewportSize({ width, height: 600 });
+    const gaps = await page.evaluate(() => {
+      resizeRoll();
+      const old = keyboardMode;
+      const fill = ctx.fillText;
+      const measurements = {};
+      let edges;
+      try {
+        ctx.fillText = function (text, x, y, ...rest) {
+          if (y === TOP / 2 && x < KEYS && text) {
+            const w = this.measureText(text).width;
+            if (this.textAlign === 'right') edges.right = x - w;
+            if (this.textAlign === 'left') edges.left = x + w;
+          }
+          return fill.call(this, text, x, y, ...rest);
+        };
+        for (const mode of ['spelling', 'pitch', 'ratio', 'input', 'degree']) {
+          keyboardMode = mode;
+          edges = { left: 0 };
+          draw();
+          measurements[mode] = edges.right - edges.left;
+        }
+      } finally {
+        ctx.fillText = fill;
+        keyboardMode = old;
+        draw();
+      }
+      return measurements;
+    });
+    for (const [mode, gap] of Object.entries(gaps)) {
+      assert.ok(gap >= 7, `${mode} headings at ${width}px, gap ${gap}`);
+    }
+  }
   await page.setViewportSize(size);
   console.log('C to C · 128 keys vs MCP, keyboard focus, previews, MPE, octave shift and sustained chord');
 };

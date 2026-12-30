@@ -189,9 +189,11 @@ impl Control {
                 let track = self.preview_track(parse(&a["track"])?)?;
                 let p = &self.desk.doc.project;
                 let step = parse(&a["step"])?;
-                self.editor.test_tuning(p, step, track)?;
+                let ticket = self
+                    .editor
+                    .test_tuning(p, step, track, a["measure"] == true)?;
                 json!({"from":p.step_hz(step,0.),"to":p.step_hz(step+1,0.),
-                    "cents":p.cents(step+1)-p.cents(step)})
+                    "cents":p.cents(step+1)-p.cents(step),"ticket":ticket})
             }
             "fiveNotes" => {
                 // A tempo change can arrive between two editor polls.
@@ -375,6 +377,21 @@ impl Control {
                     }
                 }
                 v["plugin"] = self.status();
+                if let Some((id, result)) = self.editor.take_reading() {
+                    use engine::Reading;
+                    let mut reading = match result {
+                        Reading::Notes([from, to]) => {
+                            json!({"state":"measured","from":from,"to":to})
+                        }
+                        Reading::Quiet => json!({"state":"quiet"}),
+                        Reading::Unstable => json!({"state":"unstable"}),
+                        Reading::Busy => json!({"state":"busy"}),
+                        Reading::Unsupported => json!({"state":"unsupported"}),
+                        Reading::Cancelled => json!({"state":"cancelled"}),
+                    };
+                    reading["ticket"] = id.into();
+                    v["tuning_test"] = reading;
+                }
                 v
             }
             "midiDevices" => json!([]),
@@ -514,6 +531,25 @@ unsafe extern "C" fn lr_load(c: *mut Control, state: *const u8, len: usize) -> b
     guarded(|| unsafe { (*c).restore(std::slice::from_raw_parts(state, len)).is_ok() })
 }
 type Sink = extern "C" fn(*mut c_void, u32, u8, u8, u8);
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_measure(
+    audio: *mut Audio,
+    l: *const f32,
+    r: *const f32,
+    n: usize,
+    rate: f64,
+    exclusive: bool,
+) {
+    guarded(|| unsafe {
+        let a = &mut *audio;
+        a.engine.measure(
+            std::slice::from_raw_parts(l, n),
+            std::slice::from_raw_parts(r, n),
+            rate,
+            exclusive,
+        );
+    });
+}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn lr_process(
     audio: *mut Audio,

@@ -1,9 +1,11 @@
 //! The audio side owns one immutable score at a time. Publication is latest-wins.
 //! The editor reclaims all retired scores, including when a DAW suspends audio.
 mod entry;
+mod probe;
 use crate::desktop::scale::TOKEN as SCALE_TOKEN;
 use crate::keyboard::Octave;
 use crate::{Result, automation::Lane, music::*, temperament::Grid};
+pub(super) use probe::Reading;
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 use std::ptr;
@@ -195,6 +197,7 @@ pub struct Gesture {
 #[derive(Debug)]
 pub struct ScaleRun {
     pitches: Vec<f64>,
+    probe: Option<Box<probe::Probe>>,
     track: u8,
     interval: f64,
     duration: f64,
@@ -208,7 +211,7 @@ pub struct ScaleRun {
 // Only the editor frees memory, including on panic, replacement and bypass.
 enum Finished {
     Tap(Gesture),
-    Scale(Vec<f64>),
+    Scale(ScaleRun),
 }
 #[derive(Debug)]
 pub enum Command {
@@ -233,6 +236,8 @@ pub struct Editor {
     retired: Consumer<Box<Plan>>,
     finished: Consumer<Finished>,
     in_flight: usize,
+    test_id: u32,
+    completed: Option<Box<probe::Probe>>,
     excerpt_id: u64,
     pub status: Arc<Status>,
     pub clipped: usize,
@@ -280,6 +285,25 @@ impl Editor {
             unsafe { drop(Box::from_raw(old)) }
         }
     }
+    fn collect(&mut self) {
+        while let Ok(done) = self.finished.pop() {
+            match done {
+                Finished::Tap(g) => drop(g),
+                Finished::Scale(run) => {
+                    if let Some(probe) = run.probe
+                        && probe.id == self.test_id
+                    {
+                        self.completed = Some(probe);
+                    }
+                }
+            }
+            self.in_flight -= 1;
+        }
+    }
+    pub fn take_reading(&mut self) -> Option<(u32, Reading)> {
+        self.collect();
+        self.completed.take().map(|p| (p.id, p.read()))
+    }
     pub fn command(&mut self, c: Command) -> Result<()> {
         let owned = matches!(
             &c,
@@ -289,13 +313,7 @@ impl Editor {
                     ..
                 }
         );
-        while let Ok(done) = self.finished.pop() {
-            match done {
-                Finished::Tap(g) => drop(g),
-                Finished::Scale(pitches) => drop(pitches),
-            }
-            self.in_flight -= 1;
-        }
+        self.collect();
         if owned && self.in_flight == PREVIEWS {
             return Err("Дождитесь окончания прослушивания".into());
         }
@@ -319,6 +337,7 @@ impl Editor {
             interval: ticks as f64 * per_tick / notes.len() as f64,
             duration: first.duration as f64 * per_tick,
             last_duration: first.duration as f64 * per_tick,
+            probe: None,
             velocity: first.velocity,
             origin: 0,
             index: 0,
@@ -326,22 +345,37 @@ impl Editor {
     }
     /// Schedule the pair as a single audition. Stop, bypass or a new test
     /// must also cancel a second note that has not started yet.
-    pub fn test_tuning(&mut self, p: &Project, step: i32, track: u8) -> Result<()> {
+    pub fn test_tuning(
+        &mut self,
+        p: &Project,
+        step: i32,
+        track: u8,
+        measure: bool,
+    ) -> Result<Option<u32>> {
         if !(-5 * p.edo..4 * p.edo).contains(&step) {
             return Err("Проверьте высоту ноты".into());
         }
+        self.collect();
+        // A suspended DAW may still accept clicks. Bound the total storage
+        // while allowing the tone pair to restart without a reading.
+        let id = self.test_id.wrapping_add(1);
+        let ticket = (measure && self.in_flight < 3).then_some(id);
         self.command(Command::Scale(ScaleRun {
             pitches: [step, step + 1]
                 .map(|s| midi(p.grid(), p.reference_hz, s, 0.))
                 .into(),
             track,
-            interval: 0.45,
+            interval: probe::STEP_SECONDS,
+            probe: ticket.map(|id| Box::new(probe::Probe::new(id))),
             duration: 0.36,
             last_duration: 0.7,
             velocity: 104,
             origin: 0,
             index: 0,
-        }))
+        }))?;
+        self.test_id = id;
+        self.completed = None;
+        Ok(ticket)
     }
     pub fn tap(
         &mut self,
@@ -486,6 +520,8 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             retired,
             finished,
             in_flight: 0,
+            test_id: 0,
+            completed: None,
             excerpt_id: 0,
             status: status.clone(),
             clipped: plan.clipped,
@@ -857,7 +893,36 @@ impl Engine {
     fn cancel_scale(&mut self) {
         self.scale_at = u64::MAX;
         if let Some(run) = self.scale.take() {
-            let _ = self.recycle.push(Finished::Scale(run.pitches));
+            let _ = self.recycle.push(Finished::Scale(run));
+        }
+    }
+    /// Called after the instrument has filled the buffer. No allocation,
+    /// pitch detection, locks or communication with the UI on this path.
+    pub fn measure(&mut self, l: &[f32], r: &[f32], rate: f64, exclusive: bool) {
+        let Some(run) = &self.scale else {
+            return;
+        };
+        if run.probe.is_none() {
+            return;
+        }
+        let isolated = exclusive
+            && !self.running()
+            && self
+                .voices
+                .iter()
+                .all(|voice| matches!(voice.source, Source::Idle | Source::Preview(SCALE_TOKEN)));
+        let Some(run) = self.scale.as_mut() else {
+            return;
+        };
+        let offset = self
+            .frame
+            .wrapping_sub(run.origin)
+            .wrapping_sub(l.len() as u64);
+        if let Some(probe) = &mut run.probe
+            && probe.copy(offset, rate, l, r, isolated)
+            && run.index == run.pitches.len()
+        {
+            self.cancel_scale();
         }
     }
     fn next_scale_note(&mut self, port: &mut Port) {
@@ -881,7 +946,12 @@ impl Engine {
         };
         run.index += 1;
         if last {
-            self.cancel_scale();
+            if run.probe.is_some() {
+                // Keep the storage until the second note has sounded.
+                self.scale_at = u64::MAX;
+            } else {
+                self.cancel_scale();
+            }
         } else {
             // Round each absolute onset once. Long scales cannot accumulate
             // one rounding error per note at 44.1 kHz.
@@ -1039,7 +1109,7 @@ impl Engine {
                     Command::Tap {
                         gesture: Some(g), ..
                     } => Finished::Tap(g),
-                    Command::Scale(run) => Finished::Scale(run.pitches),
+                    Command::Scale(run) => Finished::Scale(run),
                     _ => continue,
                 };
                 let _ = self.recycle.push(owned);

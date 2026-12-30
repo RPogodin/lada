@@ -41,6 +41,14 @@ We chose a minimum length of 120 ms and a curve that settles within the first qu
 
 In **C to C** the root always lands on C. The same scale size keeps its fingering when the root moves. The five- and seven-degree shapes favour white keys. For a selected scale longer than twelve degrees, fix the root and choose eleven more distinct, ascending degrees that minimise total squared cent error relative to the physical semitones. This can leave out a musically valuable pitch. Select a smaller scale containing that pitch or use consecutive steps to reach it.
 
+## Can the synth play the interval?
+
+The **Test** button offers a quick check with a steady, single-pitch sound. The target comes from the current tuning. The detector receives only the audio returned by the instrument and its sample rate. It estimates each pitch separately so an incorrect bend setting can be heard and measured.
+
+The [McLeod and Wyvill pitch method](https://quod.lib.umich.edu/cgi/p/pod/dod-idx/smarter-way-to-find-pitch.pdf?c=icmc%3Bidno%3Dbbp2372.2005.107%3Bformat%3Dpdf#page=3) uses normalized periodicity peaks to estimate pitch and clarity. A strong harmonic can still produce an octave error. Lada reuses its transcription detector on nine positions within a 240 ms slice of each tone. If the usual 48 ms windows give no clear answer, it tries 96 ms windows for notes below 50 Hz. This gives the detector more than two full cycles at 25 Hz. It checks the candidate against the spectrum and rejects weak, unstable or conflicting readings. The spectral check uses a Blackman window for fewer than 24 cycles and a Hann window otherwise.
+
+Those thresholds are engineering choices. The estimate works best for a clear fundamental around A4. Detuned layers, fades, very low bass, effects and a long release can defeat it. The displayed difference in cents compares intervals. Both notes can be shifted by an octave and still yield the intended interval, so check the two frequencies as well.
+
 ## How to check it in your track
 
 1. Choose one patch and a comfortable root. Listen to the available sets with the host transport stopped.

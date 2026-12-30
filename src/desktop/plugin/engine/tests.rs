@@ -321,12 +321,78 @@ fn preview_moves_like_the_score_even_while_the_host_is_stopped() {
 }
 
 #[test]
+fn test_meter_reports_only_the_last_request_and_never_touches_host_state() {
+    let (mut c, mut audio) = super::super::Control::create().unwrap();
+    let before = c.encode().unwrap();
+    let rev = c.desk.doc.revision;
+    let play = |step| {
+        serde_json::json!({"method":"vstTest","args":{
+            "revision":rev,"track":1,"step":step,"measure":true
+        }})
+    };
+    let poll = serde_json::json!({"method":"poll","args":{"revision":rev,"view":{"track":1}}});
+    let run = |e: &mut Engine, blocks, exclusive| {
+        let mut left = [0.; 257];
+        let mut right = [0.; 257];
+        for _ in 0..blocks {
+            e.process(
+                Clock {
+                    rate: 48000.,
+                    bpm: 180.,
+                    ppq: 0.,
+                    playing: 0,
+                    reset: 0,
+                    tone: 1,
+                    bypass: 0,
+                },
+                &mut left,
+                &mut right,
+                &[],
+                &mut |_, _, _, _| {},
+            );
+            e.measure(&left, &right, 48000., exclusive);
+        }
+    };
+    let first = c.request(&play(-24)).unwrap();
+    run(&mut audio.engine, 50, true);
+    assert!(c.request(&poll).unwrap().get("tuning_test").is_none());
+    let next = c.request(&play(0)).unwrap();
+    assert_ne!(first["ticket"], next["ticket"]);
+    run(&mut audio.engine, 130, true);
+    assert!(c.request(&poll).unwrap().get("tuning_test").is_none());
+    run(&mut audio.engine, 100, true);
+    let observed = c.request(&poll).unwrap()["tuning_test"].clone();
+    assert_eq!(observed["ticket"], next["ticket"]);
+    assert_eq!(observed["state"], "measured");
+    for key in ["from", "to"] {
+        let cents = 1200. * (observed[key].as_f64().unwrap() / next[key].as_f64().unwrap()).log2();
+        assert!(cents.abs() < 0.05);
+    }
+    assert!(c.request(&poll).unwrap().get("tuning_test").is_none());
+    c.request(&play(0)).unwrap();
+    run(&mut audio.engine, 225, false);
+    assert_eq!(c.request(&poll).unwrap()["tuning_test"]["state"], "busy");
+    c.request(&play(0)).unwrap();
+    run(&mut audio.engine, 30, true);
+    c.request(&serde_json::json!({"method":"vstPanic"}))
+        .unwrap();
+    run(&mut audio.engine, 250, true);
+    assert_eq!(
+        c.request(&poll).unwrap()["tuning_test"]["state"],
+        "cancelled"
+    );
+    assert_eq!(c.encode().unwrap(), before);
+    assert_eq!(c.changed, 0);
+    assert_eq!(c.editor.in_flight, 0);
+}
+
+#[test]
 fn tuning_test_follows_the_audio_clock_and_panic_can_cancel_both_notes() {
     let p = project(vec![]);
     let (mut ed, mut e) = pair(p.clone(), Options::default());
-    assert!(ed.test_tuning(&p, i32::MAX, 0).is_err());
-    assert!(ed.test_tuning(&p, -121, 0).is_err());
-    ed.test_tuning(&p, 0, 0).unwrap();
+    assert!(ed.test_tuning(&p, i32::MAX, 0, true).is_err());
+    assert!(ed.test_tuning(&p, -121, 0, true).is_err());
+    ed.test_tuning(&p, 0, 0, false).unwrap();
     let heard = block(&mut e, 0., 56000, false, 40., &[]);
     let ons = messages(&heard, 0x90);
     let offs = messages(&heard, 0x80);
@@ -345,7 +411,7 @@ fn tuning_test_follows_the_audio_clock_and_panic_can_cancel_both_notes() {
     }
 
     for delay in [0, 5000, 18000] {
-        ed.test_tuning(&p, 0, 0).unwrap();
+        ed.test_tuning(&p, 0, 0, true).unwrap();
         if delay != 0 {
             assert_eq!(
                 messages(&block(&mut e, 0., delay, false, 144., &[]), 0x90).len(),

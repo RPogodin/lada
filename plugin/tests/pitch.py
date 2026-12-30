@@ -4,7 +4,7 @@ import struct
 import sys
 from pathlib import Path
 
-def pitch(a, target):
+def pitch(a, target, refine=False):
     # Hann-weighted projection, local search, optionally one octave below.
     w = [v * (1-math.cos(2*math.pi*i/(len(a)-1))) for i,v in enumerate(a)]
     def power(f):
@@ -17,7 +17,8 @@ def pitch(a, target):
     result=[]
     for base in [target, target/2, target*2]:
         f=max((base+i for i in range(-55,56,2)),key=power)
-        for step in (0.25,0.04,0.005):
+        steps = (0.25,0.04,0.005,0.001) if refine else (0.25,0.04,0.005)
+        for step in steps:
             f=max((f+step*i for i in range(-6,7)),key=power)
         result.append((power(f),f))
     score,f=max(result)
@@ -38,6 +39,20 @@ for name in sys.argv[1:]:
     else:
         raw=Path('target/roll-test',name+'.f32').read_bytes()
         a=struct.unpack('<%df'%(len(raw)//4),raw)
+    if name.startswith('meter-'):
+        raw = Path('target/roll-test',name+'-right.f32').read_bytes()
+        other = struct.unpack('<%df'%(len(raw)//4),raw)
+        readings = []
+        for side, signal in [('L', a), ('R', other)]:
+            first, _ = pitch(signal[3840:15360], 440., refine=True)
+            second, _ = pitch(signal[25440:36960], 440.*2**(1/24), refine=True)
+            interval = 1200*math.log2(second/first)
+            readings.append(interval)
+            print(f'{name} {side} {first:.3f} Hz to {second:.3f} Hz, {interval:.3f} cents')
+            if name == 'meter-tone':
+                assert abs(interval-50.) < 0.05
+        print(f'{name} channel mean {sum(readings)/len(readings):.3f} cents')
+        continue
     targets=[440*2**(i/24) for i in range(4)]
     if name=='pelog':
         targets=[440,440,440*2**(141/1227),440*2**(141/1227)]

@@ -15,7 +15,17 @@ Lada Roll is a **VST3 generator** with its own microtonal piano roll. Put it in 
 
 Leave **Test tone** selected and press **Test**. With no note selected, the test starts at A4 and goes up one row. At 440 Hz in 24 EDO, listen for 440.000 and 452.893 Hz. Change to 12 EDO and the second pitch becomes 466.164 Hz. If this works but the synth plays only ordinary semitones, check its bend settings.
 
-Press **Test** again to restart the pair or **MIDI panic** to stop it. The frequencies shown are the targets for those rows. To verify the actual instrument output, use a tuner on the mixer channel.
+Stop playback, release the keys and pick a simple sustained sound. Press **Test** again to restart the pair or **MIDI panic** to stop it.
+
+![Lada Roll showing a target interval of 50 cents and a measured interval of 48.6 cents through Apple DLS.](figures/meter.png)
+
+**Target** shows the two row frequencies and their interval. **Output** estimates what the test tone or directly hosted instrument played, before the wrapper gain control. In this example the interval was 1.4 cents smaller than requested. Hover over **Test** to read the result again.
+
+- If the interval is far off, compare the synth's bend range with Lada's. If both frequencies are an octave off, check patch transposition.
+- For an unstable result, turn off vibrato, unison and long delays. Clear the selection to test near A4. The detector works best between roughly 25 and 1,900 Hz, at sample rates of 24–192 kHz.
+- **MIDI → FL channel** sends events to another channel. Place a tuner on that channel to measure its output.
+
+The check uses two short audio windows from this instance only. It never uses the microphone, saves a recording or changes the synth settings.
 
 ## Connect Omnisphere
 

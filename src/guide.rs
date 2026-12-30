@@ -18,6 +18,8 @@ const FIGURES: &[(&str, &[u8])] = &[
     ),
     ("tuning", include_bytes!("../docs/figures/tuning.png")),
     ("roll", include_bytes!("../docs/figures/roll.png")),
+    ("meter", include_bytes!("../docs/figures/meter.png")),
+    ("meter-ru", include_bytes!("../docs/figures/meter-ru.png")),
     ("routing", include_bytes!("../docs/figures/routing.png")),
     ("commands", include_bytes!("../docs/figures/commands.png")),
     ("listening", include_bytes!("../docs/figures/listening.png")),
@@ -183,7 +185,7 @@ mod tests {
                 html.matches("data:image/png;base64,iVBOR").count(),
                 offline_figures(english).count()
             );
-            for name in ["five", "variations", "octave", "qwerty", "tun"] {
+            for name in ["five", "variations", "octave", "qwerty", "tun", "meter"] {
                 assert_eq!(
                     html.contains(&format!("\"{name}-ru\":\"data:image")),
                     !english

@@ -2,6 +2,8 @@
 //! difference detector inspired by McLeod & Wyvill, ICMC 2005, followed by
 //! independent onset segmentation and projection into the current EDO.
 //! No files, project state or sample registrations are changed by detection.
+#[cfg(feature = "plugin")]
+pub(crate) mod measure;
 use crate::{
     Result,
     bank::RATE,

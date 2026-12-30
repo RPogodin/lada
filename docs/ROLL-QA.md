@@ -53,6 +53,21 @@ The isolated host runs the actual VST3 editor with 257-frame blocks at 48 kHz. T
 
 Both language modes passed. The test allows one millisecond for the final pitch update and checks that the note holds its target until release. It also checks that closing the comparison leaves the stored note and original tuning intact.
 
+## Checking the instrument return
+
+The **Test** button played A4 and the next step up in 24 EDO, 50 cents apart. These readings came from the isolated Intel host with both transports stopped. The first three numbers in each row are the values displayed by Lada. An independent spectral search measured the interval in each channel of the same two notes. The channel mean agreed with the display to the nearest tenth of a cent in these runs.
+
+| Output | First, Hz | Second, Hz | Display, ¢ | Left, ¢ | Right, ¢ | Mean, ¢ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control tone | 440.00 | 452.89 | 50.0 | 50.000 | 50.000 | 50.000 |
+| Apple DLSMusicDevice | 440.07 | 452.59 | 48.6 | 47.990 | 49.151 | 48.570 |
+| Omnisphere AU | 438.96 | 453.59 | 56.8 | 56.763 | 56.763 | 56.763 |
+| Omnisphere VST3 | 439.58 | 451.98 | 48.2 | 48.179 | 48.179 | 48.179 |
+
+These are estimates of what the synth played. A value near 50 cents means the interval survived the signal path. Patches can vary between runs. For a sustained tone with a larger difference, check the patch's pitch bend range and modulation. For separate MIDI destinations, measure the output on the receiving track.
+
+The test host writes each channel as raw float32 at 48 kHz. Run `python3 plugin/tests/pitch.py meter-tone meter-dls` after the `meter-dls` check to compare the two channels. The script inspects 240 ms starting at 80 ms and 530 ms to skip the attacks. See [the build guide](../plugin/BUILD.md) for the other test modes.
+
 ## Routing caveat
 
 Connecting two separate FL Studio wrappers through port 37 produced silence on the receiving channel in this FL Studio version. The isolated VST3 host received four note-ons, four note-offs and four pitch bends, two of them nonzero. Use [direct hosting](FL-STUDIO.md#connect-omnisphere) for this configuration.

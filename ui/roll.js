@@ -433,27 +433,24 @@ function draw() {
     }
   }
   ctx.restore();
-  label(
-    { spelling: uiText('Шаг'), pitch: uiText('Шаг'), ratio: uiText('Δ шаг'), input: uiText('Клав.'), degree: uiText('Шаг') }[keyboardMode],
-    10,
-    TOP / 2,
-    '#c7cdd6',
-    '11px -apple-system,sans-serif',
-  );
-  label(
-    {
-      spelling: gridName(),
-      pitch: KEYS > 100 ? uiText('Нота  ¢') : uiText('Нота'),
-      ratio: uiText('Дробь'),
-      input: uiText('Гц'),
-      degree: uiText('Метка'),
-    }[keyboardMode] + ' ▾',
-    KEYS - 8,
-    TOP / 2,
-    '#c7cdd6',
-    '11px -apple-system,sans-serif',
-    'right',
-  );
+  const firstHeading = { ratio: uiText('Δ шаг'), input: uiText('Клав.') }[keyboardMode] || uiText('Шаг');
+  const secondHeading = {
+    spelling: gridName(),
+    pitch: KEYS > 100 ? uiText('Нота  ¢') : uiText('Нота'),
+    ratio: uiText('Дробь'),
+    input: uiText('Гц'),
+    degree: uiText('Метка'),
+  }[keyboardMode];
+  const headingFont = '11px -apple-system,sans-serif';
+  ctx.font = headingFont;
+  // At plug-in width a three-digit EDO can run into “Step”. Keep the
+  // pitch label legible and leave room for the drop-down indicator.
+  const fits = (name) =>
+    ctx.measureText(firstHeading).width + ctx.measureText(name + ' ▾').width + 26 <= KEYS;
+  const heading = keyboardMode === 'spelling' && !fits(secondHeading) ? uiText('Нота') : secondHeading;
+  const leftHeading = fits(heading) ? firstHeading : keyboardMode === 'ratio' ? 'Δ' : '';
+  label(leftHeading, 10, TOP / 2, '#c7cdd6', headingFont);
+  label(heading + ' ▾', KEYS - 8, TOP / 2, '#c7cdd6', headingFont, 'right');
   laneHeader(accent);
   label(uiText('Обзор'), 12, END + 12, '#acb3be', '11px -apple-system,sans-serif');
   crop(KEYS, 0, viewWidth() + 1, END);

@@ -56,10 +56,12 @@ static id js(WKWebView *web, NSString *expr) {
     check(done, "JS timeout");
     return answer;
 }
-static void capture(WKWebView *web, NSString *name) {
+static void capture(WKWebView *web, NSString *name, CGRect region = CGRectNull) {
     spin(0.3);
     __block BOOL done = NO;
-    [web takeSnapshotWithConfiguration:nil
+    WKSnapshotConfiguration *config = [WKSnapshotConfiguration new];
+    config.rect = region;
+    [web takeSnapshotWithConfiguration:config
                      completionHandler:^(NSImage *image, NSError *error) {
                          check(image != nil, "snapshot");
                          NSData *bytes = [[[NSBitmapImageRep alloc] initWithData:image.TIFFRepresentation]
@@ -204,6 +206,7 @@ struct Instance {
         int voice = -1, key = -1, onset = -1, settled = -1;
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
+        NSMutableData *right = [label hasPrefix:@"meter-"] ? [NSMutableData data] : nil;
         for (int i = 0; i < 97000;) {
             if (repeat && i == 260 * 257) {
                 check([js(web, @"dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}));"
@@ -282,6 +285,7 @@ struct Instance {
                 peak = std::max(peak, std::abs((double)l[k]));
             }
             [audio appendBytes:l length:data.numSamples * sizeof(float)];
+            [right appendBytes:r length:data.numSamples * sizeof(float)];
             i += data.numSamples;
         }
         printf("%s peak %.5f rms %.5f notes %d offs %d bends %d nonzero %d\n", label.UTF8String, peak,
@@ -290,6 +294,10 @@ struct Instance {
                   writeToFile:[output stringByAppendingPathComponent:[label stringByAppendingString:@".f32"]]
                    atomically:YES],
               "audio file");
+        if (right)
+            check([right writeToFile:[output stringByAppendingPathComponent:
+                                                 [label stringByAppendingString:@"-right.f32"]]
+                          atomically:YES], "right channel of the test pair");
         if (preview && midi)
             check(notes == previewNotes && offs == previewNotes &&
                       (previewNotes ? detuned > 0 : detuned == 0) && power < 1e-10,
@@ -299,6 +307,31 @@ struct Instance {
         else if (requireTone)
             check(peak > .00001 && notes == 0, "audible audio");
         stop();
+    }
+    void testMeter(NSString *label, bool exact) {
+        check([js(web, @"await vstTestPair();return vstTestState?.ticket!=null") boolValue],
+              "request a fresh pitch check");
+        play(label, false, true, true);
+        id readout = js(web, @"const start=performance.now();"
+                              "while(vstTestState?.ticket!=null && performance.now()-start<3000)"
+                              "  await new Promise(done=>setTimeout(done,40));"
+                              "return $('#lrTest').title");
+        check([readout isKindOfClass:NSString.class], "tuning test result");
+        printf("Pitch check %s\n%s\n", label.UTF8String, [readout UTF8String]);
+        check([js(web, @"const t=$('#lrTest').title;"
+                       "return t.includes(uiText('Разница интервалов')) && t===vstTestState?.text &&"
+                       "(!uiEnglish || !/[а-яё]/i.test(t))") boolValue], "localized pitch reading");
+        if (exact) {
+            check([js(web, @"const lines=$('#lrTest').title.split('\\n');"
+                           "return lines.length===3 && lines[1].includes(fmt(440,2)) &&"
+                           "lines[1].includes(fmt(452.89,2)) && lines[2].endsWith(fmt(0,1)+' ¢')")
+                      boolValue], "50-cent control tone");
+        }
+        capture(web, [label stringByAppendingString:@".png"]);
+        // The offline guide shows the pitches and the reading together in
+        // the compact 840 × 500 layout. Keep the full window for QA too.
+        if ([label isEqual:@"meter-dls"])
+            capture(web, @"meter-detail.png", CGRectMake(178, 236, 400, 231));
     }
     // Test via the public event bus. The two bottom keys share a pitch in
     // this five-note map. Release them in reverse order, one with no note ID.
@@ -615,9 +648,22 @@ static void test(NSString *which) {
         a.hide();
         return;
     }
+    const bool meter = [which hasPrefix:@"meter-"];
+    if (meter)
+        which = [which substringFromIndex:6];
     const bool directVST = [which isEqual:@"omni-vst"];
     auto name = ([which isEqual:@"omni"] || directVST) ? @"Omnisphere" : @"DLS";
     a.show();
+    if (meter) {
+        a.resize(840,500);
+        a.testMeter(@"meter-tone",true);
+        b.show();
+        check([js(b.web, @"await vstTestPair();return vstTestState?.ticket===null&&"
+                         "$('#lrTest').title.includes(uiText('Проверьте звук тюнером на канале-приёмнике MIDI.'))")
+                     boolValue], "external MIDI has no audio return");
+        b.play(@"test-pair",true,false,true,2);
+        b.hide();
+    }
     NSString *code = [NSString
         stringWithFormat:
             @"let v=vstUnits.find(u=>u.name.includes('%@')&&u.id.startsWith('%@')); if(!v)return "
@@ -630,6 +676,8 @@ static void test(NSString *which) {
     a.play(which, false, false);
     spin(.9);
     a.play([which stringByAppendingString:@"-warm"], false, false);
+    if (meter)
+        a.testMeter([@"meter-" stringByAppendingString:which],false);
     if ([which isEqual:@"dls"]) {
         check([js(a.web, @"fivePanel();return !!document.querySelector('#fiveRoot');") boolValue],
               "hosted scale picker");

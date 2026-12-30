@@ -49,7 +49,7 @@ async function check() {
       docs[0].click();
       return result;
     });
-    assert.equal(examples.images, 28);
+    assert.equal(examples.images, 29);
     assert.ok(examples.code >= 10 && examples.links >= 4);
     assert.equal(examples.commands, 0);
     assert.deepEqual(examples.errors, []);
@@ -59,6 +59,7 @@ async function check() {
       [english ? 'piano QWERTY' : 'пианино QWERTY', english ? /piano shape/i : /Пианино/],
       [english ? 'controller octave' : 'контроллер октава', english ? /MIDI keyboard/ : /MIDI-клавиатуру/],
       ['AnaMark', /Omnisphere/],
+      [english ? 'tuner interval' : 'тюнер разница', english ? /first two pitches/ : /Проверка двух нот/],
     ]) {
       await page.fill('#bookSearch', query);
       assert.match(await page.textContent('#bookArticle h2'), title);

@@ -34,6 +34,7 @@ function ladaReader(host, books, api) {
   const shortcuts = uiEnglish
     ? {
         'Lada Roll for FL Studio on Mac': [null, null, 'roll', 'plugin vst3 fl studio'],
+        'Check the first two pitches': [null, null, 'meter', 'test tuner interval difference output pitch bend'],
         'Connect Omnisphere': [null, null, 'routing', 'synth routing AU pitch bend'],
         'Make your first melody': ['help', 'Keyboard shortcuts', 'editor', 'start notes song draw'],
         'Start with five notes': ['fiveNotes', 'Five notes', 'five', 'guide pentatonic neutral third'],
@@ -91,6 +92,7 @@ function ladaReader(host, books, api) {
           'поиск нот номер позиция тик метка',
         ],
         'Lada Roll для FL Studio': [null, null, 'roll', 'плагин VST3'],
+        'Проверка двух нот': [null, null, 'meter-ru', 'тест тюнер разница интервалов выход pitch bend'],
         'Как правильно настроить Omnisphere': [null, null, 'routing', 'маршрутизация'],
         'Неравномерные строи': [null, null, 'tuning', 'слендро пелог'],
         'Сыграть первую фразу': ['help', 'Клавиши', 'editor', 'первая мелодия начало рисовать курсор'],

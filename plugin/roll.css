@@ -44,6 +44,37 @@
   color: var(--green);
   border-color: #396455;
 }
+.lrReading {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.lrReading th,
+.lrReading td {
+  text-align: left;
+  padding: 1px 0;
+  white-space: normal;
+}
+.lrReading th {
+  font-weight: 500;
+  color: var(--dim);
+}
+.lrReading th ~ td {
+  padding-left: 16px;
+  white-space: nowrap;
+  text-align: right;
+}
+.lrReading td:last-child:not([colspan]) {
+  font-weight: 600;
+}
+.lrReading th[colspan="2"],
+.lrReading th[colspan="2"] + td {
+  padding-top: 5px;
+  border-top: 1px solid #57616a;
+}
+.lrReading td[colspan] {
+  padding-top: 6px;
+}
 .lrInstrument {
   position: relative;
   flex: 0 1 270px;
@@ -210,7 +241,7 @@
     display: none;
   }
   .vst #channel .ctl {
-    grid-template-columns: 46px minmax(30px, 1fr) 37px;
+    grid-template-columns: max-content minmax(30px, 1fr) 37px;
   }
   .vst .fileTools {
     gap: 0;

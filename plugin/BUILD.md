@@ -22,10 +22,14 @@ Set `VST3_SDK` to an absolute path for an existing SDK. The result is `target/ro
 scripts/test-roll-host.sh headless
 LADA_LANG=en LADA_ROLL_VISIBLE=1 scripts/test-roll-host.sh ui
 scripts/test-roll-host.sh dls
+scripts/test-roll-host.sh meter-dls
+python3 plugin/tests/pitch.py meter-tone meter-dls
 REUSE_ROLL=1 scripts/package-roll.sh
 ```
 
 The headless test checks two independent component states, transport, test audio and outgoing MIDI. The UI test drives the actual WKWebView and records the roll, tuning dialog and routing controls under `target/roll-test`. The DLS test uses the system instrument. Optional `omni` and `omni-vst` modes require your own installed Omnisphere AU and VST3. Keep third-party states local.
+
+The `meter-dls` mode presses **Test** on the control tone, checks the MIDI-only message and reads the two pitches returned by the hosted instrument. Use `LADA_LANG=ru` or `LADA_LANG=en` to check a particular translation. The optional `meter-omni` and `meter-omni-vst` modes run the same check on locally installed instruments. The host writes test screenshots and a separate audio file for each channel into `target/roll-test`. The plug-in itself keeps test audio in memory only.
 
 The package script runs Steinberg’s validator, checks both CPU slices and the signature, then creates the FL Studio generator preset and the test-tone project from Lada’s own state. The resulting archive is `dist/LadaRoll-macOS.zip`. The [musician’s guide](../docs/FL-STUDIO.md) covers installation and routing.
 

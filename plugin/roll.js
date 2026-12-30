@@ -6,6 +6,91 @@ let vstStatus,
   vstBusy = false;
 let vstEntrySerial = 1;
 let vstHeldSteps = [];
+let vstTestState = null;
+function vstClearTest() {
+  if (!vstTestState) return;
+  clearTimeout(vstTestState.timeout);
+  const btn = $('#lrTest');
+  if (btn) {
+    btn.title = uiText('Проверка строя. Опора, затем одна ступень вверх');
+    on('#lrTest', false);
+  }
+  if (vstTestState.table?.isConnected) $('#toast').hidden = true;
+  vstTestState = null;
+}
+function vstTestLabel(test, line, pending = false) {
+  const hz = (from, to) => fmt(from, 2) + ' → ' + fmt(to, 2) + uiText(' Гц');
+  const cents = (d) => fmt(Math.abs(d) < 0.05 ? 0 : d, 1) + ' ¢';
+  const rows = [[uiText('Цель'), hz(test.from, test.to), cents(test.cents)]];
+  let hint = '';
+  if (line.state === 'measured') {
+    const heard = 1200 * Math.log2(line.to / line.from);
+    rows.push([uiText('Выход'), hz(line.from, line.to), cents(heard)]);
+    const delta = heard - test.cents;
+    const sign = delta < -0.05 ? '−' : delta > 0.05 ? '+' : '';
+    rows.push([uiText('Разница интервалов'), sign + cents(Math.abs(delta))]);
+    if (Math.abs(delta) > 10) hint = uiText('Сверьте диапазон Bend в Lada и синтезаторе.');
+  } else {
+    hint = {
+      checking: uiText('Измеряю звук инструмента…'),
+      midi: uiText('Проверьте звук тюнером на канале-приёмнике MIDI.'),
+      busy: uiText('Для замера остановите транспорт и отпустите клавиши.'),
+      quiet: uiText('Слишком тихо. Проверьте громкость инструмента.'),
+      unstable: uiText('Нет устойчивой высоты. Выберите простой звук без вибрато.'),
+      timeout: uiText('Нет ответа. Проверьте, обрабатывает ли хост звук.'),
+      unsupported: uiText('Для замера нужна частота дискретизации 24–192 кГц.'),
+    }[line.state];
+  }
+  const lines = rows.map((row) => row.join('   '));
+  if (hint) lines.push(hint);
+  test.text = lines.join('\n');
+  $('#lrTest').title = test.text;
+  on('#lrTest', pending);
+  toast(test.text, false, pending ? 4100 : 6900);
+  const table = document.createElement('table');
+  table.className = 'lrReading';
+  for (const [label, ...values] of rows) {
+    const row = table.insertRow();
+    const head = document.createElement('th');
+    head.scope = 'row';
+    head.colSpan = 3 - values.length;
+    head.textContent = label;
+    row.append(head);
+    for (const value of values) row.insertCell().textContent = value;
+  }
+  if (hint) {
+    const cell = table.insertRow().insertCell();
+    cell.colSpan = 3;
+    cell.textContent = hint;
+  }
+  $('#toast').replaceChildren(table);
+  test.table = table;
+}
+async function vstTestPair() {
+  vstClearTest();
+  const step = Math.min(4 * p.edo - 1, selNotes()[0]?.step ?? 0);
+  const test = { unit: vstUnit?.id, rev: revision, track: trackID };
+  vstTestState = test;
+  const measure = test.unit !== 'midi';
+  try {
+    const answer = await rpc('vstTest', { revision, track: trackID, step, measure });
+    if (vstTestState !== test) return;
+    Object.assign(test, answer);
+    if (answer.ticket == null) return vstTestLabel(test, { state: measure ? 'busy' : 'midi' });
+    vstTestLabel(test, { state: 'checking' }, true);
+    test.timeout = setTimeout(() => {
+      if (vstTestState === test) {
+        test.ticket = null;
+        vstTestLabel(test, { state: 'timeout' });
+      }
+    }, 4000);
+  } catch (e) {
+    if (vstTestState === test) {
+      vstClearTest();
+      fail(e);
+    }
+  }
+}
 function vstAcceptsKeys() {
   const run = vstStatus?.options.run;
   return run === 'keys' || run === 'octave';
@@ -41,7 +126,7 @@ function vstBoot(info) {
   $('#stop').title = uiText('Остановить прослушивание. Транспорт FL продолжит идти.');
   $('#save').title = uiText('Сохранить отдельную копию .lada. Состояние синтезатора сохраняет FL Studio.');
   $('#gain').title = uiText('Множитель силы нажатия. При 80% передаётся исходная динамика.');
-  $('label[for=gain]').textContent = 'Velocity';
+  $('label[for=gain]').textContent = uiText('Сила нот');
   $('#channel').insertAdjacentHTML('beforeend', `<div id="lrTrack"></div>`);
   $('.services').insertAdjacentHTML(
     'afterbegin',
@@ -83,22 +168,19 @@ function vstBoot(info) {
   $('#lrShow').onclick = () => rpc('vstShow').then(vstSetUnit).catch(fail);
   for (const id of ['lrRun', 'lrOptions', 'lrBend', 'lrHelp', 'lrWarn']) $('#' + id).onclick = vstPanel;
   $('#lrPanic').onclick = () => {
+    vstClearTest();
     releaseKeys(true);
     rpc('vstPanic')
       .then(() => toast(uiText('Ноты сняты')))
       .catch(fail);
   };
-  $('#lrTest').onclick = () => {
-    const step = Math.min(4 * p.edo - 1, selNotes()[0]?.step ?? 0);
-    rpc('vstTest', { revision, track: trackID, step })
-      .then(({ from, to, cents }) => toast(uiText`${fmt(from, 2)} → ${fmt(to, 2)} Гц · ${fmt(cents, 2)} ¢`))
-      .catch(fail);
-  };
+  $('#lrTest').onclick = vstTestPair;
   $('#bpm').title = uiText('Темп задаётся в FL Studio');
   $('#bpm').readOnly = true;
   rpc('vstUnits').then(vstSetUnit).catch(fail);
 }
 function vstSetUnit(unit) {
+  if (vstTestState && unit.id !== vstTestState.unit) vstClearTest();
   if (unit.list) vstUnits = unit.list;
   if (!vstUnit || vstUnit.id !== unit.id || unit.list) {
     const select = $('#lrDest');
@@ -214,6 +296,17 @@ function vstUpdate(data) {
   }
   if (data.unit) vstSetUnit(data.unit);
   else vstLabels();
+  const test=vstTestState;
+  if (test) {
+    const result=data.tuning_test;
+    if (data.restored || test.rev!==revision || test.track!==trackID) vstClearTest();
+    else if (test.ticket!=null && result?.ticket===test.ticket) {
+      clearTimeout(test.timeout);
+      test.ticket=null;
+      if (result.state==='cancelled') vstClearTest();
+      else vstTestLabel(test,result);
+    }
+  }
   if (data.restored) {
     releaseKeys(false);
     selected.clear();

@@ -466,6 +466,9 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     }
     if (synth)
         synth->render(l, r, n, muted);
+    // Measure the instrument return before the wrapper's gain automation.
+    // The Rust side copies only the two requested test windows.
+    lr_measure(audio, l, r, n, rate, !running && !sendMidi && !muted && count == 0);
     if (running)
         ppq += inc * n;
     if (!out || out->numChannels != 2 || !out->channelBuffers32 || !out->channelBuffers32[0] ||

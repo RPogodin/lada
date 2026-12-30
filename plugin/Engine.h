@@ -23,4 +23,5 @@ char *lr_save(LRControl *);
 bool lr_load(LRControl *, const uint8_t *, size_t);
 bool lr_process(LRAudio *, const LRClock *, float *, float *, size_t, const LRInput *, size_t, void *,
                 LRSink);
+void lr_measure(LRAudio *, const float *, const float *, size_t, double, bool);
 }
