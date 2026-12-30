@@ -11,9 +11,12 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The piano roll shows how far you have moved a note in cents. In unequal tunings the value follows the actual interval between the two rows.
 - **Neighbor tone** in **Phrase variations** moves the middle of three repeated notes and returns to the original pitch. In 24 EDO, try **0 → +50 → 0 ¢**. Lada Roll follows the host tempo. MCP clients can audition the same edit with `tuning` and `five_notes.neighbor.edits`.
 - The MCP `repeat` edit copies selected notes to a free tick range. Pass a variation ID from `tuning`, `neighbor`, `approach` or `original`. The copy has new note IDs and retains timing, velocity and expression.
+- **Map** in the MCP review panel shows pitch changes in cents. The `piano_roll` tool reports the change at the attack and the largest signed difference along each matching note, with details for up to 16 notes in view.
+- Switch takes above the map without scrolling. Press **1** for the original, **2–5** for proposals and **0** to stop. The feedback field keeps normal text input.
 
 ### Fixed
 
+- The MCP review now names unequal tunings on new takes. A Pythagorean scale and just major previously both appeared as 7 EDO.
 - Switching to **One note** keeps the note you just auditioned with **Pitch approach** or **Neighbor tone**. The comparison and action buttons fit in a compact 840 × 500 plug-in window even with six choices.
 - The drag readout and footer now agree on the frequency under the pointer, including pitch bends. Long tuning names keep the zoom and note actions within reach in narrow windows.
 - Note lengths, tempo positions and timing offsets use the right tick units in English and Russian. The English editor previously labeled some tick counts as bars.

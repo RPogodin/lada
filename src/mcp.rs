@@ -304,7 +304,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "piano_roll",
         Preview,
-        "PNG and change counts for score, draft_id, edits or review_id + zero-based take_index. compare_to: 'score' or a draft ID. Optional track, from/to ticks.",
+        "PNG and change counts for score, draft_id, edits or review_id + zero-based take_index. compare_to: 'score' or a draft ID. Optional track, from/to ticks. pitch_changes_in_view: signed cents vs reference for up to 16 matched notes, including attack and peak over the full note. peak_at 0..1.",
         true,
         false
     );

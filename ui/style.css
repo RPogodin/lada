@@ -794,6 +794,8 @@ output {
   font-variant-numeric: tabular-nums;
 }
 #fiveChoices kbd,
+#reviewQuick kbd,
+#stopCompare kbd,
 #variations kbd,
 #varStop kbd {
   padding: 2px 4px;
@@ -1643,6 +1645,37 @@ pre {
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+#reviewQuick {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+#reviewQuick button {
+  flex: 1 1 0;
+  max-width: 225px;
+  min-width: 0;
+  padding: 0 6px;
+  gap: 4px;
+  border-color: var(--border);
+}
+#reviewQuick button:first-child {
+  flex: 0 0 auto;
+}
+#reviewQuick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#reviewQuick svg,
+#reviewQuick kbd,
+#reviewQuick + #connectMcp {
+  flex-shrink: 0;
+}
+#reviewQuick [aria-current='true'] {
+  color: var(--green);
+  border-color: #42806f;
+  background: #19382f;
 }
 #reviewFigure {
   position: relative;

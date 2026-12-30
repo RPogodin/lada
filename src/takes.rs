@@ -36,6 +36,8 @@ pub struct Summary {
     pub tracks: usize,
     pub edo: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperament: Option<crate::temperament::Temperament>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wav: Option<serde_json::Value>,
 }
 #[derive(Deserialize)]
@@ -243,6 +245,7 @@ pub(crate) fn propose_if(w: &Workspace, a: Propose, require_open: bool) -> Resul
             notes: p.count(),
             tracks: p.tracks.len(),
             edo: p.edo,
+            temperament: p.temperament,
             wav,
         });
         projects.push(p);

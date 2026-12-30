@@ -109,6 +109,10 @@ Pass `compare_to: "score"` to hear the current score first, or pass a draft ID f
 
 Read `comparison.a` and `comparison.b` for `start_frame`, `frames` and separate stereo `levels`. Divide `comparison.b.start_frame` by `comparison.rate` (24,000 Hz) to cue B in the WAV. The meters use 48 kHz stereo before downsampling. Omit `compare_to` for a single preview of up to 12 seconds plus a three-second release.
 
+In `piano_roll` comparisons, `pitch_changes_in_view` covers notes matched by ID that intersect the requested track and time window in either version. `count` and `max_abs_cents` cover all such notes whose sounding pitch changed. `notes` details up to 16, with the remaining count in `omitted`. New and deleted IDs appear in `changes_in_project` instead.
+
+Each entry identifies the destination `track`, `id` and `start`. Positive deltas mean B is higher. `base_delta_cents` includes the tuning, A4 reference and fine offset. `attack_delta_cents` also includes the initial bend. `peak_delta_cents` is the signed difference with the largest magnitude along the full note. `peak_at` gives its first position as a fraction of duration, so a change of length alone leaves the pitch comparison unchanged.
+
 ## Give the player a fingering
 
 Request `tuning` with `{"octave":true,"keyboard":{"mode":"piano"}}`. Include the current `revision` and an optional `draft_id` to check a proposed scale. This is a read-only query.

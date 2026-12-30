@@ -27,6 +27,10 @@ Select a few notes or loop a bar. Open **MCP** and send a brief. Specify what mu
 
 > Keep the first two attacks and the last note. In this 24 EDO phrase, write two endings. Let one pass through a quarter-tone neighbor. Give the other a rest before the last attack. Keep the bass unchanged. Propose both takes for comparison.
 
+Use the buttons above the map to compare without scrolling. Press **1** for the original, **2** through **5** for up to four proposals and **0** to stop. The highlighted name follows the map. You can type numbers normally while writing feedback.
+
+Click **Map** to inspect a take. Compare the tuning names first. The summary shows signed pitch changes for up to three notes, or the largest distance in cents when more notes moved. A **peak** can come from a bend even if the attack stayed in tune. The measurement compares each full note at matching fractions of its duration.
+
 Ask for note IDs or bar positions with the explanation. Paste a note ID such as `#42` into **⌘K** to find it.
 
 ## Build a part from takes

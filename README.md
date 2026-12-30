@@ -37,6 +37,7 @@ For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN /
 - **Play by ear.** Pick five notes and try them on [two rows of a laptop keyboard](docs/EDITOR.md#play-a-piano-shape-on-a-laptop) or a [MIDI controller](docs/EDITOR.md#connect-a-midi-keyboard). The C to C layout preserves the octave as you change tunings.
 - **Shape the performance.** Draw notes and glides, edit pitch, pressure and brightness, or record from a MIDI keyboard. Layer up to 32 melodic tracks.
 - **Hear the difference.** Compare a phrase in two tunings, run a blind listening test or tune a chord against a reference note.
+- **Write a response.** Select three repeated notes in 24 EDO and [insert a variation after them](docs/EDITOR.md#keep-the-original-and-insert-an-answer). Listen for a quarter-tone lift on the fifth attack.
 - **Choose a timbre.** Explore 1,000 synthesized patches and [24 recorded acoustic sounds](docs/ACOUSTIC.md). Turn your own WAV recordings into multisampled instruments.
 - **Finish in your DAW.** Export 24-bit WAV, aligned stems, MIDI, MPE or [tuned MIDI with TUN and Scala maps](docs/EDITOR.md#transfer-a-melody-to-a-synth). Save a portable `.lada` project to keep the notes and imported samples together.
 

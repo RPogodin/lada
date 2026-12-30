@@ -604,6 +604,7 @@
   "добавлено": "added",
   "удалено": "removed",
   "изменено": "changed",
+  "Наибольший сдвиг во фрагменте ·": "Largest pitch change in view ·",
   "строй": "tuning",
   "лад": "scale",
   "метр, темп или длина": "meter, tempo or length",

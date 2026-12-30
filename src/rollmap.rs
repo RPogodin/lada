@@ -2,7 +2,7 @@
 //! The Y axis uses one fixed reference even if an edit changes EDO or A4.
 use crate::{
     Result,
-    music::{Note, PPQ, Project, Track},
+    music::{Note, PPQ, Project, Track, bend_at},
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashMap};
@@ -131,6 +131,60 @@ impl Stroke {
         }
     }
 }
+const CENT_EPSILON: f64 = 0.0001;
+const MAX_PITCH_DETAILS: usize = 16;
+
+#[derive(Default)]
+struct PitchChanges {
+    count: usize,
+    max_abs: f64,
+    notes: Vec<Value>,
+}
+
+fn rounded(cents: f64) -> f64 {
+    (cents * 10000.).round() / 10000.
+}
+
+impl PitchChanges {
+    fn compare(&mut self, track: u32, before: &Note, after: &Note, base: f64) {
+        if base.abs() <= CENT_EPSILON && before.bend == after.bend {
+            return;
+        }
+        // Compare corresponding positions within each note even if it
+        // moved in time. A difference of linear segments is linear, so its
+        // largest absolute value occurs at one of the two curves' knots.
+        let delta = |at| base + bend_at(&after.bend, at) - bend_at(&before.bend, at);
+        let attack = delta(0.);
+        let (mut peak, mut at) = (attack, 0.);
+        for b in after.bend.iter().chain(&before.bend) {
+            let d = delta(b.at);
+            if d.abs() > peak.abs() || (d.abs() == peak.abs() && b.at < at) {
+                peak = d;
+                at = b.at;
+            }
+        }
+        if peak.abs() <= CENT_EPSILON {
+            return;
+        }
+        self.count += 1;
+        self.max_abs = self.max_abs.max(peak.abs());
+        if self.notes.len() < MAX_PITCH_DETAILS {
+            self.notes.push(json!({
+                "id":after.id, "track":track, "start":after.start,
+                "base_delta_cents":rounded(base), "attack_delta_cents":rounded(attack),
+                "peak_delta_cents":rounded(peak), "peak_at":at
+            }));
+        }
+    }
+
+    fn report(self) -> Value {
+        json!({
+            "count":self.count, "omitted":self.count - self.notes.len(),
+            "max_abs_cents":rounded(self.max_abs), "notes":self.notes
+        })
+    }
+}
+
 struct Axes {
     from: u32,
     to: u32,
@@ -343,6 +397,7 @@ pub fn render(
         reference: original.reference_hz,
     };
     let mut left = base.map(by_id).unwrap_or_default();
+    let mut pitches = PitchChanges::default();
     let mut strokes = vec![];
     let (mut added, mut removed, mut modified, mut outside, mut visible) = (0, 0, 0, 0, 0);
     let mut tracks = vec![];
@@ -353,10 +408,9 @@ pub fn render(
             let mut changed = false;
             if let Some(b) = base {
                 if let Some((old_t, old_n)) = left.remove(&n.id) {
-                    let diff = (Stroke::abs_cents(p, n, view.reference)
-                        - Stroke::abs_cents(b, old_n, view.reference))
-                    .abs();
-                    let moved = diff > 0.0001
+                    let diff = Stroke::abs_cents(p, n, view.reference)
+                        - Stroke::abs_cents(b, old_n, view.reference);
+                    let moved = diff.abs() > CENT_EPSILON
                         || n.start != old_n.start
                         || n.duration != old_n.duration
                         || n.bend != old_n.bend;
@@ -369,6 +423,8 @@ pub fn render(
                         let was_here = view.includes(old_t, old_n);
                         if !here && !was_here {
                             outside += 1;
+                        } else {
+                            pitches.compare(t.id, old_n, n, diff);
                         }
                         if was_here && (moved || !here) {
                             strokes.push(Stroke::new(b, old_t, old_n, view, true, true));
@@ -434,7 +490,7 @@ pub fn render(
             "title":b.title!=p.title,
         })
     });
-    let body = json!({
+    let mut body = json!({
         "edo":p.edo,"temperament":p.temperament,"bpm":p.bpm,"reference_hz":p.reference_hz,"from":from,"to":to,
         "notes_in_view":visible,"tracks":tracks,"changes_in_project":changes,"committed":false,
         "legend":"Time in bars from 1. Vertical pitch in cents above the original reference. Track colors include muted parts. White edges mark changed or added notes. Dashed coral shows former pitches and removed notes. Changed note counts cover the full project.",
@@ -442,6 +498,9 @@ pub fn render(
             "left":LEFT,"right":RIGHT,"top":TOP,"bottom":BOTTOM,"width":W,"height":H,
             "beats_per_bar":p.beats_per_bar,"ppq":PPQ}
     });
+    if base.is_some() {
+        body["pitch_changes_in_view"] = pitches.report();
+    }
     Ok((body, canvas.png()?))
 }
 
@@ -460,6 +519,7 @@ mod tests {
         let (body, png) = render(Some(&a), &b, None, 0, b.length()).unwrap();
         assert_eq!(body["changes_in_project"]["tuning"], true);
         assert_eq!(body["changes_in_project"]["modified"], 0);
+        assert_eq!(body["pitch_changes_in_view"]["count"], 0);
         assert_eq!(body["notes_in_view"], b.count());
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
         assert!(png.len() < 180_000);
@@ -502,11 +562,91 @@ mod tests {
             let (info, _) = render(Some(&a), &b, None, 0, 960).unwrap();
             assert_eq!(info["changes_in_project"]["tuning"], true);
             assert_eq!(info["changes_in_project"]["modified"], 1);
+            let shift = &info["pitch_changes_in_view"]["notes"][0];
+            assert_eq!(shift["id"], 1);
+            let cents = rounded(b.cents(2) - a.cents(2));
+            for key in ["base_delta_cents", "attack_delta_cents", "peak_delta_cents"] {
+                assert_eq!(shift[key], cents);
+            }
+            assert_eq!(shift["peak_at"], 0.);
             assert_eq!(info["temperament"], id);
             let (same, _) = render(Some(&b), &b, None, 0, 960).unwrap();
             assert_eq!(same["changes_in_project"]["tuning"], false);
             assert_eq!(same["changes_in_project"]["modified"], 0);
         }
+    }
+
+    #[test]
+    fn pitch_changes_follow_both_curves_and_timing_filters() {
+        let a = edited(
+            &Project::blank(),
+            serde_json::from_value(json!([
+                {"op":"settings","edo":24,"reference_hz":440.0},
+                {"op":"write","track":1,"notes":[
+                    {"step":0,"start":0,"duration":600,"fine":-3.5,
+                     "bend":[{"at":0.25,"cents":90.},{"at":0.5,"cents":0.}]},
+                    {"step":3,"start":1920,"duration":360}
+                ]}
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut b = a.clone();
+        let notes = &mut b.tracks[0].notes;
+        notes[0].start = 960;
+        notes[0].duration = 320;
+        notes[0].fine = -1.;
+        notes[0].bend = vec![
+            Bend { at: 0., cents: 10. },
+            Bend {
+                at: 0.5,
+                cents: -10.,
+            },
+        ];
+        notes[1].velocity -= 1;
+        let (info, _) = render(Some(&a), &b, None, 0, 960).unwrap();
+        let pitch = &info["pitch_changes_in_view"];
+        assert_eq!(pitch["count"], 1);
+        assert_eq!(pitch["max_abs_cents"], 87.5);
+        assert_eq!(
+            pitch["notes"][0],
+            json!({
+                "id":1,"track":1,"start":960,"base_delta_cents":2.5,
+                "attack_delta_cents":12.5,"peak_delta_cents":-87.5,"peak_at":0.25
+            })
+        );
+        let (later, _) = render(Some(&a), &b, None, 1400, 2300).unwrap();
+        assert_eq!(later["pitch_changes_in_view"]["count"], 0);
+        assert_eq!(later["changes_in_project"]["modified"], 2);
+        // Two different sets of bends can produce the same sounding curve.
+        let mut equivalent = a.clone();
+        let n = &mut equivalent.tracks[0].notes[0];
+        n.step -= 1;
+        n.bend.insert(0, Bend { at: 0., cents: 0. });
+        for b in &mut n.bend {
+            b.cents += 50.;
+        }
+        let (same, _) = render(Some(&a), &equivalent, None, 0, 2000).unwrap();
+        assert_eq!(same["pitch_changes_in_view"]["count"], 0);
+    }
+
+    #[test]
+    fn pitch_report_caps_details_but_counts_every_retuned_note() {
+        let mut a = crate::demo::study();
+        a.reference_hz = 440.;
+        let mut b = a.clone();
+        b.reference_hz = 432.;
+        let count = a.count();
+        assert!(count > MAX_PITCH_DETAILS);
+        let last = b.tracks.last_mut().unwrap().notes.last_mut().unwrap();
+        last.step -= b.edo;
+        let (info, _) = render(Some(&a), &b, None, 0, b.length()).unwrap();
+        let report = &info["pitch_changes_in_view"];
+        assert_eq!(report["count"], count);
+        assert_eq!(report["notes"].as_array().unwrap().len(), MAX_PITCH_DETAILS);
+        assert_eq!(report["omitted"], count - MAX_PITCH_DETAILS);
+        assert_eq!(report["notes"][0]["base_delta_cents"], -31.7667);
+        assert_eq!(report["max_abs_cents"], 1231.7667);
     }
 
     #[test]

@@ -1345,6 +1345,22 @@ function updateReviewCursor() {
     head.style.left =
       (100 * (map.axes.left + (map.axes.right - map.axes.left) * progress)) / map.axes.width + '%';
 }
+function reviewTuning({ edo, temperament }) {
+  return tune.presets.find((t) => t.id === temperament)?.name || edo + ' EDO';
+}
+function pitchSummary(changes) {
+  if (!changes?.count) return '';
+  const cents = (n) => fmt(n, Math.abs(n) < 0.01 ? 4 : 2).replace(/0+$/, '').replace(/[.,]$/, '');
+  if (changes.count > 3)
+    return uiText('Наибольший сдвиг во фрагменте · ') + cents(changes.max_abs_cents) + ' ¢';
+  return changes.notes
+    .map((n) => {
+      const peak = signed(cents(n.peak_delta_cents)) + ' ¢';
+      const curved = n.peak_at > 0 || n.attack_delta_cents !== n.base_delta_cents;
+      return '#' + n.id + ' ' + (curved ? uiText('пик ') : '') + peak;
+    })
+    .join(' · ');
+}
 function describeMap(m) {
   const d = m.changes_in_project;
   if (!d) return uiText('Оригинал · ') + m.notes_in_view + uiText(' нот во фрагменте');
@@ -1352,7 +1368,10 @@ function describeMap(m) {
   if (d.added) differences.push(uiText('добавлено ') + d.added);
   if (d.removed) differences.push(uiText('удалено ') + d.removed);
   if (d.modified) differences.push(uiText('изменено ') + d.modified);
-  if (d.tuning) differences.push(uiText('строй ') + m.edo + ' EDO · A4 ' + fmt(m.reference_hz, 1) + uiText(' Гц'));
+  const shifts = pitchSummary(m.pitch_changes_in_view);
+  if (shifts) differences.push(shifts);
+  if (d.tuning)
+    differences.push(uiText('строй ') + reviewTuning(m) + ' · A4 ' + fmt(m.reference_hz, 1) + uiText(' Гц'));
   if (d.scale) differences.push(uiText('лад'));
   if (d.time) differences.push(uiText('метр, темп или длина'));
   if (d.loop) differences.push(uiText('петля'));
@@ -1382,23 +1401,37 @@ async function mcpPanel() {
   const from = sel.length ? Math.min(...sel.map((n) => n.start)) : p.loop_start;
   const to = sel.length ? Math.max(...sel.map((n) => n.start + n.duration)) : p.loop_end;
   const waitingForTakes = st === 'requested';
+  const versions = ready
+    ? [{ name: uiText('Оригинал'), description: uiText('Текущая версия'), edo: p.edo, temperament: p.temperament }, ...review.takes]
+    : [];
+  const compare = ready
+    ? uiText`<div id="reviewQuick" role="group" aria-label="Сравнить варианты">
+      ${versions
+        .map((v, i) => {
+          const label = esc(uiText('Прослушать') + ' · ' + v.name);
+          return `<button data-hear="${i - 1}" aria-keyshortcuts="${i + 1}" aria-label="${label}" title="${label}">
+            <kbd>${i + 1}</kbd>${icon('play', 12)}<span>${esc(v.name)}</span></button>`;
+        })
+        .join('')}
+    </div>`
+    : `<h3>${waitingForTakes ? uiText('Ожидается ответ') : uiText('Локальная сессия')}</h3>`;
   const reviewBody = ready
     ? uiText`<div class="stack tight">
     <div class="row"><small>${timeAt(review.from)} — ${timeAt(review.to)} · v${review.revision}</small>
       ${check('reviewAll', uiText('Карта всего проекта'), false)}
       <button class="action" id="makeAssembly">${icon('layers', 14)}Собрать партию</button>
-      <button class="action" id="stopCompare">${icon('stop', 14)}Стоп</button></div>
+      <button class="action" id="stopCompare" aria-keyshortcuts="0">${icon('stop', 14)}Стоп <kbd>0</kbd></button></div>
     <div id="reviewFigure">
       <img id="reviewGraph" alt="Ноты варианта в центах относительно опоры оригинала">
       <i hidden id="reviewHead"></i>
     </div>
     <small id="reviewKey">Вверх — высота в центах, вправо — такты. Пунктир показывает прежние ноты, белый край — правки.</small>
     <div id="reviewDiff" aria-live="polite"></div>
-    ${[{ name: uiText('Оригинал'), description: uiText('Текущая версия'), edo: p.edo }, ...review.takes]
+    ${versions
       .map(
         (t, i) => uiText`
     <div class="take"><button class="action" data-listen="${i - 1}" title="Прослушать">${icon('play', 14)}</button>
-    <div><h3>${esc(t.name)} · ${t.edo} EDO</h3><small>${esc(t.description)}</small>${t.wav ? uiText`<small>WAV · ${esc(t.wav.instrument)} · ${fmt(t.wav.root_hz, 2)} Гц</small>` : ''}</div>
+    <div><h3>${esc(t.name)} · ${esc(reviewTuning(t))}</h3><small>${esc(t.description)}</small>${t.wav ? uiText`<small>WAV · ${esc(t.wav.instrument)} · ${fmt(t.wav.root_hz, 2)} Гц</small>` : ''}</div>
     <button class="action" data-inspect="${i - 1}">${icon('chart', 14)}Карта</button>
     ${i ? uiText`<button class="primary" data-accept="${i - 1}">Принять</button>` : ''}</div>`,
       )
@@ -1415,9 +1448,9 @@ async function mcpPanel() {
     <small>Задание сохраняется здесь и доступно подключённым агентам. Через чат можно вручную обменяться текстом с ChatGPT без подключения MCP.</small>
     <div class="actions">${waitingForTakes ? uiText('<button id="decline">Снять запрос</button>') : ''}<button id="chOpen" class="action">${waitingForTakes ? uiText('Задание и ответ из чата') : uiText('Задание для чата')}</button><button id="ask" class="primary">${waitingForTakes ? uiText('Обновить запрос') : uiText('Оставить запрос')}</button></div></div>`;
   modal(
-    uiText('Работа с агентом'),
+    ready ? uiText('Сравнить варианты') : uiText('Работа с агентом'),
     uiText`<div class="stack" id="agentBody">
-    <div class="row"><h3>${ready ? uiText('Сравнить варианты') : waitingForTakes ? uiText('Ожидается ответ') : uiText('Локальная сессия')}</h3>
+    <div class="row">${compare}
     <button class="action" id="connectMcp">${icon('plug')}Подключение MCP</button></div>${ready ? '' : '<div id="mcpConnections" aria-live="polite"></div>'}${reviewBody}</div>`,
     ready ? 836 : 620,
   );
@@ -1490,7 +1523,8 @@ async function mcpPanel() {
       head = $('#reviewHead'),
       diff = $('#reviewDiff');
     let active = 0,
-      request = 0;
+      request = 0,
+      playback = 0;
     async function inspect(index) {
       active = index;
       const step = ++request;
@@ -1500,6 +1534,7 @@ async function mcpPanel() {
       graph.style.opacity = '0.5';
       diff.textContent = uiText('Строю карту…');
       $$('[data-inspect]').forEach((b) => b.classList.toggle('on', +b.dataset.inspect === index));
+      $$('[data-hear]').forEach((b) => b.setAttribute('aria-current', String(+b.dataset.hear === index)));
       const { map, png } = await rpc('reviewMap', {
         revision: review.revision,
         id: review.id,
@@ -1517,8 +1552,10 @@ async function mcpPanel() {
     }
     $('#reviewAll').onchange = () => inspect(active);
     $$('[data-inspect]').forEach((b) => (b.onclick = () => inspect(+b.dataset.inspect)));
+    $$('[data-hear]').forEach((b) => (b.onclick = () => $('[data-listen="' + b.dataset.hear + '"]').click()));
     inspect(0);
     $('#stopCompare').onclick = () => {
+      playback++;
       transport('stop');
       comparing = false;
       $$('[data-listen]').forEach((e) => e.classList.remove('on'));
@@ -1527,8 +1564,10 @@ async function mcpPanel() {
     $$('[data-listen]').forEach(
       (b) =>
         (b.onclick = async () => {
-          await rpc('compare', { id: review.id, index: +b.dataset.listen < 0 ? null : +b.dataset.listen });
+          const pass = ++playback;
           comparing = true;
+          await rpc('compare', { id: review.id, index: +b.dataset.listen < 0 ? null : +b.dataset.listen });
+          if (pass !== playback || !dialog.open || !b.isConnected) return;
           $$('[data-listen]').forEach((e) => e.classList.toggle('on', e === b));
           if (active !== +b.dataset.listen) inspect(+b.dataset.listen);
         }),
@@ -1536,6 +1575,19 @@ async function mcpPanel() {
     $$('[data-accept]').forEach((b) => (b.onclick = () => decide(+b.dataset.accept)));
   }
 }
+dialog.addEventListener('keydown', (e) => {
+  const keys = $('#reviewQuick');
+  if (!keys || !dialog.open || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (e.target.matches('input,textarea,select') || e.isComposing) return;
+  const digit = /^(?:Digit|Numpad)([0-5])$/.exec(e.code);
+  if (!digit) return;
+  const button = +digit[1] === 0 ? $('#stopCompare') : keys.children[+digit[1] - 1];
+  if (!button) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!e.repeat) button.click();
+});
+
 function reviewNotice(id) {
   if (id === lastReview) return;
   lastReview = id;
