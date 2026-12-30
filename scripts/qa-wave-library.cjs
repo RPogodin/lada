@@ -1,0 +1,72 @@
+// Save from the editor, then recover the sound independently from two stores.
+const assert = require('node:assert/strict');
+
+module.exports = async function library(page) {
+  const revisionBefore = await page.evaluate(() => revision);
+  const title = 'Ocean <one> · Тень';
+  const sound = page.locator('#waveName');
+  const save = page.locator('#waveSaveAs');
+  const open = async () => {
+    await page.click('#waveSave');
+    await save.waitFor({ state: 'visible' });
+    assert(await page.evaluate(() => !$('#waveSaveAs').querySelector('form').matches(':disabled')));
+  };
+  await page.click('#waveInit');
+  await page.evaluate(() => window.ladaMenu('save'));
+  await save.waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await save.waitFor({ state: 'hidden' });
+  assert(await page.isVisible('#waveDesk'));
+  await page.fill('#val_tune', '36.5');
+  await page.locator('#val_tune').press('Enter');
+  await open();
+  await page.fill('#waveSaveName', '   ');
+  await page.click('#waveCopy');
+  assert(await page.isVisible('#waveSaveMessage'));
+  await page.fill('#waveSaveName', title);
+  await page.fill('#waveSaveTags', 'гладкий keys');
+  await page.click('#waveCopy');
+  await save.waitFor({ state: 'hidden' });
+  await page.waitForSelector('#waveMine[aria-pressed="true"]');
+  await page.waitForSelector('#waveResults .on');
+  assert.equal(await sound.inputValue(), title);
+  assert.equal(await page.textContent('#waveResults .on span'), title);
+  const mine = await page.evaluate(() => rpc('waveLibrary', { revision, query: 'ocean тень keys' }));
+  assert.equal(mine.total, 1);
+  const id = mine.instruments[0].saved_id;
+  assert.match(id, /^[a-f0-9]{32}$/);
+  const values = await page.evaluate((id) => rpc('waveRecall', { revision, id }), id);
+  assert.equal(values.patch.tune, 36.5);
+  assert.equal(values.name, title);
+  await page.click('[data-archive="' + id + '"]');
+  await page.waitForSelector('#waveResults p');
+  assert.equal(await sound.inputValue(), title);
+  await page.click('#waveVault');
+  await page.click('[data-restore="' + id + '"]');
+  await page.waitForSelector('#waveResults .on');
+  await open();
+  assert.equal(await page.inputValue('#waveSaveTags'), 'гладкий keys');
+  await page.fill('#waveSaveName', 'Glass 19');
+  await page.click('#waveExport');
+  await save.waitFor({ state: 'hidden' });
+  await page.click('#waveInit');
+  await page.fill('#waveFind', 'тень');
+  await page.click('[data-voice="saved-' + id + '"]');
+  await page.waitForFunction((title) => $('#waveName').value === title, title);
+  assert.equal(await page.inputValue('#val_tune'), '36.5');
+  await page.click('#waveInit');
+  await page.click('#waveOpenSound');
+  await page.waitForFunction(() => $('#waveName').value === 'Glass 19');
+  assert.equal(await page.inputValue('#val_tune'), '36.5');
+  await page.click('#waveUndo');
+  assert.equal(await sound.inputValue(), 'Init');
+  await page.click('#waveRedo');
+  assert.equal(await sound.inputValue(), 'Glass 19');
+  await page.click('#waveFactory');
+  await page.waitForSelector('[data-voice="1"]');
+  assert.equal(await page.evaluate(() => revision), revisionBefore);
+  assert(!(await page.isVisible('#dialogError')));
+  console.log(
+    'Wave • named copy, tags, archive and restore, Cyrillic search, literal user text, portable .lada, undo and unchanged score',
+  );
+};

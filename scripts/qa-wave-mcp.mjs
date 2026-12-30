@@ -36,7 +36,9 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
   await session(['--wave', '--review-only'], async ({ client, ok, call, raw }) => {
     const { tools } = await client.listTools();
     assert.equal(tools.length, 10);
-    assert(!tools.some((t) => ['edit', 'wave_apply', 'new_score', 'sound_import'].includes(t.name)));
+    assert(
+      !tools.some((t) => ['edit', 'wave_apply', 'wave_save', 'new_score', 'sound_import'].includes(t.name)),
+    );
     const defs = tools.find((t) => t.name === 'wave_patch').inputSchema.properties.set;
     assert.equal(defs.additionalProperties, false);
     assert.equal(defs.properties.mix.maximum, 100);
@@ -81,7 +83,7 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
     chosen = b.draft_id;
   });
   await session(['--wave'], async ({ client, ok, call, raw }) => {
-    assert.equal((await client.listTools()).tools.length, 11);
+    assert.equal((await client.listTools()).tools.length, 12);
     assert((await raw('wave_apply', { revision, draft_id: chosen })).isError);
     const a = await call('wave_patch', {
       revision,
@@ -90,7 +92,16 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
       name: 'Test B',
       set: { mix: 13.5, cutoff: 1580, tune: 1199.5 },
     });
+    const args = { revision, draft_id: a.draft_id, track: 1, name: 'Night current', tags: 'WAVE favorite' };
+    const saved = await call('wave_save', args);
+    assert.equal((await call('score')).revision, revision);
+    const mine = await call('wave_search', { saved: true, query: 'favorite night' });
+    assert.equal(mine.instruments[0].saved_id, saved.saved_id);
+    const copy = await call('wave_patch', { revision, track: 1, saved_id: saved.saved_id });
+    const heard = await ok('wave_audition', { revision, ...listen, draft_id: copy.draft_id });
+    assert.equal(heard.content[1].data, firstAudio);
     const applied = await call('wave_apply', { revision, draft_id: a.draft_id });
+    assert((await raw('wave_save', args)).isError);
     assert.equal(applied.revision, revision + 1);
     assert((await raw('wave_apply', { revision, draft_id: a.draft_id })).isError);
     const audio = await ok('wave_audition', { revision: applied.revision, ...listen });
@@ -100,6 +111,6 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
     assert.equal(score.tracks[0].notes, 0);
   });
   console.log(
-    'Wave MCP • review and direct, 24 EDO chord, draft branching, exact recall, conflict and session isolation',
+    'Wave MCP • review and direct, 24 EDO chord, draft branching, exact library recall, conflict and session isolation',
   );
 }

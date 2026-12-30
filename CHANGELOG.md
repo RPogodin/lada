@@ -4,6 +4,18 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-31
+
+### Added
+
+- **[Save a Wave sound](docs/EDITOR.md#save-and-reuse-a-sound)** without changing the track. Add search tags, archive older versions and restore them from **My sounds**. Open a copy, then use **⌘Z** to return to the previous draft. The standalone app shares these copies with **My Instruments**.
+- **Export .lada** carries a single patch, its imported wavetables and the source tuning. Open a file in Wave to take a sound from another project without importing its notes. Lada Roll also has a private **Session** tab for temporary copies.
+- [Wave MCP](docs/MCP.md#work-with-my-sounds) can search saved patches with `wave_search` and use `saved_id` in `wave_patch`. Direct mode adds `wave_save` for approved copies. The proposals-only profile can audition library sounds and cannot write to the library.
+
+### Changed
+
+- The direct Wave profile is now labeled **Wave · Apply and save**. Existing `mcp --wave` commands keep working. Saving creates a new entry and leaves the score revision intact.
+
 ## [1.13.0] - 2026-12-31
 
 ### Added
@@ -202,7 +214,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/RPogodin/lada/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/RPogodin/lada/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/RPogodin/lada/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/RPogodin/lada/compare/v1.10.0...v1.11.0

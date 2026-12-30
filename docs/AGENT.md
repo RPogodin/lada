@@ -6,7 +6,7 @@ Lada’s standalone app and its Model Context Protocol server can work on the sa
 
 Install the app in its permanent location first. Open **MCP** in Lada and choose the connection panel. Copy the generated configuration for your client. It contains the path to the running app and your workspace. Start with **review-only**. The client can read the music, prepare edits and propose takes. You decide what to apply.
 
-For sound design, choose **Wave · Proposals only**. In the first task, try “Keep my notes intact. Give me a soft attack and a sharper alternative for the current part. Compare both in the same bar and send two Wave drafts.” Use [Wave MCP](MCP.md#wave-mcp) to explore the controls. The Wave server can also audition a chord on a track with no written notes.
+For sound design, choose **Wave · Proposals only**. In the first task, try “Keep my notes intact. Give me a soft attack and a sharper alternative for the current part. Compare both in the same bar and send two Wave drafts.” Use [Wave MCP](MCP.md#wave-mcp) to explore the controls. The Wave server can also audition a chord on a track with no written notes. To try your own sounds, ask for `wave_search` with `saved: true`. In **Wave · Apply and save**, `wave_save` adds a new library copy without changing the track.
 
 For a standard installation in `/Applications`, a client that accepts `mcpServers` can use this entry.
 

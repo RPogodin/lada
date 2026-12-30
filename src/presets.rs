@@ -24,6 +24,12 @@ pub(crate) struct Preset {
 }
 
 impl Preset {
+    pub(crate) fn from_wave(name: &str, patch: crate::wave::Patch) -> Self {
+        let mut t = Track::new(1, name.to_owned(), 1);
+        t.patch_name = Some(name.trim().to_owned());
+        t.wave = Some(patch);
+        Self::from_track(&t)
+    }
     pub fn from_track(t: &Track) -> Self {
         let name = t
             .patch_name
@@ -149,6 +155,57 @@ pub(crate) fn load(w: &Workspace, id: &str) -> Result<Preset> {
     item.check_audio(w)?;
     Ok(item)
 }
+/// Only Wave drafts can be recalled here. Ordinary samples, external
+/// instruments and their paths never enter the Wave tool responses.
+pub(crate) fn wave_sound(w: &Workspace, id: &str) -> Result<(String, crate::wave::Patch)> {
+    let item = read(w, id, false)?;
+    Ok((item.name, item.wave.ok_or("Нет такого пресета Lada Wave")?))
+}
+
+/// A summary keeps even two imported tables out of the list response.
+/// IDs are immutable, so the client can request a chosen sound on demand.
+pub(crate) fn wave_list(
+    w: &Workspace,
+    query: &str,
+    offset: usize,
+    limit: usize,
+    hidden: bool,
+) -> Result<Value> {
+    let query = query.to_lowercase();
+    let mut found = 0;
+    let mut instruments = vec![];
+    for id in w.files(DIR, suffix(hidden))?.into_iter().rev() {
+        let Ok(item) = read(w, &id, hidden) else {
+            continue;
+        };
+        let Some(patch) = item.wave else { continue };
+        let shape = |i: u8| {
+            crate::wave::SHAPES
+                .get(i as usize)
+                .copied()
+                .unwrap_or("WAV")
+        };
+        let text = format!(
+            "{} {} {} {}",
+            item.name,
+            item.tags,
+            shape(patch.a),
+            shape(patch.b)
+        )
+        .to_lowercase();
+        if !query.split_whitespace().all(|word| text.contains(word)) {
+            continue;
+        }
+        found += 1;
+        if found <= offset || instruments.len() >= limit {
+            continue;
+        }
+        instruments.push(json!({"saved_id":id,"name":item.name,"tags":item.tags,
+            "a":patch.a,"b":patch.b}));
+    }
+    Ok(json!({"source":"saved","total":found,"instruments":instruments}))
+}
+
 pub(crate) fn list(
     w: &Workspace,
     hidden: bool,

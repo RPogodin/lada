@@ -232,7 +232,8 @@ function waveKeys({ t, notes, rev }, session, initial, draft) {
       };
   const keydown = (e) => {
     if (!active() || e.isComposing || e.metaKey || e.altKey || e.ctrlKey || e.defaultPrevented) return;
-    if (e.target.closest('textarea,select,input:not([type=checkbox],[type=range])')) return;
+    if ($('#waveSaveAs').open || e.target.closest('textarea,select,input:not([type=checkbox],[type=range])'))
+      return;
     const index = pianoCodes.indexOf(e.code);
     if (
       index < 0 &&
@@ -252,7 +253,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft) {
     if (pianoCodes.includes(e.code)) release(e.code);
   };
   function midi(channel, type, key, velocity) {
-    if (!active()) return;
+    if (!active() || ($('#waveSaveAs').open && type === 9 && velocity)) return;
     const source = 'midi:' + channel + ':' + key;
     if (type === 8 || (type === 9 && !velocity)) release(source);
     else if (type === 9) {

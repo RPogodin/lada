@@ -96,6 +96,7 @@ module.exports = async function waveGestures(page) {
   assert(!(await page.isVisible('#dialogError')));
   await page.waitForTimeout(450);
   await require('./qa-wave-keys.cjs')(page);
+  await require('./qa-wave-library.cjs')(page);
   await page.fill('#waveFind', 'carbon 808');
   await page.locator('#waveFind').press('Enter');
   await page.click('[data-star="8"]');

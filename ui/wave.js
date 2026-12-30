@@ -57,13 +57,15 @@ async function wavePanel() {
     <div class="waveTools">
       ${button('waveUndo', 'undo', lab('Undo sound edit · ⌘Z', 'Отменить правку · ⌘Z'))}
       ${button('waveRedo', 'redo', lab('Redo sound edit · ⇧⌘Z', 'Вернуть правку · ⇧⌘Z'))}
+      ${waveSaveControls()}
       <button id="waveInit" title="${lab('Start from a sine wave', 'Начать с синуса')}">${lab('Init', 'Сброс')}</button>
     </div>
-    <div class="waveBody"><section class="waveBank" aria-label="${lab('Factory presets', 'Заводские пресеты')}">
+    <div class="waveBody"><section class="waveBank" aria-label="${lab('Sound library', 'Библиотека звуков')}">
+      ${waveLibraryTabs()}
       <div class="waveLookup">${icon('search', 16)}
         <input id="waveFind" type="search" autocomplete="off" spellcheck="false" aria-label="${lab('Search presets', 'Поиск пресетов')}" placeholder="${lab('Search sounds', 'Поиск звука')}">
       </div>
-      <div class="waveFilters">
+      <div class="waveFilters" id="waveFilters">
         <select id="waveGroup" aria-label="${lab('Category', 'Категория')}">${opt('', lab('All sounds', 'Все звуки'))}${Object.entries(
           groups,
         )
@@ -71,7 +73,10 @@ async function wavePanel() {
           .join('')}</select>
         ${button('waveStars', 'star', lab('Favorites only', 'Только избранное'))}
       </div>
-      <div class="waveBankCaption"><span>${lab('Presets', 'Пресеты')}</span><output id="waveCount"></output></div>
+      <div id="wavePersonalTools" hidden><button type="button" class="action" id="waveOpenSound"></button>
+        ${button('waveVault', 'archive', lab('Archived sounds', 'Архив звуков'))}
+      </div>
+      <div class="waveBankCaption"><span id="waveCaption">${lab('Presets', 'Пресеты')}</span><output id="waveCount"></output></div>
       <div id="waveResults"></div>
     </section>
     <section class="waveMain">
@@ -103,13 +108,11 @@ async function wavePanel() {
   const root = $('#waveDesk'),
     name = $('#waveName'),
     list = $('#waveResults'),
-    find = $('#waveFind'),
-    group = $('#waveGroup');
+    find = $('#waveFind');
   root.focus({ preventScroll: true });
   let voice,
     tab = 0,
     patch,
-    visible = [],
     serial = 0,
     graph = [],
     grab = null;
@@ -178,6 +181,7 @@ async function wavePanel() {
     }
   };
   function change(key, done = true) {
+    library.cancel();
     if (['a', 'b', 'to_a', 'to_b', 'draw'].includes(key)) refreshPlots();
     if (key === 'morph_a' || key === 'morph_b') graphs();
     if (tab === 1) envelope();
@@ -554,7 +558,8 @@ async function wavePanel() {
     if (isEnv) waveEnvelope($('#waveEnv'), patch, updateLeft, change);
   }
   function loadVoice(v, play = true, restoring = false) {
-    voice = presets.find((sound) => sound.id === v.id) ?? { name: v.name, patch: v.patch };
+    library.cancel();
+    voice = library.original(v.id) ?? { id: v.id, name: v.name, patch: v.patch };
     patch = studioCopy(v.patch);
     name.value = v.name;
     mark();
@@ -578,7 +583,7 @@ async function wavePanel() {
       init,
       change,
     );
-    highlight();
+    library.highlight(voice.id);
     page(tab);
     const drawing = refreshPlots();
     keyboard.show();
@@ -586,100 +591,21 @@ async function wavePanel() {
     if (play) keyboard.audition(35);
     return drawing;
   }
-  function highlight() {
-    for (const b of list.querySelectorAll('[data-voice]')) {
-      const current = voice?.id === +b.dataset.voice;
-      b.classList.toggle('on', current);
-      b.setAttribute('aria-pressed', String(current));
-      b.tabIndex = current ? 0 : -1;
-    }
-    const selected = list.querySelector('.on');
-    if (selected) {
-      selected.scrollIntoView({ block: 'nearest' });
-      if (list.contains(document.activeElement)) selected.focus({ preventScroll: true });
-    } else {
-      const first = list.querySelector('[data-voice]');
-      if (first) first.tabIndex = 0;
-    }
-  }
-  let favoritesOnly = false;
-  function search() {
-    const terms = find.value.trim().toLowerCase().split(/\s+/);
-    visible = presets.filter((v) => {
-      if ((group.value && group.value !== v.group) || (favoritesOnly && !stars.has(v.id))) return false;
-      const keywords = [
-        v.name,
-        v.group,
-        groups[v.group],
-        ...['a', 'b'].flatMap((k) => [shapes[v.patch[k]], drawNames[v.patch[k]]]),
-      ]
-        .join(' ')
-        .toLowerCase();
-      return terms.every((term) => keywords.includes(term) || term === String(v.id));
-    });
-    $('#waveStars').setAttribute('aria-pressed', String(favoritesOnly));
-    $('#waveCount').textContent = visible.length + ' / ' + presets.length;
-    list.innerHTML =
-      visible
-        .map(
-          (v) => `<div class="waveEntry">
-      <button data-voice="${v.id}" title="${esc(v.name)} · ${groups[v.group]} · ${v.id}"><span>${esc(v.name)}</span><small>${groups[v.group]}</small></button>
-      <button data-star="${v.id}" tabindex="-1" aria-pressed="${stars.has(v.id)}" aria-keyshortcuts="F" title="${lab('Favorite', 'Избранное')} · F · ${esc(v.name)}" aria-label="${lab('Favorite', 'Избранное')} · ${esc(v.name)}">${icon('star', 16, stars.has(v.id))}</button>
-    </div>`,
-        )
-        .join('') ||
-      `<p>${favoritesOnly && !stars.size ? lab('Star a preset to keep it here', 'Отметьте пресет звёздочкой') : lab('No matching sounds', 'Ничего не найдено')}</p><button id="waveResetSearch" class="action">${lab('Show all', 'Показать все')}</button>`;
-    $('#wavePrev').disabled = $('#waveNext').disabled = !visible.length;
-    highlight();
-  }
-  async function favorite(id) {
-    if (stars.has(id)) stars.delete(id);
-    else stars.add(id);
-    const focus = list.contains(document.activeElement);
-    const top = list.scrollTop;
-    search();
-    list.scrollTop = top;
-    if (focus) (list.querySelector('[tabindex="0"]') || $('#waveResetSearch')).focus({ preventScroll: true });
-    try {
-      await rpc('waveFavorites', { values: [...stars] });
-    } catch (e) {
-      if (root.isConnected) fail(e);
-    }
-  }
-  $('#waveStars').onclick = () => {
-    favoritesOnly = !favoritesOnly;
-    search();
-  };
-  list.onclick = (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.dataset.star) return favorite(+b.dataset.star);
-    if (b.dataset.voice) return loadVoice(presets[+b.dataset.voice - 1]);
-    favoritesOnly = false;
-    group.value = find.value = '';
-    search();
-    find.focus();
-  };
-  function next(d) {
-    if (!visible.length) return;
-    const ix = visible.findIndex((v) => v.id === voice?.id);
-    loadVoice(
-      visible[(ix < 0 ? (d > 0 ? 0 : visible.length - 1) : ix + d + visible.length) % visible.length],
-    );
-  }
-  $('#wavePrev').onclick = () => next(-1);
-  $('#waveNext').onclick = () => next(1);
+  const library = waveLibrary(ctx, groups, drawNames, stars, () => ({ name: name.value, patch }), loadVoice);
   root.onkeydown = (e) => {
-    if (e.isComposing || e.defaultPrevented) return;
+    if (e.isComposing || e.defaultPrevented || $('#waveSaveAs').open) return;
     if (e.key === 'Escape' && e.target === find && find.value) {
       e.preventDefault();
       find.value = '';
-      search();
+      library.search();
       return;
     }
     const editing = e.target.matches('input:not([type=range],[type=checkbox])');
     if (e.metaKey || e.ctrlKey) {
-      if (e.code === 'KeyF') {
+      if (e.code === 'KeyS' && !window.LADA_VST) {
+        e.preventDefault();
+        if (!e.repeat) $('#waveSave').click();
+      } else if (e.code === 'KeyF') {
         e.preventDefault();
         find.focus();
         find.select();
@@ -692,9 +618,9 @@ async function wavePanel() {
     if (e.altKey || e.target.closest('select, input:not([type=search])')) return;
     if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault();
-      next(e.key === 'ArrowDown' ? 1 : -1);
+      library.next(e.key === 'ArrowDown' ? 1 : -1);
     }
-    if (e.target === find && e.key === 'Enter' && visible.length) {
+    if (e.target === find && e.key === 'Enter' && list.querySelector('[data-voice]')) {
       e.preventDefault();
       const selected = list.querySelector('.on') || list.querySelector('[data-voice]');
       selected.click();
@@ -702,7 +628,7 @@ async function wavePanel() {
     }
     if (!editing && e.code === 'KeyF' && voice?.id && !e.repeat) {
       e.preventDefault();
-      favorite(voice.id);
+      library.favorite(voice.id);
     }
     if (e.key === ' ' && !editing && (!e.target.closest('button') || e.target.closest('[data-voice]'))) {
       e.preventDefault();
@@ -732,11 +658,10 @@ async function wavePanel() {
   $('#waveTabs').onclick = (e) => {
     if (e.target.dataset.tab) page(+e.target.dataset.tab);
   };
-  find.oninput = group.onchange = search;
   const fitted = presets.find(
     (v) => v.name === t.patch_name && JSON.stringify(v.patch) === JSON.stringify(t.wave),
   );
-  search();
+  library.search();
   await loadVoice(
     t.wave ? { ...fitted, name: t.patch_name || 'Lada Wave', patch: t.wave } : presets[0],
     false,

@@ -659,6 +659,13 @@ static void test(NSString *which) {
                               "return !$('#waveKeys .pressed')&&!current().wave;") boolValue],
                   "hold releases the draft without touching the score");
             b.play(@"wave-quiet", false, false, true);
+            check([js(b.web, @"$('#waveSave').click();if(!$('#waveSaveAs').open)return false;"
+                              "$('#waveSaveName').value='Session chord';"
+                              "await $('#waveSaveForm').onsubmit(new Event('submit'));"
+                              "return !$('#waveSaveAs').open && !current().wave && "
+                              "$('#waveResults .on span')?.innerText==='Session chord' && "
+                              "$('#waveMine').getAttribute('aria-pressed')==='true';") boolValue],
+                  "a plug-in session keeps a Wave copy without applying it");
             check(
                 [js(b.web, @"await $('#labApply').onclick();await queue;return !!current().wave;") boolValue],
                 "Wave on dedicated track");

@@ -114,7 +114,7 @@ def check(executable, dist):
     for name, args, count in [
         ('lada.mcp.json', [], 31),
         ('lada-review.mcp.json', ['--review-only'], 24),
-        ('lada-wave.mcp.json', ['--wave'], 11),
+        ('lada-wave.mcp.json', ['--wave'], 12),
         ('lada-wave-review.mcp.json', ['--wave', '--review-only'], 10),
     ]:
         key = 'lada-wave' if '--wave' in args else 'lada'

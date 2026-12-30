@@ -14,7 +14,7 @@ fn permissions_cover_raw_calls_and_tool_discovery() {
     let v = json!({"revision":before.revision,"track":1});
     for mode in [Mode::Wave, Mode::WaveReview] {
         let list = mode.tools();
-        assert_eq!(list.len(), if mode == Mode::Wave { 11 } else { 10 });
+        assert_eq!(list.len(), if mode == Mode::Wave { 12 } else { 10 });
         assert!(serde_json::to_vec(&list).unwrap().len() < 19000);
         for item in &list {
             assert!(offers(item["name"].as_str().unwrap(), mode == Mode::Wave));
@@ -43,6 +43,10 @@ fn permissions_cover_raw_calls_and_tool_discovery() {
             bad.push((
                 "wave_apply",
                 json!({"revision":before.revision,"draft_id":id}),
+            ));
+            bad.push((
+                "wave_save",
+                json!({"revision":before.revision,"draft_id":id,"track":1,"name":"Copy"}),
             ));
         }
         for (name, a) in bad {
@@ -138,6 +142,45 @@ fn partial_edits_keep_imported_frames_and_reject_mixed_drafts() {
     assert_eq!(voice(branch), expected);
     assert_eq!(expected.table_a, Some(table));
     assert_eq!(expected.tune, 6.25);
+    let params =
+        json!({"track":1,"draft_id":branch,"name":"Swell","tags":"soft brass","revision":revision});
+    let saved = invoke(&w, Mode::Wave, "wave_save", params.clone());
+    let saved_id = &saved["structuredContent"]["saved_id"];
+    assert_eq!(saved_id.as_str().unwrap().len(), 32);
+    let list = invoke(
+        &w,
+        Mode::WaveReview,
+        "wave_search",
+        json!({"query":"BRASS swell","saved":true}),
+    );
+    assert_eq!(
+        list["structuredContent"]["instruments"][0]["saved_id"],
+        *saved_id
+    );
+    assert!(!list.to_string().contains("table_a"));
+    let copied = invoke(
+        &w,
+        Mode::WaveReview,
+        "wave_patch",
+        json!({"track":2,"revision":revision,"saved_id":saved_id}),
+    );
+    let copied_id = copied["structuredContent"]["draft_id"].as_str().unwrap();
+    let recalled = w.drafts.get(revision, copied_id).unwrap();
+    assert_eq!(recalled.tracks[1].wave.as_ref(), Some(&expected));
+    assert_eq!(w.read().unwrap().revision, revision);
+    for a in [
+        json!({"saved_id":saved_id,"preset":1}),
+        json!({"saved_id":"../bad"}),
+    ] {
+        let mut bad = a;
+        bad["track"] = json!(1);
+        bad["revision"] = json!(revision);
+        assert_eq!(invoke(&w, Mode::Wave, "wave_patch", bad)["isError"], true);
+    }
+    assert_eq!(
+        invoke(&w, Mode::WaveReview, "wave_save", params)["isError"],
+        true
+    );
     let mut mixed = doc.project.clone();
     mixed.title = "Another title".into();
     let mixed_id = w.drafts.remember(revision, mixed).unwrap();

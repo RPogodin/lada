@@ -110,7 +110,8 @@ async function run() {
               'registerFile',
             ].includes(req.method)
           ) {
-            req.path = path.join(dir, 'ui.' + req.args.format);
+            req.path = path.join(dir, req.args.wave && ['save','partFile'].includes(req.method)
+              ? 'wave-sound.lada' : 'ui.' + req.args.format);
           }
           pending.set(req.id, (reply) => {
             if (reply.error) {

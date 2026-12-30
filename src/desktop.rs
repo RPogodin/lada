@@ -95,6 +95,7 @@ pub fn html() -> String {
                 include_str!("../ui/studio.js"),
                 include_str!("../ui/wave-desk.js"),
                 include_str!("../ui/wave-keys.js"),
+                include_str!("../ui/wave-library.js"),
                 include_str!("../ui/wave.js"),
                 include_str!("../ui/channel-fx.js"),
                 include_str!("../ui/rack.js"),
@@ -811,9 +812,8 @@ impl Desktop {
                 self.started = Instant::now();
                 Ok(Value::Null)
             }
-            "presetList" | "presetArchive" | "presetSave" | "presetApply" => {
-                self.preset_command(method, a)
-            }
+            "waveLibrary" | "waveRecall" | "waveStore" | "presetList" | "presetArchive"
+            | "presetSave" | "presetApply" => self.preset_command(method, a),
             "favorites" | "waveFavorites" => {
                 let wave = method == "waveFavorites";
                 let path = w.root.join(if wave {
@@ -1344,11 +1344,22 @@ impl Desktop {
                 self.doc.check(rev()?)?;
                 let format: Format = parse(&a["format"])?;
                 let path = file(req)?;
-                if let Some(id) = a.get("preset").and_then(Value::as_str) {
+                if a.get("wave").is_some() || a.get("preset").and_then(Value::as_str).is_some() {
                     if !matches!(format, Format::Lada) {
                         return Err("Пакет тембра сохраняется в формате .lada".into());
                     }
-                    let mut only = crate::presets::load(w, id)?.project()?;
+                    let voice = if let Some(wave) = a.get("wave") {
+                        crate::presets::Preset::from_wave(
+                            a["sound_name"]
+                                .as_str()
+                                .or_else(|| a["title"].as_str())
+                                .unwrap_or_default(),
+                            parse(wave)?,
+                        )
+                    } else {
+                        crate::presets::load(w, a["preset"].as_str().unwrap_or_default())?
+                    };
+                    let mut only = voice.project()?;
                     only.edo = self.doc.project.edo;
                     only.temperament = self.doc.project.temperament;
                     only.reference_hz = self.doc.project.reference_hz;

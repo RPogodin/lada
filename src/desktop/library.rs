@@ -22,6 +22,16 @@ impl Desktop {
             };
             let src = w.inspect(&path)?;
             let p = &src.project;
+            // Opening a sound file must not replace the score, retain a file
+            // handle, install samples or connect any third-party instruments.
+            if method == "partFile" && a["wave"] == true {
+                self.doc.check(parse(&a["revision"])?)?;
+                let sounds: Vec<_> = p.tracks.iter().filter_map(|t| {
+                    let patch = t.wave.as_ref()?;
+                    Some(json!({"track":t.name,"name":t.patch_name.as_ref().unwrap_or(&t.name),"patch":patch}))
+                }).collect();
+                return Ok(json!({"sounds":sounds}));
+            }
             let tracks: Vec<Value> = p
                 .tracks
                 .iter()

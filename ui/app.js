@@ -50,6 +50,7 @@ const icons = {
   chart: 'M4 19h16 M6 15V9m6 6V4m6 11v-4',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 3h.01',
   close: 'M6 6l12 12M6 18 18 6',
+  archive: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4',
   open: 'M3 18V5h6l2 3h9v3M3 19l3-8h16l-3 8z',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
   note: 'M9 18V6l11-3v12M9 18a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
@@ -233,7 +234,11 @@ window.ladaBeforeClose = async () => {
 window.ladaMenu = (name) => {
   if (!p || drag) return true;
   const textEdit = ['cut', 'copy', 'paste', 'selectAll', 'undo', 'redo'].includes(name);
-  if (dialog.open && $('#waveDesk') && (name === 'undo' || name === 'redo') &&
+  if (name === 'save' && !window.LADA_VST && dialog.open && $('#waveSave')) {
+    if (!$('#waveSaveAs').open) $('#waveSave').click();
+    return true;
+  }
+  if (dialog.open && $('#waveDesk') && !$('#waveSaveAs')?.open && (name === 'undo' || name === 'redo') &&
       !document.activeElement?.matches('input:not([type=range],[type=checkbox])')) {
     $(name === 'undo' ? '#waveUndo' : '#waveRedo').click();
     return true;

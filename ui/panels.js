@@ -1137,7 +1137,7 @@ async function soundPanel() {
 let mcpClients = [];
 function mcpAccessName(mode) {
   if (mode === 'wave-review') return lab('Wave · Proposals only', 'Wave · Только предложения');
-  if (mode === 'wave') return lab('Wave · Apply sounds', 'Wave · Применение звуков');
+  if (mode === 'wave') return lab('Wave · Apply and save', 'Wave · Применять и сохранять');
   return mode === 'review' ? uiText('Только предложения') : uiText('Прямое редактирование');
 }
 function drawClients() {
@@ -1239,10 +1239,10 @@ function connectMcp() {
         'Подключись к lada-wave. Прочитай score, studio и collaboration. Через wave_search и wave_patch подбери два тембра для выбранной дорожки. Сохрани ноты и строй. Прослушай оба с wave_audition. Если в партии есть ноты, сравни их на одном фрагменте через preview. Пришли оба draft_id через propose на мой выбор.',
       );
       $('#mcpRights').textContent = review
-        ? lab('The agent can read the score, audition Wave patches and propose sounds. You choose which one to apply.',
-          'Агент может читать партитуру, слушать и предлагать тембры Wave. Вы сами выбираете звук для дорожки.')
-        : lab('The agent can read the score, audition Wave patches and replace track instruments. Notes and tuning stay intact.',
-          'Агент может читать партитуру, слушать тембры Wave и заменять инструменты дорожек. Ноты и строй сохраняются.');
+        ? lab('The agent can read the score, audition factory and saved Wave sounds and propose patches. You choose which one to apply.',
+          'Агент может читать партитуру, слушать заводские и сохранённые звуки Wave и предлагать патчи. Вы выбираете звук для дорожки.')
+        : lab('The agent can audition Wave patches, add copies to My sounds and replace track instruments. Notes and tuning stay intact.',
+          'Агент может слушать тембры Wave, добавлять копии в «Мои звуки» и заменять инструменты дорожек. Ноты и строй сохраняются.');
     }
     output.textContent = texts[tab];
     $('#mcpHow').textContent = captions[tab];

@@ -55,6 +55,7 @@ async function check() {
       'editorRequest',
       (req) =>
         new Promise((resolve) => {
+          if (req.args?.wave && ['save', 'partFile'].includes(req.method)) req.path = path.join(work, 'wave-sound.lada');
           if (req.method === 'waveFile') req.path = require('./qa-studio.cjs').table(work);
           if (req.method === 'setLanguage') {
             nextLanguage = req.args.language;

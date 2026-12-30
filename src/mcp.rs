@@ -555,6 +555,7 @@ fn wave_voices(w: &Workspace, s: Search) -> Result<Value> {
                 revision: s.revision.ok_or("Передайте revision вместе с track")?,
                 draft_id: s.draft_id,
                 preset: s.id,
+                saved_id: None,
                 set: s.set,
                 name: None,
             },
@@ -641,7 +642,8 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
         }
     };
     let data = match name {
-        "wave_search" => wave_tools::search(a)?,
+        "wave_search" => wave_tools::search(w, a)?,
+        "wave_save" => wave_tools::save(w, a)?,
         "wave_patch" => wave_tools::patch(w, args(a)?)?,
         "wave_parameters" => wave_tools::parameters(a)?,
         "wave_audition" => return wave_tools::audition(w, a, &mut progress),

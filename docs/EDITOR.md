@@ -21,6 +21,15 @@ Use **Warm Current · Wave** in the project menu to open the first-launch arrang
 
 Choose **One note**, **Phrase** or **In the mix** beside **Play**. When notes are selected, **Selection** uses the time between the first attack and the last release. **Original** replays the same interval with the saved sound. Turn off **Auto play** to browse silently. **Apply** writes the patch to the track in a single undo step. Closing the window discards the draft.
 
+### Save and reuse a sound
+
+Click **Save sound** and name your patch. In the standalone app, **⌘S** opens this dialog from Wave. Add optional library tags such as `glass, soft, bass`. **Save copy** adds a new entry to **My sounds** and **My Instruments**. Saving the same name twice keeps both versions. **Apply** is the separate action that changes the track.
+
+- Choose **My sounds** and search by name, tags or oscillator. Click a sound to load it into the editor. **⌘Z** restores your previous draft. The archive icon on a row hides the copy. Open the archive beside **Open .lada…** and click a hidden entry to restore it. The draft stays intact.
+- To take a sound to another computer or a DAW, choose **Save sound → Export .lada…**. The file carries the patch, including imported tables, and the project tuning. It contains no notes, track processing or mixer settings.
+- In the destination project, open **Wave → My sounds → Open .lada…**. A single patch opens immediately. If you choose a complete project with several Wave tracks, click one sound in the list. The open score keeps its own tuning and notes.
+- In Lada Roll, the **Session** tab replaces **My sounds**. Copies kept there last only for this plug-in instance. Export a file to keep a standalone copy. A sound applied to a track is saved with the DAW project as usual.
+
 ### Play a draft
 
 Hold a key for a long note, drag across the keyboard for a run or play several notes together. Use the two physical rows **Z–/** and **Q–P**. Holding **Shift** while striking a computer key gives a softer attack. Field editing keeps the typing keys. The readout shows the last note you played.
