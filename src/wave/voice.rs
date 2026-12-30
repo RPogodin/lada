@@ -5,13 +5,40 @@ use super::{
 use std::f32::consts::{PI, TAU};
 type Pair = [f32; 2];
 
+mod live;
+pub(crate) use live::Sweep;
+
+// EDO and fixed intervals have one entry. Unequal tunings repeat after
+// at most twelve degrees. Build this table only on the control thread.
+#[derive(Clone, Copy)]
+struct Ratios {
+    values: [f64; 12],
+    period: i32,
+}
+impl Ratios {
+    fn new(p: &Patch, grid: crate::temperament::Grid) -> Self {
+        let period = grid
+            .temperament
+            .filter(|_| p.snap_b)
+            .map_or(1, |t| t.rows());
+        let mut values = [1.; 12];
+        for i in 0..period {
+            values[i as usize] = (p.interval_cents(grid, i) / 1200.).exp2();
+        }
+        Self { values, period }
+    }
+    fn at(&self, step: i32) -> f64 {
+        self.values[step.rem_euclid(self.period) as usize]
+    }
+}
+
 pub(crate) struct Instrument {
     p: Patch,
     a: Oscillator,
     b: Oscillator,
     pitches: [f64; 7],
     pans: [Pair; 7],
-    ratio: f64,
+    ratios: Ratios,
     norm: f32,
     gain: f32,
 }
@@ -19,7 +46,8 @@ impl Instrument {
     pub fn release(&self) -> f32 {
         self.p.release * 0.001
     }
-    pub fn new(p: &Patch) -> Self {
+    pub fn new(p: &Patch, grid: crate::temperament::Grid) -> Self {
+        let ratios = Ratios::new(p, grid);
         let pitch = |i: usize| {
             if p.unison == 1 {
                 0.
@@ -39,7 +67,7 @@ impl Instrument {
             b,
             pitches,
             pans,
-            ratio: (p.tune as f64 / 1200.).exp2(),
+            ratios,
             norm: 1. / (p.unison as f32).powf(0.67),
             gain: 10f32.powf(p.output / 20.),
         }
@@ -82,6 +110,7 @@ pub(crate) struct Voice {
     phases: [f64; 7],
     sub: f64,
     b: f64,
+    ratio: f64,
     lfo: f64,
     offset: f32,
     age: u64,
@@ -166,10 +195,11 @@ impl Voice {
         bpm: f32,
         seed: u32,
         vel: f32,
-        age: u64,
-        cycles: f64,
+        step: i32,
+        (age, cycles): (u64, f64),
     ) -> Self {
         let p = &inst.p;
+        let ratio = inst.ratios.at(step);
         let mut noise = seed | 1;
         let phase = p.phase as f64 * 0.005;
         let phases = std::array::from_fn(|i| {
@@ -197,7 +227,8 @@ impl Voice {
             decay_step,
             decay: decay_step.powf((age as f32 - attack).max(0.)),
             release_step: (-8.0 / (p.release * seconds)).exp(),
-            b: (cycles * inst.ratio + 0.07).fract(),
+            b: (cycles * ratio + 0.07).fract(),
+            ratio,
             sub: (cycles * 0.5).fract(),
             lfo: (lfo_step * age as f64).fract(),
             lfo_step,
@@ -259,7 +290,7 @@ impl Voice {
             self.scan = p.scan * 0.01 * lfo;
             let rate = step as f32 * 1.031 * (self.pulse.max(0.) / 1200.).exp2();
             // Keep FM sidebands down in the highest registers.
-            let mod_rate = rate * inst.ratio as f32;
+            let mod_rate = rate * self.ratio as f32;
             self.idx = (p.fm * 0.0038 * (0.24 + 0.76 * sweep) * (0.65 + 0.35 * self.velocity))
                 .min(((0.44 - rate) / mod_rate.max(1e-6) - 1.5).max(0.) * 0.04);
             self.a_band = Band::new(rate + mod_rate * self.idx * 4.);
@@ -296,7 +327,7 @@ impl Voice {
                 out[1] += a * inst.pans[i][1];
                 self.phases[i] = (self.phases[i] + inc * inst.pitches[i]).fract();
             }
-            self.b = (self.b + inc * inst.ratio).fract();
+            self.b = (self.b + inc * self.ratio).fract();
             let sub = (TAU * self.sub as f32).sin() * p.sub * 0.009 * self.sub_band.amp;
             self.sub = (self.sub + inc * 0.5).fract();
             let layer = sub

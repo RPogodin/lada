@@ -60,7 +60,10 @@ impl Studio {
             .tracks
             .iter()
             .map(|t| Lane {
-                wave: t.wave.as_ref().map(wave::Instrument::new),
+                wave: t
+                    .wave
+                    .as_ref()
+                    .map(|p| wave::Instrument::new(p, project.grid())),
                 ambience: t
                     .wave
                     .as_ref()
@@ -161,7 +164,7 @@ impl Studio {
             }
         }
     }
-    pub fn start(&mut self, index: usize, v: &Voice, fx: Strip, port: &Port) {
+    pub fn start(&mut self, index: usize, v: &Voice, step: i32, fx: Strip, port: &Port) {
         self.keys[index] = Key {
             insert: Processor::new(fx, port.rate as f32),
             settings: fx,
@@ -178,8 +181,8 @@ impl Studio {
                     self.bpm,
                     (v.serial as u32).wrapping_mul(2654435761),
                     gain,
-                    0,
-                    0.,
+                    step,
+                    (0, 0.),
                 ),
                 gain,
                 slot: v.track as usize,

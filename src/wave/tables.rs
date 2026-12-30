@@ -156,7 +156,7 @@ fn imported(table: &Table) -> Frames {
 }
 pub(super) struct Oscillator {
     frames: Frames,
-    position: f32,
+    pub(super) position: f32,
 }
 impl Oscillator {
     pub fn new(shape: u8, to: u8, position: f32, draw: &[f32; 16], table: Option<&Table>) -> Self {

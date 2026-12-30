@@ -18,11 +18,13 @@ The [offline listening edition](https://github.com/RPogodin/lada/releases/latest
 
 ## Find a sound in Lada Wave
 
-Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/download/v1.14.0/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Turn on **Hold**, press **Z**, **M** and **W** in the demo and use **↑ / ↓** to compare presets on the same chord. **Scale** keeps the keys inside the project scale. You can also listen to a selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 192 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
+Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/download/v1.15.0/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Turn on **Hold**, press **Z**, **M** and **W** in the demo and use **↑ / ↓** to compare presets on the same chord. **Scale** keeps the keys inside the project scale. You can also listen to a selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 208 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
 
-Drag across a wave to morph it, or drag the A, D, S and R handles to shape a note. **Shift** gives finer control. Try a new preset, then press **⌘Z** to recover your edits. Use **Save sound** to keep a copy in **My sounds**, or export the patch as a portable `.lada` file for Lada Roll. A [dedicated Wave MCP profile](docs/MCP.md#wave-mcp) lets an agent audition and propose patches while you keep control of the score.
+To hear what the tuning does inside one note, pick **Twin Pines** and open [**Interval**](docs/EDITOR.md#tune-oscillator-b). Hold **Z** and alternate between **Fixed** and **19 EDO**. The second oscillator moves from a pure 3:2 fifth to the nearest fifth on the project grid. Try **7:4** for a wider interval. Pin the interval to hear it on different factory sounds, or press **2** to copy the current sound and switch between two versions with **1** and **2**.
 
-![Lada Wave with two oscillator displays, voice controls and a held 19 EDO chord](docs/figures/wave.png)
+Drag across a wave to morph it, or drag the A, D, S and R handles to shape a note. **Shift** gives finer control. Try a new preset, then press **⌘Z** to recover your edits. Use **Save sound** to keep a copy in **My sounds**, or export the patch as a portable `.lada` file for Lada Roll. A [dedicated Wave MCP profile](docs/MCP.md#wave-mcp) lets an agent audition and propose patches. Click **Wave** beside a single-sound proposal to play it before accepting, even on a track with no notes.
+
+![Twin Pines with a 3:2 target, the 19 EDO fifth and the playable Wave keyboard](docs/figures/wave.png)
 
 To play **Omnisphere**, select a track and click **VST3 / AU → Omnisphere → Connect & open**. Choose a patch in its window and match the pitch bend ranges. Start at ±2 semitones on both sides. [See the instrument panel](docs/figures/track-instrument.png) or [set up independent bends](docs/FL-STUDIO.md#connect-omnisphere). Use a compatible instrument installed on your Mac.
 

@@ -27,19 +27,21 @@ function waveSaveControls() {
       </footer>
     </form></dialog>`;
 }
-function waveLibraryTabs() {
+function waveLibraryTabs(proposals) {
   return `<div class="waveSources" role="group" aria-label="${lab('Browse sounds', 'Библиотека звуков')}">
+    ${proposals ? '<button id="waveProposals" aria-pressed="false">MCP</button>' : ''}
     <button id="waveFactory" aria-pressed="true">${lab('Factory', 'Заводские')}</button>
     <button id="waveMine" aria-pressed="false">${waveMineLabel()}</button>
     </div>`;
 }
-function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, select) {
+function waveLibrary({ rev, data, proposals }, groups, drawNames, stars, currentEdit, select) {
   const root = $('#waveDesk'),
     list = $('#waveResults'),
     find = $('#waveFind'),
     group = $('#waveGroup'),
     factory = $('#waveFactory'),
     mine = $('#waveMine'),
+    agent = $('#waveProposals'),
     open = $('#waveOpenSound'),
     vault = $('#waveVault'),
     savePanel = $('#waveSaveAs'),
@@ -47,9 +49,12 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     write = $('#waveExport'),
     field = $('#waveSaveName'),
     { presets, shapes } = data;
+  const ratio = (v) =>
+    v.group === 'interval' ? data.intervals.find(([, cents]) => cents === v.patch.tune)?.[0] : '';
   const active = () => root.isConnected && dialog.open;
   const mineCode = (id) => 'saved-' + id;
   const cached = new Map(presets.map((v) => [v.id, v]));
+  for (const v of proposals || []) cached.set(v.id, v);
   let mode = 'factory',
     visible = [],
     favoritesOnly = false,
@@ -79,8 +84,12 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     }
   }
   function entry(v) {
+    if (mode === 'agent') {
+      const label = v.take + ' · ' + v.name;
+      return `<div class="waveEntry"><button data-voice="${esc(v.id)}" title="${esc(label)}" aria-label="${esc(label)}"><span>${esc(v.take)}</span><small>${esc(v.name)}</small></button></div>`;
+    }
     const personal = mode !== 'factory';
-    const subtitle = personal ? v.track || v.tags || '' : groups[v.group];
+    const subtitle = personal ? v.track || v.tags || '' : ratio(v) || groups[v.group];
     const tooltip = [v.name, subtitle, personal ? '' : v.id].filter(Boolean).join(' · ');
     const starLabel = lab('Favorite', 'Избранное');
     const action = lab('Move to archive', 'Убрать в архив') + ' · ' + v.name;
@@ -98,9 +107,11 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     $('#waveCount').textContent = visible.length + ' / ' + (mode === 'factory' ? presets.length : total);
     $('#waveCaption').textContent = archived
       ? lab('Archive', 'Архив')
-      : file
-        ? lab('In file', 'В файле')
-        : lab('Presets', 'Пресеты');
+      : mode === 'agent'
+        ? lab('Agent takes', 'Варианты MCP')
+        : file
+          ? lab('In file', 'В файле')
+          : lab('Presets', 'Пресеты');
     const empty = mode === 'mine' && !find.value.trim();
     const message =
       archived && empty
@@ -116,6 +127,11 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     list.innerHTML =
       visible.map(entry).join('') ||
       `<p>${message}</p>${empty ? '' : `<button id="waveResetSearch" class="action">${lab('Show all', 'Показать все')}</button>`}`;
+    if (mode === 'agent' && visible.length)
+      list.insertAdjacentHTML(
+        'beforeend',
+        `<p>${lab('Play a few keys. Save a copy to keep your edits. Accept the submitted sound in MCP.', 'Сыграйте на клавишах. Свои правки можно сохранить в копии. Принять исходный вариант можно в MCP.')}</p>`,
+      );
     if (mode === 'mine' && visible.length < total)
       list.insertAdjacentHTML('beforeend', `<button id="waveMore">${lab('Show more', 'Ещё')}</button>`);
     $('#wavePrev').disabled = $('#waveNext').disabled = archived || !visible.length;
@@ -155,13 +171,17 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     }
     const terms = find.value.trim().toLowerCase().split(/\s+/);
     const isFactory = mode === 'factory';
-    visible = (isFactory ? presets : source).filter((v) => {
+    const sounds = isFactory ? presets : mode === 'agent' ? proposals : source;
+    visible = sounds.filter((v) => {
       if (isFactory && ((group.value && group.value !== v.group) || (favoritesOnly && !stars.has(v.id))))
         return false;
       const keywords = [
         v.name,
+        v.take,
         v.group,
         groups[v.group],
+        ratio(v),
+        waveIntervalName(ratio(v)),
         v.track,
         ...['a', 'b'].flatMap((k) => [shapes[v.patch[k]] ?? 'WAV', drawNames[v.patch[k]]]),
       ]
@@ -181,9 +201,12 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     mode = tab;
     const builtIn = tab === 'factory';
     factory.setAttribute('aria-pressed', String(builtIn));
-    mine.setAttribute('aria-pressed', String(!builtIn));
+    mine.setAttribute('aria-pressed', String(tab === 'mine' || tab === 'file'));
+    agent?.setAttribute('aria-pressed', String(tab === 'agent'));
+    if (tab === 'agent') total = proposals.length;
+    if (tab === 'file') total = source.length;
     $('#waveFilters').hidden = !builtIn;
-    $('#wavePersonalTools').hidden = builtIn;
+    $('#wavePersonalTools').hidden = builtIn || tab === 'agent';
     open.textContent =
       tab === 'file' || archived ? lab('Back to sounds', 'К звукам') : lab('Open .lada…', 'Открыть .lada…');
     find.value = '';
@@ -244,6 +267,7 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     favoritesOnly = !favoritesOnly;
     search();
   };
+  if (agent) agent.onclick = () => switchTo('agent');
   factory.onclick = () => switchTo('factory');
   mine.onclick = () => switchTo('mine');
   vault.onclick = () => switchTo('mine', !archived);
@@ -353,6 +377,7 @@ function waveLibrary({ rev, data }, groups, drawNames, stars, currentEdit, selec
     clearTimeout(delay);
   });
   return {
+    start: () => switchTo(proposals ? 'agent' : 'factory'),
     search,
     highlight,
     favorite,

@@ -95,7 +95,9 @@ pub fn html() -> String {
                 include_str!("../ui/studio.js"),
                 include_str!("../ui/wave-desk.js"),
                 include_str!("../ui/wave-keys.js"),
+                include_str!("../ui/wave-interval.js"),
                 include_str!("../ui/wave-library.js"),
+                include_str!("../ui/wave-review.js"),
                 include_str!("../ui/wave.js"),
                 include_str!("../ui/channel-fx.js"),
                 include_str!("../ui/rack.js"),
@@ -542,7 +544,7 @@ impl Desktop {
             "rackList" | "rackPlan" | "rackConnect" | "rackResume" | "rackRemove" | "rackStore"
             | "rackShow" | "rackInfo" | "rackCopy" => self.rack_action(method, a),
             "waveList" => Ok(
-                json!({"presets":crate::wave::catalog(),"shapes":crate::wave::SHAPES,"init":crate::wave::Patch::default(),"strip":crate::effects::Strip::default()}),
+                json!({"presets":crate::wave::catalog(),"intervals":crate::wave::intervals(),"shapes":crate::wave::SHAPES,"init":crate::wave::Patch::default(),"strip":crate::effects::Strip::default()}),
             ),
             "eqCurve" => {
                 let fx: crate::effects::Strip = parse(&a["settings"])?;
@@ -563,7 +565,9 @@ impl Desktop {
                     Ok(json!(patch.waveforms()))
                 }
             }
-            "waveKey" | "waveKeyUp" | "waveQuiet" => self.wave_key(method, a, out.bpm()),
+            "waveKey" | "waveKeyUp" | "waveQuiet" | "waveSweep" | "waveGlides" => {
+                self.wave_key(method, a, out.bpm())
+            }
             "hearSound" => self.hear_sound(a, out),
             "duplexStart" => {
                 self.duplex
@@ -1577,6 +1581,15 @@ impl Desktop {
                 self.player.silence()?;
                 self.seek = 0;
                 self.changed(d)
+            }
+            "waveReview" => {
+                self.doc.check(rev()?)?;
+                takes::wave_sounds(
+                    w,
+                    self.doc.revision,
+                    a["id"].as_str().unwrap_or(""),
+                    parse(&a["index"])?,
+                )
             }
             "reviewMap" => {
                 use base64::{Engine, engine::general_purpose::STANDARD};

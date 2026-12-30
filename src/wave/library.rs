@@ -1,5 +1,5 @@
-//! Forty-eight instrument designs, each voiced four ways. Presets embed a
-//! complete Patch, so a saved score never depends on a bank revision.
+//! The original 48 × 4 sounds keep their IDs. New banks append to the list.
+//! Each score embeds a complete patch and needs no matching bank revision.
 use super::{Patch, Result};
 use serde::Serialize;
 
@@ -13,7 +13,7 @@ pub struct Item {
 const GROUPS: [&str; 8] = [
     "keys", "bass", "lead", "pad", "pluck", "bell", "motion", "air",
 ];
-pub const COUNT: u16 = 192;
+pub const COUNT: u16 = TRIM.len() as u16 + super::intervals::COUNT;
 #[derive(Clone, Copy)]
 struct Design {
     name: &'static str,
@@ -113,6 +113,9 @@ const TRIM:[f32;192]=[
 pub fn preset(id: u16) -> Result<Item> {
     if !(1..=COUNT).contains(&id) {
         return Err("Нет такого пресета Lada Wave".into());
+    }
+    if id as usize > TRIM.len() {
+        return Ok(super::intervals::preset(id, id as usize - TRIM.len() - 1));
     }
     let i = (id as usize - 1) % BANK.len();
     let group = GROUPS[i / 6];

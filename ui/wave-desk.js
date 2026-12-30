@@ -105,7 +105,7 @@ function waveEnvelope(el, patch, refresh, update) {
     drag.y = e.clientY;
     patch[drag.k] = Number((Math.round(drag.v / n.step) * n.step).toFixed(1));
     refresh(drag.k);
-    el.paintEnvelope();
+    update(drag.k, false);
   };
   el.onpointercancel =
     el.onlostpointercapture =
@@ -117,6 +117,7 @@ function waveEnvelope(el, patch, refresh, update) {
         if (e.type === 'pointercancel') {
           patch[k] = initial;
           refresh(k);
+          update(k, false);
         }
         el.paintEnvelope();
         if (patch[k] !== initial) update(k);
@@ -286,34 +287,223 @@ function waveScrub(el, input) {
   };
 }
 
-// A Wave edit is a single project revision. Browsing, Init, WAV import and
-// complete gestures are reversible inside that revision, including the name.
-function waveHistory(read, restore) {
+// The first jump to take 2 copies the current sound, including its tables.
+// Subsequent browsing, undo and redo are independent until the panel closes.
+function waveHistory(read, restore, reviewing) {
   const undo = $('#waveUndo'),
-    redo = $('#waveRedo');
-  const states = [];
-  let pos = -1;
+    redo = $('#waveRedo'),
+    picks = $$('#waveTakes button');
+  const takes = [{ states: [], pos: -1 }, null];
+  let selected = 0;
   function refresh() {
+    const { states, pos } = takes[selected];
     undo.disabled = pos < 1;
     redo.disabled = pos === states.length - 1;
+    picks.forEach((b, i) => {
+      const t = takes[i];
+      const label = lab('Take ', 'Вариант ') + (i + 1);
+      const note = t
+        ? label + ' · ' + (t.name || 'Lada Wave')
+        : lab(
+            'Copy take 1 to take 2 and edit it separately',
+            'Скопировать первый вариант и править второй отдельно',
+          );
+      b.setAttribute('aria-pressed', String(i === selected));
+      b.setAttribute('aria-label', note);
+      b.classList.toggle('empty', !t);
+      b.title = note + ' · ' + (i + 1);
+    });
+    if (!reviewing)
+      $('#labApply').title = lab(
+        'Use take ' + (selected + 1) + '. Save the other sound first to keep both.',
+        'Применить вариант ' +
+          (selected + 1) +
+          '. Чтобы оставить оба, сначала сохраните другой вариант отдельно.',
+      );
   }
   function save() {
-    const next = JSON.stringify(read());
-    if (next === states[pos]) return;
-    states.splice(pos + 1, states.length, next);
-    if (states.length > 65) states.shift();
-    pos = states.length - 1;
+    const value = read(),
+      next = JSON.stringify(value);
+    const t = takes[selected];
+    if (next === t.states[t.pos]) return;
+    t.name = value.name;
+    t.states.splice(t.pos + 1, t.states.length, next);
+    if (t.states.length > 65) t.states.shift();
+    t.pos = t.states.length - 1;
     refresh();
   }
   function move(delta) {
-    const target = pos + delta;
-    if (!states[target]) return;
-    pos = target;
-    restore(JSON.parse(states[pos]));
+    const t = takes[selected],
+      target = t.pos + delta;
+    if (!t.states[target]) return;
+    t.pos = target;
+    const value = JSON.parse(t.states[t.pos]);
+    t.name = value.name;
+    restore(value);
     refresh();
   }
+  function pick(index) {
+    if (index === selected) return;
+    save();
+    const t = takes[selected];
+    takes[index] ??= { states: [t.states[t.pos]], pos: 0, name: t.name };
+    selected = index;
+    move(0);
+  }
+  picks.forEach((b, i) => (b.onclick = () => pick(i)));
   undo.onclick = () => move(-1);
   redo.onclick = () => move(1);
   refresh();
-  return save;
+  return { save, pick };
+}
+
+// Base response of voice.rs::Filter at the 48 kHz reference rate. The
+// state-variable filter runs twice per sample. Its integrators use tan(w/2).
+// The graph excludes the pitch, velocity, envelope and LFO offsets per note.
+function waveFilterGain({ filter, cutoff, res }, hz) {
+  if (filter === 4) return 1;
+  const k = 1.48 - (1.29 * res) / 100;
+  const x = Math.tan((Math.PI * hz) / 96000) / Math.tan((Math.PI * cutoff) / 96000);
+  const a = 1 - x * x;
+  const numerator = filter === 0 ? 1 : filter === 1 ? x * x : filter === 2 ? x : Math.abs(a);
+  return numerator / Math.hypot(a, k * x);
+}
+
+function waveFilter(el, patch, refresh, update) {
+  const off = patch.filter === 4;
+  const label = off
+    ? lab('Filter off', 'Фильтр выключен')
+    : lab(
+        'Base response at 48 kHz · Drag sideways for cutoff and vertically for resonance · Shift for fine adjustment',
+        'Базовая АЧХ при 48 кГц · Влево и вправо — частота, вверх и вниз — резонанс · Shift для точной настройки',
+      );
+  el.title = label;
+  el.setAttribute('aria-label', label);
+  el.setAttribute('aria-disabled', String(off));
+  const span = Math.log(20000 / 30),
+    position = (hz) => Math.log(hz / 30) / span,
+    frequency = (x) => 30 * Math.exp(span * x);
+  let drag;
+  el.paintFilter = () => {
+    const canvas = studioCanvas(el);
+    if (!canvas) return;
+    const { w, h, c } = canvas;
+    const y = (gain) => h * clamp((20 - 20 * Math.log10(gain)) / 54, 0, 1);
+    const x = (freq) => 6 + (w - 12) * position(freq);
+    const cx = x(patch.cutoff);
+    c.fillStyle = '#14171c';
+    c.fillRect(0, 0, w, h);
+    c.textAlign = 'center';
+    c.font = '10px Menlo, monospace';
+    for (const freq of [100, 1000, 10000]) {
+      const col = x(freq);
+      studioPath(
+        c,
+        [
+          [col, 0],
+          [col, h],
+        ],
+        '#30353f',
+        1,
+      );
+      if (h >= 46 && Math.abs(col - cx) > 18) {
+        c.fillStyle = '#9fa9ba';
+        c.fillText(freq < 1000 ? '100' : freq / 1000 + 'k', col, h - 5);
+      }
+    }
+    const zero = y(1);
+    studioPath(
+      c,
+      [
+        [0, zero],
+        [w, zero],
+      ],
+      '#565e6a',
+      1,
+    );
+    if (off) {
+      c.fillStyle = '#b7c1d1';
+      c.font = '12px system-ui, sans-serif';
+      c.fillText(label, w / 2, zero + 15);
+      return;
+    }
+    // Always include the exact center of a notch, even between pixels.
+    const point = (hz) => [x(hz), y(waveFilterGain(patch, hz))];
+    const curve = [];
+    for (let i = 0; i <= w - 12; i++) {
+      if (i === Math.ceil(cx - 6)) curve.push(point(patch.cutoff));
+      curve.push(point(frequency(i / (w - 12))));
+    }
+    studioPath(c, curve, '#96bfff', 1.8);
+    c.lineTo(w - 6, h);
+    c.lineTo(6, h);
+    c.closePath();
+    c.fillStyle = '#96bfff19';
+    c.fill();
+    // A notch has zero transfer at its center. Keep the handle on the
+    // damping reference used by the other three modes.
+    const cy = y(1 / (1.48 - (1.29 * patch.res) / 100));
+    studioPath(
+      c,
+      [
+        [cx, 0],
+        [cx, h],
+      ],
+      '#96bfffa8',
+      1,
+    );
+    c.beginPath();
+    c.arc(cx, clamp(cy, 5, h - 5), 4.5, 0, 2 * Math.PI);
+    c.fillStyle = drag ? '#ffffff' : '#96bfff';
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = '#10213b';
+    c.stroke();
+  };
+  el.paintFilter();
+  if (off) return;
+  function set(cutoff, res) {
+    if (patch.cutoff === cutoff && patch.res === res) return;
+    patch.cutoff = cutoff;
+    patch.res = res;
+    refresh('cutoff');
+    refresh('res');
+    update('cutoff', false);
+  }
+  el.onpointerdown = (e) => {
+    if (e.button || drag) return;
+    el.setPointerCapture(e.pointerId);
+    const { cutoff, res } = patch;
+    const x = e.clientX - el.getBoundingClientRect().left - 6;
+    const width = el.clientWidth - 12;
+    const aim =
+      e.shiftKey || Math.abs(x - width * position(cutoff)) < 9 ? position(cutoff) : clamp(x / width, 0, 1);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cutoff, res, aim, amount: res };
+    set(Math.round(frequency(aim)), res);
+    el.paintFilter();
+  };
+  el.onpointermove = (e) => {
+    if (e.pointerId !== drag?.id) return;
+    const speed = e.shiftKey ? 0.1 : 1;
+    drag.aim = clamp(drag.aim + (speed * (e.clientX - drag.x)) / (el.clientWidth - 12), 0, 1);
+    drag.amount = clamp(
+      drag.amount + (speed * (drag.y - e.clientY) * 100) / Math.max(100, el.clientHeight),
+      0,
+      100,
+    );
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    set(Math.round(frequency(drag.aim)), Math.round(drag.amount * 10) / 10);
+  };
+  el.onpointerup =
+    el.onpointercancel =
+    el.onlostpointercapture =
+      (e) => {
+        if (e.pointerId !== drag?.id) return;
+        const { cutoff, res } = drag;
+        drag = null;
+        if (e.type === 'pointercancel') set(cutoff, res);
+        else if (patch.cutoff !== cutoff || patch.res !== res) update('cutoff');
+        el.paintFilter();
+      };
 }

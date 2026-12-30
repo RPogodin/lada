@@ -39,6 +39,9 @@ pub struct Summary {
     pub temperament: Option<crate::temperament::Temperament>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wav: Option<serde_json::Value>,
+    /// Present only when this entire take is one Wave source change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wave_track: Option<u32>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -246,6 +249,7 @@ pub(crate) fn propose_if(w: &Workspace, a: Propose, require_open: bool) -> Resul
             tracks: p.tracks.len(),
             edo: p.edo,
             temperament: p.temperament,
+            wave_track: wave_only(&d.project, &p),
             wav,
         });
         projects.push(p);
@@ -265,6 +269,67 @@ pub(crate) fn propose_if(w: &Workspace, a: Propose, require_open: bool) -> Resul
     cleanup(w, &old);
     Ok(r)
 }
+// A proposal can include arbitrary score edits. Offer the instrument view
+// only if replaying one Wave change reproduces the *entire* candidate.
+fn wave_only(base: &Project, candidate: &Project) -> Option<u32> {
+    let mut changed = candidate
+        .tracks
+        .iter()
+        .zip(&base.tracks)
+        .filter_map(|(a, b)| (a != b).then_some(a));
+    let t = changed.next()?;
+    if changed.next().is_some() || t.wave.is_none() {
+        return None;
+    }
+    let mut next = base.clone();
+    crate::wave::Change {
+        track: t.id,
+        preset: None,
+        name: t.patch_name.clone(),
+        patch: t.wave.clone(),
+    }
+    .apply(&mut next)
+    .ok()?;
+    (&next == candidate).then_some(t.id)
+}
+
+/// Read-only keyboard audition. Return the patch data, never whole project
+/// state, notes or external instruments. Recheck the stored take on read.
+pub(crate) fn wave_sounds(
+    w: &Workspace,
+    revision: u64,
+    id: &str,
+    index: usize,
+) -> Result<serde_json::Value> {
+    let _guard = w.review_lock()?;
+    let r = read(w)?;
+    if r.id != id || r.status != "proposed" || r.revision != revision {
+        return Err("Нет ожидающих вариантов".into());
+    }
+    let d = w.read()?;
+    d.check(revision)?;
+    let track = r
+        .takes
+        .get(index)
+        .and_then(|t| t.wave_track)
+        .ok_or("Нет такого варианта")?;
+    let mut sounds = Vec::new();
+    for (i, take) in r.takes.iter().enumerate() {
+        if take.wave_track != Some(track) {
+            continue;
+        }
+        let p = workspace::load_project(&w.root.join(name(id, i)?))?;
+        if wave_only(&d.project, &p) != Some(track) {
+            return Err("Запрос изменился".into());
+        }
+        let t = p.track(track)?;
+        sounds.push(serde_json::json!({"id":format!("take-{i}"), "index":i,
+            "take":take.name,"name":t.patch_name,"patch":t.wave}));
+    }
+    w.read()?.check(revision)?;
+    Ok(serde_json::json!({"track": track,"sounds":sounds}))
+}
+
 pub fn take(w: &Workspace, id: &str, index: Option<usize>) -> Result<(Project, u32, u32)> {
     let r = read(w)?;
     if r.id != id || r.status != "proposed" {
@@ -315,6 +380,76 @@ pub fn decide(w: &Workspace, a: Decision) -> Result<()> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn wave_review_exposes_only_single_sound_takes_for_one_track() {
+        let w = Workspace::open(std::env::temp_dir().join(workspace::unique())).unwrap();
+        let base = w.read().unwrap();
+        let proposed = propose(
+            &w,
+            serde_json::from_value(json!({"revision":1,"review_id":"",
+            "takes":[
+                {"name":"A","description":"1","edits":[{"op":"wave","track":1,"preset":193}]},
+                {"name":"B","description":"2","edits":[{"op":"wave","track":1,"preset":197}]},
+                {"name":"C","description":"3","edits":[{"op":"wave","track":2,"preset":8}]},
+                {"name":"D","description":"4","edits":[{"op":"wave","track":1,"preset":8},
+                    {"op":"settings","bpm":93}]}]}))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            proposed
+                .takes
+                .iter()
+                .map(|t| t.wave_track)
+                .collect::<Vec<_>>(),
+            [Some(1), Some(1), Some(2), None]
+        );
+        let id = &proposed.id;
+        let bank = wave_sounds(&w, 1, id, 1).unwrap();
+        assert_eq!(bank["track"], 1);
+        assert_eq!(bank["sounds"].as_array().unwrap().len(), 2);
+        assert_eq!(bank["sounds"][0]["patch"]["snap_b"], true);
+        assert_eq!(bank["sounds"][1]["name"], "Half Moon");
+        assert_eq!(
+            wave_sounds(&w, 1, id, 2).unwrap()["sounds"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(wave_sounds(&w, 1, id, 3).is_err());
+        assert!(wave_sounds(&w, 2, id, 0).is_err());
+        assert!(wave_sounds(&w, 1, "other", 0).is_err());
+        assert_eq!(w.read().unwrap().project, base.project);
+        // A stored summary alone cannot turn a changed score into a Wave audition.
+        let mut mixed = proposed.clone();
+        mixed.takes[3].wave_track = Some(2);
+        store(&w, &mixed).unwrap();
+        assert!(wave_sounds(&w, 1, id, 3).is_err());
+        store(&w, &proposed).unwrap();
+        decide(
+            &w,
+            Decision {
+                revision: 1,
+                id: id.clone(),
+                accepted: Some(1),
+                feedback: String::new(),
+            },
+        )
+        .unwrap();
+        assert!(wave_sounds(&w, 1, id, 1).is_err());
+        assert_eq!(
+            w.read()
+                .unwrap()
+                .project
+                .track(1)
+                .unwrap()
+                .patch_name
+                .as_deref(),
+            Some("Half Moon")
+        );
+        fs::remove_dir_all(&w.root).unwrap();
+    }
     #[test]
     fn takes_protect_session() {
         let w = Workspace::open(std::env::temp_dir().join(workspace::unique())).unwrap();

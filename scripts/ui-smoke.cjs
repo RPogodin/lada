@@ -3301,6 +3301,7 @@ async function run() {
     expectedError = 'rackList · Откройте Lada.app или Lada Roll с поддержкой VST3';
     await require('./qa-studio.cjs')(page);
     assert.equal(expectedError, null);
+    await require('./qa-wave-review.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
     await require('./qa-continuum.cjs')(page, callLive);
     assert.deepEqual(errors, []);
     console.log(

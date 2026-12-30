@@ -24,7 +24,7 @@ module.exports = async function waveGestures(page) {
     [1366, 840],
   ]) {
     await page.setViewportSize({ width, height });
-    for (const i of [1, 2, 3, 4, 0]) {
+    for (const i of [1, 2, 3, 4, 5, 0]) {
       await tab(i);
       const overflow = await page.evaluate(() => {
         const issues = [];
@@ -42,11 +42,38 @@ module.exports = async function waveGestures(page) {
         }
         return issues;
       });
+      if (i === 1) {
+        const clear = await page.evaluate(() =>
+          [
+            ['#waveEnv', '#lab_attack'],
+            ['#waveFilter', '#wave_filter'],
+          ].every(([graph, row]) => {
+            const box = $(graph).getBoundingClientRect();
+            return box.height >= 35 && box.bottom <= $(row).getBoundingClientRect().top + 1;
+          }),
+        );
+        assert(clear, width + '×' + height + ' graphs must clear the controls');
+      }
       assert.deepEqual(overflow, [], width + '×' + height + ' page ' + i + ' ' + JSON.stringify(overflow));
     }
   }
   await page.setViewportSize(size);
   await tab(1);
+  const cutoff = await number('cutoff'),
+    res = await number('res');
+  await draw('#waveFilter', 18, -14);
+  assert.notEqual(await number('cutoff'), cutoff);
+  assert(Math.abs((await number('res')) - res - 14) < 0.2);
+  await page.click('#waveUndo');
+  assert.equal(await number('cutoff'), cutoff);
+  assert.equal(await number('res'), res);
+  await page.selectOption('#wave_filter', '4');
+  assert.equal(await page.getAttribute('#waveFilter', 'aria-disabled'), 'true');
+  await draw('#waveFilter', -22, 24);
+  assert.equal(await number('cutoff'), cutoff);
+  assert.equal(await number('res'), res);
+  await page.click('#waveUndo');
+  assert.equal(await page.getAttribute('#waveFilter', 'aria-disabled'), 'false');
   const old = await number('sustain');
   const env = await page.locator('#waveEnv').boundingBox();
   const attack = await number('attack'),
@@ -97,6 +124,7 @@ module.exports = async function waveGestures(page) {
   await page.waitForTimeout(450);
   await require('./qa-wave-keys.cjs')(page);
   await require('./qa-wave-library.cjs')(page);
+  await require('./qa-wave-interval.cjs')(page);
   await page.fill('#waveFind', 'carbon 808');
   await page.locator('#waveFind').press('Enter');
   await page.click('[data-star="8"]');
@@ -106,7 +134,7 @@ module.exports = async function waveGestures(page) {
   assert.deepEqual(await page.evaluate(() => rpc('waveFavorites')), [8]);
   await page.click('[data-star="8"]');
   await page.click('#waveResetSearch');
-  assert.equal(await page.locator('#waveResults [data-voice]').count(), 192);
+  assert.equal(await page.locator('#waveResults [data-voice]').count(), 208);
   await page.click('#closeDialog');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await page.evaluate(() => revision), initial);
@@ -127,6 +155,6 @@ module.exports = async function waveGestures(page) {
   await page.click('#waveOpen');
   await page.waitForSelector('#waveDesk');
   console.log(
-    'Wave • five pages at three sizes, dial precision, morph, local history, stars and both Wave MCP modes',
+    'Wave • six pages at three sizes, dial precision, morph, local history, stars and both Wave MCP modes',
   );
 };

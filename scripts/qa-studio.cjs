@@ -22,14 +22,24 @@ module.exports = async function checkStudio(page, shot) {
   await page.waitForFunction(
     () => $('#shape_a').width > 20 && $('#shape_a').getContext('2d').getImageData(1, 1, 1, 1).data[3],
   );
+  await page.uncheck('#labAuto');
+  await page.selectOption('#waveGroup', 'interval');
+  await page.click('[data-voice="193"]');
+  await page.click('#waveTune');
   await page.click('#waveHold');
-  for (const key of ['m', 'w', 'z']) await page.keyboard.press(key);
+  await page.keyboard.press('z');
+  await page.check('#labAuto');
   await page.mouse.move(0, 0);
+  await page.waitForFunction(() => $('#waveRatio').value === '3:2' && $('#waveName').value === 'Twin Pines');
   await shot('wave');
   await page.click('#waveHold');
+  await page.uncheck('#labAuto');
+  await page.click('#waveTabs [data-tab="0"]');
+  await page.selectOption('#waveGroup', '');
+  await page.click('[data-voice="1"]');
   await require('./qa-wave.cjs')(page);
   await page.uncheck('#labAuto');
-  assert.equal(await page.locator('#waveResults [data-voice]').count(), 192);
+  assert.equal(await page.locator('#waveResults [data-voice]').count(), 208);
   await page.selectOption('#waveGroup', 'bass');
   assert.equal(await page.locator('#waveResults [data-voice]').count(), 24);
   await page.fill('#waveFind', 'carbon');
@@ -171,7 +181,7 @@ module.exports = async function checkStudio(page, shot) {
   });
   assert.deepEqual(await page.evaluate(() => p.tracks.map((t) => !!t.wave)), [true, true]);
   console.log(
-    'Wave • 192 presets, harmonic drawing, WAV import, fractional tuning, dry-run A/B, three FX scopes and undo',
+    'Wave • 208 presets, harmonic drawing, WAV import, fractional tuning, dry-run A/B, three FX scopes and undo',
   );
 };
 module.exports.table = (dir) => {

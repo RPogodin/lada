@@ -1,9 +1,27 @@
+// A restored optional field can appear at the end of the object instead
+// of in Rust's declaration order. Ignore that order and compare values.
+function waveSamePatch(a, b) {
+  if (!a || !b || Object.keys(a).length !== Object.keys(b).length) return false;
+  return Object.keys(a).every(
+    (k) =>
+      a[k] === b[k] ||
+      (Array.isArray(a[k]) &&
+        Array.isArray(b[k]) &&
+        a[k].length === b[k].length &&
+        a[k].every((v, i) => v === b[k][i])),
+  );
+}
+
 // Lada Wave. A single draft is committed when Apply is pressed.
 async function wavePanel() {
-  const ctx = await studioContext(),
-    { data, t } = ctx,
+  return waveEditor(await studioContext());
+}
+
+async function waveEditor(ctx) {
+  const { data, t } = ctx,
     { presets, shapes, init } = data;
   const groups = {
+    interval: lab('Intervals', 'Интервалы'),
     keys: lab('Keys', 'Клавиши'),
     bass: lab('Bass', 'Бас'),
     lead: lab('Leads', 'Лиды'),
@@ -19,9 +37,11 @@ async function wavePanel() {
     'LFO',
     lab('Harmonics / WAV', 'Гармоники / WAV'),
     lab('Pitch & space', 'Строй и объём'),
+    lab('Interval', 'Интервал'),
   ];
   const stars = new Set(await rpc('waveFavorites'));
-  if (revision !== ctx.rev || current().id !== t.id) return studioStale();
+  if (revision !== ctx.rev || (!ctx.proposals && current().id !== t.id)) return studioStale();
+  if (ctx.proposals && (!dialog.open || !$('#agentBody'))) return;
   const button = (id, glyph, hint) =>
     `<button type="button" class="icon" id="${id}" aria-label="${hint}" title="${hint}">${icon(glyph, 16)}</button>`;
   const drawNames = [
@@ -55,13 +75,18 @@ async function wavePanel() {
     'Lada Wave  ·  ' + t.name,
     `<div id="waveDesk" class="studio" tabindex="-1">
     <div class="waveTools">
+      <div id="waveTakes" role="group" aria-label="${lab('Compare two draft sounds', 'Сравнить два черновика звука')}">
+        <span>${lab('Compare', 'Сравнить')}</span>
+        <button type="button" aria-keyshortcuts="1">1</button>
+        <button type="button" aria-keyshortcuts="2">2</button>
+      </div>
       ${button('waveUndo', 'undo', lab('Undo sound edit · ⌘Z', 'Отменить правку · ⌘Z'))}
       ${button('waveRedo', 'redo', lab('Redo sound edit · ⇧⌘Z', 'Вернуть правку · ⇧⌘Z'))}
       ${waveSaveControls()}
       <button id="waveInit" title="${lab('Start from a sine wave', 'Начать с синуса')}">${lab('Init', 'Сброс')}</button>
     </div>
     <div class="waveBody"><section class="waveBank" aria-label="${lab('Sound library', 'Библиотека звуков')}">
-      ${waveLibraryTabs()}
+      ${waveLibraryTabs(ctx.proposals)}
       <div class="waveLookup">${icon('search', 16)}
         <input id="waveFind" type="search" autocomplete="off" spellcheck="false" aria-label="${lab('Search presets', 'Поиск пресетов')}" placeholder="${lab('Search sounds', 'Поиск звука')}">
       </div>
@@ -125,18 +150,41 @@ async function wavePanel() {
     () => keyboard.step() ?? initialPitch(),
     () => keyboard.quiet(),
   );
-  const save = waveHistory(
+  if (ctx.proposals) {
+    const back = $('#labApply');
+    back.textContent = lab('Back to MCP', 'Назад к MCP');
+    back.onclick = close;
+    back.title = lab(
+      'Save a copy first to keep personal adjustments',
+      'Сохраните копию, чтобы оставить свои правки',
+    );
+    whenPanelCloses(() => {
+      if (!dialog.open && root.isConnected) ctx.back().catch(fail);
+    });
+  }
+  const { save, pick } = waveHistory(
     () => ({ id: voice.id, name: name.value, patch }),
     (snapshot) => loadVoice(snapshot, true, true),
+    !!ctx.proposals,
   );
-  const keyboard = waveKeys(ctx, ses, initialPitch, () => patch);
+  let updateInterval;
+  const keyboard = waveKeys(
+    ctx,
+    ses,
+    initialPitch,
+    () => patch,
+    (key, fine) => updateInterval?.(key, fine),
+  );
   const colors = ['#86edc1', '#96bfff'];
   function graphs() {
     if (!root.isConnected) return;
     for (const [i, k] of ['a', 'b'].entries()) {
       waveStack($('#shape_' + k), graph[i], patch['morph_' + k] / 100, colors[i]);
     }
-    if (tab === 1) envelope();
+    if (tab === 1) {
+      envelope();
+      $('#waveFilter')?.paintFilter?.();
+    }
     if (tab === 2) drawLfo();
     if (tab === 3) drawSpectrum();
   }
@@ -167,7 +215,7 @@ async function wavePanel() {
     }
   }
   function mark() {
-    const modified = name.value !== voice.name || JSON.stringify(voice.patch) !== JSON.stringify(patch);
+    const modified = name.value !== voice.name || !waveSamePatch(voice.patch, patch);
     name.classList.toggle('modified', modified);
   }
   name.onchange = () => {
@@ -184,11 +232,15 @@ async function wavePanel() {
     library.cancel();
     if (['a', 'b', 'to_a', 'to_b', 'draw'].includes(key)) refreshPlots();
     if (key === 'morph_a' || key === 'morph_b') graphs();
-    if (tab === 1) envelope();
+    if (tab === 1) {
+      if (key === 'cutoff' || key === 'res') $('#waveFilter')?.paintFilter?.();
+      else envelope();
+    }
+    const playing = keyboard.sweep(key);
     if (done) {
       mark();
       save();
-      keyboard.audition();
+      if (!playing) keyboard.audition();
     }
   }
   function shape(k, v) {
@@ -423,12 +475,32 @@ async function wavePanel() {
     };
     drawLfo();
   }
+  let keepInterval = false;
+  function showPin() {
+    const button = $('#wavePin');
+    if (button) button.setAttribute('aria-pressed', String(keepInterval));
+    const label = $('#waveTabs [data-tab="5"]');
+    label.innerHTML = titles[5] + (keepInterval ? icon('pin', 13) : '');
+    label.title = keepInterval
+      ? lab('B tuning stays while browsing factory sounds', 'Строй B закреплён при смене заводских пресетов')
+      : titles[5];
+  }
   function page(i) {
     tab = i;
     $('#wavePage').dataset.page = i;
     $('#wavePage').scrollTop = 0;
     $$('#waveTabs button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.tab === i)));
+    updateInterval = null;
     if (i === 3) return spectrum();
+    if (i === 5) {
+      updateInterval = waveInterval(patch, data, change);
+      $('#wavePin').onclick = () => {
+        keepInterval = !keepInterval;
+        showPin();
+      };
+      showPin();
+      return keyboard.show();
+    }
     const isEnv = i === 1,
       isLfo = i === 2,
       isSpace = i === 4;
@@ -455,7 +527,7 @@ async function wavePanel() {
     $('#wavePage').innerHTML = `<div class="labColumns"><div>
       ${
         isEnv
-          ? '<canvas id="waveEnv"></canvas>'
+          ? '<div class="waveScope"><canvas id="waveEnv"></canvas></div>'
           : isLfo
             ? menu('lfo', lab('Shape', 'Форма'), patterns) +
               `<canvas id="waveCycle" title="${lab('Drag to draw one LFO cycle', 'Нарисуйте один период LFO')}"></canvas>` +
@@ -465,7 +537,8 @@ async function wavePanel() {
       <div id="waveLeft"></div></div><div>
       ${
         isEnv
-          ? menu('filter', lab('Filter', 'Фильтр'), filterNames)
+          ? '<div class="waveScope"><canvas id="waveFilter"></canvas></div>' +
+            menu('filter', lab('Filter', 'Фильтр'), filterNames)
           : isSpace
             ? menu('division', lab('Echo time', 'Время эха'), [
                 '1/16',
@@ -484,7 +557,14 @@ async function wavePanel() {
       [
         [
           ['mix', lab('B blend', 'Доля B')],
-          ['tune', lab('B tuning', 'Строй B'), -2400, 2400, 0.01, '¢'],
+          [
+            'tune',
+            patch.snap_b ? lab('B target', 'Цель B') : lab('B tuning', 'Строй B'),
+            -2400,
+            2400,
+            0.01,
+            '¢',
+          ],
           ['fm', 'FM  B → A'],
           ['sub', lab('Sub', 'Суббас')],
           ['noise', lab('Noise', 'Шум')],
@@ -503,12 +583,12 @@ async function wavePanel() {
           ['decay', lab('Decay', 'Спад'), 5, 8000, 1, ms, true],
           ['sustain', lab('Sustain', 'Уровень')],
           ['release', lab('Release', 'Отпускание'), 5, 3000, 1, ms, true],
-          ['vel', lab('Velocity', 'Сила удара'), 0, 5, 0.01, oct],
+          ['key', lab('Key → filter', 'Тон → фильтр')],
+          ['vel', lab('Vel → filter', 'Удар → фильтр'), 0, 5, 0.01, oct],
         ],
         [
           ['cutoff', lab('Cutoff', 'Частота'), 30, 20000, 1, hz, true],
           ['res', lab('Resonance', 'Резонанс')],
-          ['key', lab('Key track', 'По высоте')],
           ['sweep', lab('Envelope', 'Огибающая'), -8, 8, 0.01, oct],
           ['rise', lab('Rise', 'Подъём'), 0, 4000, 1, ms, true],
           ['fall', lab('Fall', 'Спад'), 5, 8000, 1, ms, true],
@@ -543,7 +623,7 @@ async function wavePanel() {
     ];
     const render = i === 0 ? waveKnobs : studioSliders;
     const updateLeft = render('#waveLeft', cols[i][0], patch, init, change);
-    render('#waveRight', cols[i][1], patch, init, change);
+    const updateRight = render('#waveRight', cols[i][1], patch, init, change);
     for (const k of isLfo ? ['sync', 'lfo'] : isEnv ? ['filter'] : isSpace ? ['division'] : []) {
       $('#wave_' + k).onchange = (e) => {
         patch[k] = +e.target.value;
@@ -555,12 +635,41 @@ async function wavePanel() {
       $('#lab_speed').disabled = $('#val_speed').disabled = patch.sync > 0;
       bindLfo();
     }
-    if (isEnv) waveEnvelope($('#waveEnv'), patch, updateLeft, change);
+    if (i === 0) {
+      const label = $('.waveDials label[for="lab_tune"]');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'waveTune';
+      button.title = lab(
+        'Compare fixed ratios with this tuning',
+        'Сравнить чистые интервалы со строем проекта',
+      );
+      button.innerHTML = label.textContent + icon('right', 13);
+      button.onclick = () => {
+        page(5);
+        $(patch.snap_b ? '#waveSnap' : '#waveExact').focus({ preventScroll: true });
+      };
+      $('#lab_tune').setAttribute('aria-label', label.textContent);
+      label.replaceWith(button);
+    }
+    if (isEnv) {
+      waveEnvelope($('#waveEnv'), patch, updateLeft, change);
+      waveFilter($('#waveFilter'), patch, updateRight, change);
+    }
   }
   function loadVoice(v, play = true, restoring = false) {
+    // Rebuilding controls during a take switch must not strand keyboard
+    // focus on the document, which would swallow the next shortcut.
+    const focused = document.activeElement;
     library.cancel();
     voice = library.original(v.id) ?? { id: v.id, name: v.name, patch: v.patch };
-    patch = studioCopy(v.patch);
+    const incoming = studioCopy(v.patch);
+    if (keepInterval && patch && typeof v.id === 'number' && !restoring) {
+      incoming.tune = patch.tune;
+      if (patch.snap_b) incoming.snap_b = true;
+      else delete incoming.snap_b;
+    }
+    patch = incoming;
     name.value = v.name;
     mark();
     for (const k of ['a', 'b']) {
@@ -585,6 +694,12 @@ async function wavePanel() {
     );
     library.highlight(voice.id);
     page(tab);
+    if (focused && !focused.isConnected) {
+      const replacement = focused.id && document.getElementById(focused.id);
+      (replacement && root.contains(replacement) && !replacement.disabled ? replacement : root).focus({
+        preventScroll: true,
+      });
+    }
     const drawing = refreshPlots();
     keyboard.show();
     if (!restoring) save();
@@ -615,7 +730,13 @@ async function wavePanel() {
       }
       return;
     }
-    if (e.altKey || e.target.closest('select, input:not([type=search])')) return;
+    if (e.altKey || e.target.closest('select')) return;
+    if (!editing && !e.shiftKey && (e.key === '1' || e.key === '2')) {
+      e.preventDefault();
+      if (!e.repeat) pick(Number(e.key) - 1);
+      return;
+    }
+    if (e.target.closest('input:not([type=search])')) return;
     if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault();
       library.next(e.key === 'ArrowDown' ? 1 : -1);
@@ -656,14 +777,13 @@ async function wavePanel() {
       },
     });
   $('#waveTabs').onclick = (e) => {
-    if (e.target.dataset.tab) page(+e.target.dataset.tab);
+    const button = e.target.closest('[data-tab]');
+    if (button) page(+button.dataset.tab);
   };
-  const fitted = presets.find(
-    (v) => v.name === t.patch_name && JSON.stringify(v.patch) === JSON.stringify(t.wave),
-  );
-  library.search();
+  const fitted = presets.find((v) => v.name === t.patch_name && waveSamePatch(v.patch, t.wave));
+  await library.start();
   await loadVoice(
-    t.wave ? { ...fitted, name: t.patch_name || 'Lada Wave', patch: t.wave } : presets[0],
+    ctx.chosen ?? (t.wave ? { ...fitted, name: t.patch_name || 'Lada Wave', patch: t.wave } : presets[0]),
     false,
   );
   const observer = new ResizeObserver(graphs);

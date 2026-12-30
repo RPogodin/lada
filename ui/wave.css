@@ -22,7 +22,7 @@
   gap: 12px;
   font-size: 17px;
   font-weight: 600;
-  max-width: calc(100% - 362px);
+  max-width: calc(100% - 512px);
 }
 #dialog:has(#waveDesk) #modalName svg {
   color: var(--green);
@@ -55,7 +55,7 @@
   align-items: center;
 }
 #dialog:has(#waveDesk) #wireHead {
-  margin-right: 288px;
+  margin-right: 445px;
 }
 #waveSave {
   padding: 0 10px;
@@ -551,10 +551,46 @@
 .waveDials .labFader > div span:empty {
   display: none;
 }
-#waveEnv {
+/* The two graphs share the space left by six rows of controls. */
+#wavePage[data-page='1'] .labColumns {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap);
+}
+#wavePage[data-page='1'] .labColumns > div {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(36px, 1fr) repeat(6, clamp(24px, 12.5%, 34px));
+}
+#wavePage[data-page='1'] :is(#waveLeft, #waveRight) {
+  display: contents;
+}
+#waveDesk #wavePage[data-page='1'] .labColumns :is(.labFader, .row) {
+  min-height: 0;
+  margin: 0;
+}
+#waveDesk #wavePage[data-page='1'] select {
+  height: min(27px, 86%);
+  min-height: 0;
+}
+.waveScope {
+  position: relative;
+  min-height: 0;
+}
+#waveEnv,
+#waveFilter {
+  position: absolute;
+  inset: 0;
   touch-action: none;
-  height: 60px;
-  margin-bottom: 8px;
+  min-height: 0;
+  height: 100%;
+}
+#waveFilter {
+  cursor: crosshair;
+}
+#waveFilter[aria-disabled='true'] {
+  cursor: default;
 }
 #waveCycle,
 #waveDraw {
@@ -857,10 +893,6 @@
   #waveCycle {
     height: 80px;
   }
-  #waveEnv {
-    height: 46px;
-    margin-bottom: 4px;
-  }
   #waveDraw {
     height: 80px;
   }
@@ -959,5 +991,505 @@
   }
   #waveKeys button {
     overflow: hidden;
+  }
+}
+
+/* Tune B without covering the keyboard or the patch list. */
+#waveDesk #waveTune {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-b);
+}
+.waveInterval {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  height: 100%;
+  gap: clamp(16px, 2.1vw, 28px);
+}
+.waveTuning,
+.waveHarmonics {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding-block: 6px;
+  gap: 8px;
+  min-width: 0;
+}
+.waveHarmonics {
+  grid-template-rows: auto 1fr;
+}
+.waveModes,
+.waveRatios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#waveDesk :is(.waveModes, .waveRatios) button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 4px;
+  min-height: 0;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--dim);
+  min-width: 0;
+}
+#waveDesk .waveModes button {
+  padding: 10px 6px;
+  gap: 5px;
+  font-size: 13px;
+}
+#waveDesk :is(.waveModes, .waveRatios) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: nowrap;
+}
+#waveDesk :is(.waveModes, .waveRatios) b {
+  font: 500 14px var(--mono);
+  color: var(--text);
+}
+#waveDesk .waveModes b {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+}
+#waveDesk :is(.waveModes, .waveRatios) button:hover {
+  background: #303641;
+  border-color: #586270;
+}
+#waveDesk :is(.waveModes, .waveRatios) button[aria-pressed='true'] {
+  color: var(--ink-b);
+  background: #243345;
+  border-color: #577eb4;
+}
+#waveDesk :is(.waveModes, .waveRatios) button[aria-pressed='true'] b {
+  color: #c3dcff;
+}
+#wavePairPitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-flow: row wrap;
+  gap: 4px;
+  color: var(--dim);
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+#wavePairPitch span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#wavePairPitch span:first-child {
+  color: var(--green);
+}
+#wavePairPitch span:nth-child(3) {
+  color: var(--ink-b);
+}
+#wavePairPitch b {
+  font-weight: 500;
+}
+#wavePairFaders .labFader {
+  --fill: var(--ink-b);
+  grid-template-columns: 72px minmax(36px, 1fr) 85px;
+}
+.waveStepBar,
+.waveSteps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 12px var(--mono);
+  color: var(--dim);
+}
+#waveRatio {
+  width: 98px;
+  text-align: center;
+  font: 500 13px var(--mono);
+  min-width: 46px;
+  height: 32px;
+}
+#waveRatio[aria-invalid='true'] {
+  border-color: #f99fbb;
+}
+.waveSteps {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+#waveStep {
+  min-width: 76px;
+  text-align: center;
+  color: var(--text);
+}
+#waveDesk .waveSteps .icon {
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#waveDesk .waveSteps .icon:hover {
+  background: #363c46;
+}
+.waveRatios {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+@media (max-width: 1070px) {
+  #waveTabs {
+    gap: 4px;
+  }
+  #waveTabs button {
+    padding-inline: 6px;
+  }
+  #waveDesk .waveRatios span {
+    font-size: 10px;
+  }
+  #wavePairPitch {
+    font-size: 11px;
+  }
+  #wavePairPitch span {
+    gap: 3px;
+  }
+  #waveStep {
+    min-width: 66px;
+  }
+  .waveStepBar,
+  .waveSteps {
+    gap: 5px;
+  }
+  #waveRatio {
+    width: 75px;
+  }
+}
+@media (max-width: 970px) {
+  #waveTabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  #waveDesk .waveRatios span {
+    display: none;
+  }
+  #wavePairPitch svg {
+    display: none;
+  }
+  #wavePairPitch {
+    font-size: 10px;
+  }
+  #wavePairFaders .labFader {
+    grid-template-columns: 60px minmax(36px, 1fr) 76px;
+  }
+  #waveDesk .waveModes b {
+    font-size: 14px;
+  }
+}
+@media (max-height: 730px) {
+  .waveTuning,
+  .waveHarmonics {
+    padding: 0;
+    gap: 4px;
+  }
+  #waveDesk .waveModes button {
+    padding: 5px;
+    gap: 2px;
+  }
+  #waveDesk .waveModes b {
+    font-size: 14px;
+  }
+  #waveDesk .waveRatios span {
+    display: none;
+  }
+  #waveDesk .waveSteps .icon,
+  #waveRatio {
+    height: 28px;
+  }
+}
+@media (max-height: 600px) {
+  #waveDesk #waveTune {
+    font-size: 12px;
+  }
+  #waveDesk .waveModes button {
+    padding: 3px;
+  }
+  #wavePairFaders .labFader {
+    min-height: 26px;
+  }
+}
+
+.waveListen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+#waveDesk #waveEnableB {
+  align-self: center;
+  min-height: 26px;
+  height: 26px;
+  font-size: 12px;
+  color: var(--ink-b);
+  background: #243345;
+}
+#waveDesk #waveEnableB:hover {
+  background: #33465e;
+}
+#waveDesk #waveEnableB[hidden] {
+  display: none;
+}
+
+#waveTakes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 12px;
+  margin-right: 6px;
+  border-right: 1px solid var(--border);
+}
+#waveTakes span {
+  padding-right: 7px;
+  font-size: 12px;
+  color: var(--dim);
+}
+#waveTakes button {
+  height: 30px;
+  min-height: 0;
+  width: 32px;
+  padding: 0;
+  background: var(--high);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font: 500 13px var(--mono);
+  border-radius: 4px;
+}
+#waveTakes button.empty {
+  color: var(--dim);
+  background: transparent;
+  border-style: dashed;
+}
+#waveTakes button:hover {
+  background: #363f4a;
+  border-color: #6a788b;
+}
+#waveTakes button[aria-pressed='true'] {
+  color: var(--green);
+  background: #253934;
+  border-color: #578675;
+}
+#waveDesk #wavePin {
+  width: 30px;
+  min-width: 28px;
+  height: 30px;
+  min-height: 0;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0;
+  flex-shrink: 0;
+}
+#waveDesk #wavePin:hover {
+  background: #363f4a;
+  border-color: #6a788b;
+}
+#waveDesk #wavePin[aria-pressed='true'] {
+  color: var(--ink-b);
+  background: #243345;
+  border-color: #577eb4;
+}
+#wavePin[aria-pressed='true'] svg,
+#waveTabs [data-tab='5'] svg {
+  color: var(--ink-b);
+  fill: currentColor;
+}
+#waveTabs [data-tab='5'] svg {
+  margin-left: 3px;
+  vertical-align: middle;
+  pointer-events: none;
+}
+#dialog:has(#waveDesk):has(#wireHead:not([hidden])) #waveTakes span {
+  display: none;
+}
+#dialog:has(#waveDesk):has(#wireHead:not([hidden])) #wireHead {
+  margin-right: 386px;
+}
+@media (max-width: 950px) {
+  #waveTakes span {
+    display: none;
+  }
+  #dialog:has(#waveDesk) #modalName {
+    max-width: calc(100% - 432px);
+  }
+  #dialog:has(#waveDesk):has(#wireHead:not([hidden])) #modalName :is(span, small) {
+    display: none;
+  }
+  #waveRatio {
+    width: 64px;
+  }
+}
+@media (max-width: 850px) {
+  #waveTakes {
+    padding-right: 7px;
+    margin-right: 2px;
+  }
+  #waveTakes button {
+    width: 29px;
+  }
+  #waveDesk #wavePin {
+    width: 27px;
+    min-width: 27px;
+    height: 27px;
+  }
+  #waveDesk .waveSteps .icon {
+    width: 28px;
+  }
+  .waveStepBar,
+  .waveSteps {
+    gap: 4px;
+  }
+}
+
+.waveSources:has(#waveProposals) button {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+#waveProposals {
+  flex-grow: 0;
+  min-width: 36px;
+}
+.waveBank:has(#waveProposals[aria-pressed='true']) .waveEntry {
+  height: 54px;
+}
+.waveBank:has(#waveProposals[aria-pressed='true']) .waveEntry button {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+}
+.waveBank:has(#waveProposals[aria-pressed='true']) .waveEntry :is(span, small) {
+  display: block;
+  max-width: 100%;
+  flex: 0 0 auto;
+}
+@media (max-width: 1020px) {
+  .waveSources:has(#waveProposals) button {
+    font-size: 11px;
+  }
+}
+
+.waveCompareBar,
+.waveOfferButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.waveCompareBar strong {
+  margin-right: auto;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waveCompareBar select {
+  max-width: 192px;
+}
+.waveCompareBar button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.waveOffer {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  grid-template-columns: 58px minmax(0, 1fr) 174px 184px;
+}
+.waveOffer:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.waveOffer.on [data-hear] {
+  background: #243831;
+  color: var(--green);
+  border-color: #426b5f;
+}
+.waveOffer.on h3 {
+  color: var(--green);
+}
+.waveOfferInfo {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.waveOfferInfo h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+.waveOfferInfo small {
+  line-height: 1.45;
+}
+.waveOfferPair {
+  text-align: center;
+}
+.waveOfferPair > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 5px;
+  gap: 1px;
+  overflow: hidden;
+}
+.waveOfferPair canvas {
+  width: 100%;
+  height: 36px;
+}
+.waveOfferPair small {
+  display: block;
+  margin-top: 4px;
+  font: 11px var(--mono);
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.waveOfferButtons {
+  justify-content: flex-end;
+}
+.waveOfferButtons button {
+  flex: 1;
+  padding: 0 8px;
+}
+#agentBody:has(#waveOffers) #feedback {
+  min-height: 56px;
+  height: 64px;
+}
+@media (max-width: 760px) {
+  .waveCompareBar {
+    flex-wrap: wrap;
+  }
+  .waveOffer {
+    gap: 10px;
+    grid-template-columns: 52px minmax(0, 1fr) 140px 166px;
+  }
+}
+@media (max-width: 600px) {
+  .waveOffer {
+    grid-template-columns: 52px minmax(0, 1fr) minmax(130px, 166px);
+  }
+  .waveOffer > :nth-child(3) {
+    display: none;
+  }
+}
+@media (max-height: 620px) {
+  .waveOffer {
+    min-height: 64px;
+    padding: 6px 0;
   }
 }

@@ -78,6 +78,7 @@ enum Command {
     Preview(Play),
     Off(u32),
     EndWaveKeys,
+    WaveSweep(crate::wave::Sweep),
     Faders(Controls),
     Wheel(std::ops::Range<u32>, f64),
     Glides {
@@ -211,6 +212,15 @@ impl Player {
             tap: Some(tap),
         }))
     }
+    pub(crate) fn wave_sweep(&mut self, values: crate::wave::Sweep) -> Result<()> {
+        // Some hosts suspend the audio callback as soon as transport stops.
+        // Leave space for key releases and panel dismissal even under a
+        // continuous stream of knob gestures.
+        if self.send.slots() < 12 {
+            return Ok(());
+        }
+        self.push(Command::WaveSweep(values))
+    }
     pub(crate) fn end_wave_keys(&mut self) -> Result<()> {
         self.push(Command::EndWaveKeys)
     }
@@ -243,9 +253,20 @@ impl Player {
     /// One block per sixteen independent live voices. No vectors are
     /// allocated or destroyed in the audio callback.
     pub(crate) fn glides(&mut self, values: &[(u16, f64, u8, u8)]) -> Result<()> {
-        if values.len() > PREVIEWS
+        self.preview_glides(values, 6600..9000, 0)
+    }
+    pub(crate) fn wave_glides(&mut self, values: &[(u16, f64, u8, u8)]) -> Result<()> {
+        self.preview_glides(values, 0..WAVE_KEYS.len() as u16, WAVE_KEYS.start as u16)
+    }
+    fn preview_glides(
+        &mut self,
+        values: &[(u16, f64, u8, u8)],
+        valid: std::ops::Range<u16>,
+        offset: u16,
+    ) -> Result<()> {
+        if values.len() > PREVIEWS.min(valid.len())
             || values.iter().any(|&(token, cents, pressure, slide)| {
-                !(6600..9000).contains(&token)
+                !valid.contains(&token)
                     || pressure > 127
                     || slide > 127
                     || !(-1200.0..=1200.).contains(&cents)
@@ -253,13 +274,16 @@ impl Player {
         {
             return Err("Проверьте значения изгиба MPE".into());
         }
+        if offset != 0 && self.send.slots() < 12 {
+            return Ok(());
+        }
         for group in values.chunks(16) {
             let mut tokens = [0; 16];
             let mut factors = [1.; 16];
             let mut touches = [[0, 64]; 16];
             for (i, &(token, value, pressure, slide)) in group.iter().enumerate() {
                 touches[i] = [pressure, slide];
-                tokens[i] = token;
+                tokens[i] = token + offset;
                 factors[i] = wheel_factor(value)?;
             }
             self.push(Command::Glides {
@@ -364,6 +388,13 @@ impl Mixer {
                     self.sound = Some(audio);
                 }
                 Command::Stop => self.switch(None),
+                Command::WaveSweep(values) => {
+                    for p in &mut self.previews {
+                        if WAVE_KEYS.contains(&p.token) && !p.render.in_tail() {
+                            p.render.wave_sweep(values);
+                        }
+                    }
+                }
                 Command::EndWaveKeys => {
                     // A panel can close during the release tail of a long pad.
                     // Leave the transport and other preview sources alone.
@@ -412,8 +443,7 @@ impl Mixer {
                     touches,
                 } => {
                     for p in &mut self.previews {
-                        if p.token >= 6600
-                            && p.token < 9000
+                        if ((6600..9000).contains(&p.token) || WAVE_KEYS.contains(&p.token))
                             && let Some(i) = tokens.iter().position(|t| u32::from(*t) == p.token)
                         {
                             p.render.set_wheel(factors[i]);

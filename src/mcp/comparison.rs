@@ -36,26 +36,39 @@ pub(super) fn preview(
         track: args.track,
         looping: false,
     };
+    let info = json!({
+        "revision":args.revision,"compare_to":args.compare_to,"draft_id":args.draft_id,
+        "track":args.track,"from":from,"to":to,"committed":false
+    });
+    pair(w, projects, args.revision, region, info, progress)
+}
+
+/// Append the same gap and frame metadata to a score or an isolated pair of
+/// Wave auditions. A caller can supply additional per-side pitch information.
+pub(super) fn pair(
+    w: &Workspace,
+    projects: [&Project; 2],
+    revision: u64,
+    region: Region,
+    mut info: Value,
+    progress: &mut dyn FnMut(f32) -> Result<()>,
+) -> Result<Value> {
     let mut cache = Cache::default();
     let mut wav = Vec::new();
     crate::wav::header(&mut wav, 0, 1, 16, RATE).map_err(|e| e.to_string())?;
     let header = wav.len();
-    let mut info = json!({
-        "revision":args.revision,"compare_to":args.compare_to,"draft_id":args.draft_id,
-        "track":args.track,"from":from,"to":to,"committed":false,
-        "comparison":{"rate":RATE,"gap_frames":GAP}
-    });
+    info["comparison"]["rate"] = json!(RATE);
+    info["comparison"]["gap_frames"] = json!(GAP);
     for (side, p) in ["a", "b"].into_iter().zip(projects) {
         let offset = if side == "a" { 0. } else { 0.5 };
         progress(offset)?;
         let start = wav.len();
         let levels = Render::new(p, region, &mut cache, &|s| w.audio(s))?
             .comparison_side(&mut wav, &mut |value| progress(offset + value * 0.5))?;
-        info["comparison"][side] = json!({
-            "start_frame":(start-header)/2,
-            "frames":(wav.len()-start)/2,
-            "levels":levels
-        });
+        let data = &mut info["comparison"][side];
+        data["start_frame"] = json!((start - header) / 2);
+        data["frames"] = json!((wav.len() - start) / 2);
+        data["levels"] = json!(levels);
         if side == "a" {
             wav.resize(wav.len() + GAP * 2, 0);
         }
@@ -63,7 +76,7 @@ pub(super) fn preview(
     let frames = ((wav.len() - header) / 2).try_into().map_err(|_| RANGE)?;
     crate::wav::header(&mut &mut wav[..header], frames, 1, 16, RATE).map_err(|e| e.to_string())?;
     info["seconds_with_tail"] = json!(f64::from(frames) / f64::from(RATE));
-    w.read()?.check(args.revision)?;
+    w.read()?.check(revision)?;
     let mut response = result(info);
     response["content"]
         .as_array_mut()

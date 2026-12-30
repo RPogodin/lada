@@ -5,6 +5,7 @@ use crate::desktop::chord::{LIMIT, TICKS, TOKEN};
 
 #[derive(Debug)]
 pub struct Voicing {
+    steps: [i32; LIMIT],
     pitches: [f64; LIMIT],
     velocities: [u8; LIMIT],
     len: usize,
@@ -22,12 +23,14 @@ impl Editor {
             return Err("Проверьте параметры фразы".into());
         }
         let mut v = Voicing {
+            steps: [0; LIMIT],
             pitches: [0.; LIMIT],
             velocities: [0; LIMIT],
             len: notes.len(),
             track,
         };
         for (i, n) in notes.iter().enumerate() {
+            v.steps[i] = n.step;
             v.pitches[i] = midi(p.grid(), p.reference_hz, n.step, n.fine);
             v.velocities[i] = n.velocity;
         }
@@ -133,6 +136,7 @@ impl Engine {
                 Attack {
                     src,
                     track: v.track,
+                    step: v.steps[i],
                     pitch,
                     key: key(pitch, &[], self.plan.options.bend).0,
                     vel: v.velocities[i],

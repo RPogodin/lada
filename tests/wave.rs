@@ -172,7 +172,7 @@ fn all_patches_are_playable_unique_and_repeatable() {
         }
     }
     println!("Range {:?} {:?}", quiet, loud);
-    assert_eq!(names.len(), 192);
+    assert_eq!(names.len(), 208);
 }
 
 #[test]
@@ -328,4 +328,103 @@ fn morph_targets_cycle_and_pitch_attack_change_the_render() {
         .check()
         .is_err()
     );
+}
+
+#[test]
+fn the_interval_bank_covers_the_menu_without_changing_legacy_patches() {
+    let offsets = wave::intervals();
+    let mut found = HashSet::new();
+    for item in wave::catalog() {
+        let v = serde_json::to_value(&item.patch).unwrap();
+        if item.id <= 192 {
+            assert!(v.get("snap_b").is_none());
+            assert!(!item.patch.snap_b);
+            assert_eq!(
+                item.patch.interval_cents(19.into(), 7),
+                f64::from(item.patch.tune)
+            );
+        } else {
+            assert_eq!(item.group, "interval");
+            let ratio = &offsets.iter().find(|r| r.1 == item.patch.tune).unwrap().0;
+            assert!(found.insert(ratio.clone()));
+            assert_eq!(
+                serde_json::from_value::<wave::Patch>(v).unwrap(),
+                item.patch
+            );
+        }
+    }
+    assert_eq!(found.len(), offsets.len());
+}
+
+#[test]
+fn b_intervals_resolve_per_degree_and_remain_stable_through_glides() {
+    use edo::temperament::{Grid, Temperament};
+    let mut voice = wave::preset(193).unwrap().patch;
+    let fifth = voice.tune;
+    assert!((fifth - 701.955).abs() < 0.001 && voice.snap_b);
+    for step in [-19, -6, 0, 7, 76] {
+        assert_eq!(voice.interval_cents(19.into(), step), 1200. * 11. / 19.);
+        assert_eq!(voice.interval_cents(24.into(), step), 700.);
+        voice.tune = -25.;
+        assert_eq!(voice.interval_cents(24.into(), step), -50.);
+        voice.tune = fifth;
+    }
+    for t in [
+        Temperament::Pelog,
+        Temperament::Slendro,
+        Temperament::Just,
+        Temperament::Meantone,
+        Temperament::Pythagorean,
+    ] {
+        let grid = Grid::new(t.rows(), Some(t)).unwrap();
+        for step in -t.rows()..=t.rows() {
+            for target in [-2400., -701.955, 0., 386.314, 701.955, 2400.] {
+                voice.tune = target;
+                let got = voice.interval_cents(grid, step);
+                let error = (got - f64::from(target)).abs();
+                for n in -2 * grid.rows..=2 * grid.rows {
+                    let distance = grid.cents(step + n) - grid.cents(step);
+                    assert!(error <= (distance - f64::from(target)).abs() + 1e-8);
+                }
+                assert_eq!(got, voice.interval_cents(grid, step + t.rows()));
+            }
+        }
+    }
+    let mut p = new_score();
+    p.edo = 7;
+    p.temperament = Some(Temperament::Just);
+    voice.tune = fifth;
+    let ratio = |step| (voice.interval_cents(p.grid(), step) / 1200.).exp2();
+    assert!((ratio(0) - 1.5).abs() < 1e-9);
+    assert!((ratio(1) - 40. / 27.).abs() < 1e-9);
+    // Compare the entire waveform with a pre-tuned instrument. Re-snapping B
+    // mid-bend, or taking the row from the detuned pitch, would break this.
+    p.tracks[0].notes[0].step = -6;
+    p.tracks[0].notes[0].fine = 27.5;
+    p.tracks[0].notes[0].bend = vec![
+        Bend {
+            at: 0.,
+            cents: -290.,
+        },
+        Bend {
+            at: 1.,
+            cents: 1050.,
+        },
+    ];
+    p.tracks[0].wave = Some(voice.clone());
+    p.validate().unwrap();
+    let y = frames(&p, 48000);
+    voice.tune = voice.interval_cents(p.grid(), -6) as f32;
+    voice.snap_b = false;
+    p.tracks[0].wave = Some(voice.clone());
+    let fixed = frames(&p, 48000);
+    let error = y
+        .iter()
+        .zip(fixed)
+        .map(|(a, b)| (a[0] - b[0]).abs())
+        .fold(0., f32::max);
+    assert!(error < 0.00005, "Peak difference {error}");
+    voice.tune = fifth;
+    p.tracks[0].wave = Some(voice);
+    assert_ne!(y, frames(&p, 48000));
 }

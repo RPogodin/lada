@@ -3,7 +3,9 @@
 //! Build tables once per patch, outside the audio thread.
 mod import;
 pub use import::Table;
+mod intervals;
 mod library;
+pub use intervals::intervals;
 mod space;
 mod tables;
 mod voice;
@@ -15,7 +17,7 @@ pub use library::{COUNT, catalog, preset};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 pub(crate) use space::Space;
-pub(crate) use voice::{Instrument, Voice};
+pub(crate) use voice::{Instrument, Sweep, Voice};
 
 pub const SHAPES: [&str; 16] = [
     "Sine", "Triangle", "Saw", "Square", "Pulse", "Reed", "String", "Glass", "Organ", "Copper",
@@ -37,6 +39,9 @@ pub struct Patch {
     pub to_b: u8,
     pub mix: f32,
     pub tune: f32,
+    /// Snap B to the nearest project interval per key.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub snap_b: bool,
     pub morph_a: f32,
     pub morph_b: f32,
     pub unison: u8,
@@ -92,6 +97,7 @@ impl Default for Patch {
             to_b: 16,
             mix: 27.,
             tune: 1202.,
+            snap_b: false,
             morph_a: 8.,
             morph_b: 20.,
             unison: 3,
@@ -144,6 +150,27 @@ impl Default for Patch {
     }
 }
 impl Patch {
+    /// Nominal interval from oscillator A to B. Use relative rounding in
+    /// EDO so a half-step tie is independent of the register of the note.
+    pub fn interval_cents(&self, grid: crate::temperament::Grid, step: i32) -> f64 {
+        if self.snap_b {
+            self.grid_interval(grid, step).1
+        } else {
+            f64::from(self.tune)
+        }
+    }
+
+    /// Nearest signed step count and its size in cents, even in fixed mode.
+    pub(crate) fn grid_interval(&self, grid: crate::temperament::Grid, step: i32) -> (i32, f64) {
+        let start = if grid.temperament.is_none() {
+            0
+        } else {
+            step.rem_euclid(grid.rows)
+        };
+        let root = grid.cents(start);
+        let end = grid.nearest(root + f64::from(self.tune));
+        (end - start, grid.cents(end) - root)
+    }
     pub fn check(&self) -> Result<()> {
         let ok = (self.a < 16 || (self.a == 16 && self.table_a.is_some()))
             && (self.b < 16 || (self.b == 16 && self.table_b.is_some()))

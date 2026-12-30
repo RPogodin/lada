@@ -12,9 +12,12 @@ Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) bef
 | Expression | Eight independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
 | Wave library | Round-trip a patch with two 16-frame tables through a workspace and a portable file, check score isolation, case-insensitive Cyrillic search, recall, undo and MCP permissions |
 | Wave keyboard | Check short taps in one audio block, eight voices, independent releases, Hold, scale mapping, simulated MIDI sustain, focus loss and a VST3 draft with the host stopped |
-| Lada Wave | Render all 192 patches, check finite peaks and distinct output, compare pitch offsets on a custom partial and verify the pitch transient, LFO and stereo motion |
-| Wave editor | Exercise five pages at 840 × 500, 1024 × 720 and 1366 × 840 in both languages. Test Shift, envelope handles, morph, stars, draft history and project undo |
-| Wave MCP | Check both profiles with the SDK, branch two sounds, submit them and compare the stored render byte for byte with the 24 EDO chord audition |
+| Wave intervals | Compare a bent voice against a fixed reference across a glide, test each unequal tuning, check VST3 at 44.1, 48 and 96 kHz and compare MCP frequencies with both modes |
+| Wave gestures | Sweep 120 values on two pressed keys. Measure the held oscillator after a 20 dB gain reduction, a grid retune and a 50-cent wheel movement. Exercise simulated channel pressure and CC74 and suspend audio before releasing |
+| Lada Wave | Render all 208 patches, check finite peaks and distinct output, compare pitch offsets on a custom partial and verify the pitch transient, LFO and stereo motion |
+| Wave editor | Exercise six pages at 840 × 500, 1024 × 720 and 1366 × 840 in both languages. Test Shift, envelope handles, simultaneous cutoff and resonance, morph, pinned intervals, stars, independent draft histories and project undo |
+| Wave MCP | Check both profiles with the SDK, branch two sounds, verify both parts of a single A/B WAV, submit them and compare the stored render byte for byte with the 24 EDO chord audition |
+| Wave review | Audition a proposed patch on an empty second track, preserve feedback, save an edited copy and accept the submitted original. Exclude takes with tempo edits and reject stale IDs |
 | Inserts | Boost and bypass on individual notes, the track and the master, note selection, undo, project recall, hard pan and a frequency response graph |
 | Hosted instruments | Separate Wave, Apple DLS, Omnisphere AU and VST3 cases, live editors, stereo return, local MIDI ownership, state recall and 24-bit WAV bounce |
 | Agent drafts | Execute the eleven MCP examples, inspect the clipped depth plot, listen to the draft and check the score revision |

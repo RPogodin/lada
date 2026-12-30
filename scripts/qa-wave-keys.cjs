@@ -60,7 +60,76 @@ module.exports = async function waveKeys(page) {
   await held(['X', 'Q']);
   await latch.click();
   await held([]);
+  await panel.focus();
+  await page.evaluate(() => {
+    const bridge = window.webkit.messageHandlers.lada;
+    const dispatch = bridge.postMessage;
+    window.waveMoves = [];
+    window.restoreMoves = () => {
+      bridge.postMessage = dispatch;
+      delete window.waveMoves;
+      delete window.restoreMoves;
+    };
+    bridge.postMessage = (req) => {
+      if (['waveSweep', 'waveKey', 'waveKeyUp', 'waveGlides'].includes(req.method))
+        window.waveMoves.push(req);
+      dispatch.call(bridge, req);
+    };
+  });
+  await page.keyboard.down('z');
+  await page.keyboard.down('v');
+  await page.evaluate(() => {
+    const x = $('#lab_mix');
+    for (let i = 1; i <= 120; i++) {
+      x.value = i / 2;
+      x.dispatchEvent(new Event('input'));
+    }
+    x.dispatchEvent(new Event('change'));
+  });
+  await page.waitForFunction(() =>
+    window.waveMoves.some((m) => m.method === 'waveSweep' && m.args.values.mix === 60),
+  );
+  await page.waitForTimeout(140);
+  await held(['Z', 'V']);
+  await page.keyboard.up('z');
+  await page.keyboard.up('v');
+  await held([]);
+  const midi = await page.evaluate(() => {
+    const prev = { midiMode, midiRange, midiOctave };
+    midiMode = 'steps';
+    midiRange = 2;
+    midiOctave = 0;
+    window.ladaMidi(0x91, 69, 97);
+    window.ladaMidi(0x92, 72, 81);
+    window.ladaMidi(0xe1, 0, 80);
+    window.ladaMidi(0xd1, 77, 0);
+    window.ladaMidi(0xb1, 74, 103);
+    return prev;
+  });
+  await page.waitForFunction(() => window.waveMoves.some((m) => m.method === 'waveGlides'));
+  const motion = await page.evaluate(
+    () => window.waveMoves.filter((m) => m.method === 'waveGlides').at(-1).args.values,
+  );
+  assert.deepEqual(motion, [[0, 50, 77, 103]]);
+  await page.evaluate((prev) => {
+    window.ladaMidi(0x81, 69, 0);
+    window.ladaMidi(0x82, 72, 0);
+    window.ladaMidi(0xb1, 121, 0);
+    ({ midiMode, midiRange, midiOctave } = prev);
+  }, midi);
+  await held([]);
+  const events = await page.evaluate(() => {
+    const result = window.waveMoves;
+    window.restoreMoves();
+    return result;
+  });
+  const commands = (method) => events.filter((m) => m.method === method);
+  assert.equal(commands('waveKey').length, 4);
+  assert.equal(commands('waveKeyUp').length, 4);
+  assert(commands('waveSweep').length <= 2);
+  assert(commands('waveSweep').every((m) => !m.args.values.table_a && !m.args.values.table_b));
   await page.uncheck('#labAuto');
+  await page.click('#waveUndo');
   const position = async (i) => {
     const b = await keys.nth(i).boundingBox();
     return [b.x + b.width / 2, b.y + b.height / 2];
@@ -95,6 +164,6 @@ module.exports = async function waveKeys(page) {
   assert(!(await page.isVisible('#dialogError')));
   assert.equal(await page.evaluate(() => revision), rev);
   console.log(
-    'Wave • independent key releases, typing, Hold, preset changes, glissando, MIDI sustain, voice limit and blur',
+    'Wave • independent key releases, typing, Hold, preset changes, glissando, two-channel pitch and touch, MIDI sustain, voice limit, live sweeps and blur',
   );
 };

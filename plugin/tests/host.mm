@@ -634,7 +634,7 @@ static void test(NSString *which) {
         if (wave) {
             check([js(b.web, @"await wavePanel();$('#labAuto').checked=false;"
                               "$('[data-voice=\"1\"]').click();"
-                              "for(const i of [1,2,3,4,0]){"
+                              "for(const i of [1,2,3,4,5,0]){"
                               "$('#waveTabs').children[i].click();"
                               "for(const s of ['#waveDesk','.waveMain','#wavePage','#waveTabs']){"
                               "const el=$(s);if(el.scrollWidth>el.clientWidth+1||"
@@ -646,6 +646,22 @@ static void test(NSString *which) {
                               "getImageData(1,1,1,1).data[3]);") boolValue],
                   "Wave receives visible oscillator frames");
             capture(b.web, [which stringByAppendingString:@"-scan.png"]);
+            check([js(b.web, @"$('#waveTune').click();$('[data-ratio=\"3:2\"]').click();"
+                              "$('#waveSnap').click();"
+                              "return $('#waveSnap').getAttribute('aria-pressed')==='true' && "
+                              "Math.abs(Number($('#val_tune').value)-701.955)<0.01;") boolValue],
+                  "Wave resolves an interval against the host project grid");
+            capture(b.web, @"track-wave-interval.png");
+            check([js(b.web, @"const choices=$$('#waveTakes button');choices[1].click();"
+                              "$('#waveExact').click();choices[0].click();"
+                              "if($('#waveSnap').getAttribute('aria-pressed')!=='true')return false;"
+                              "choices[1].click();if($('#waveExact').getAttribute('aria-pressed')!=='true')return false;"
+                              "choices[0].click();$('#waveTabs').children[1].click();"
+                              "for(const [plot,knob] of [['#waveFilter','#wave_filter'],['#waveEnv','#lab_attack']]){"
+                              "const r=$(plot).getBoundingClientRect();if(r.height<35||"
+                              "r.bottom>$(knob).getBoundingClientRect().top+1)return false;}"
+                              "return !current().wave;") boolValue],
+                  "Wave compares two sounds independently and keeps the filter graph clear of the controls");
             check(
                 [js(b.web, @"$('#waveHold').click();"
                             "for(const k of ['KeyZ','KeyV','KeyQ'])"
@@ -667,7 +683,7 @@ static void test(NSString *which) {
                               "$('#waveMine').getAttribute('aria-pressed')==='true';") boolValue],
                   "a plug-in session keeps a Wave copy without applying it");
             check(
-                [js(b.web, @"await $('#labApply').onclick();await queue;return !!current().wave;") boolValue],
+                [js(b.web, @"await $('#labApply').onclick();await queue;return current().wave?.snap_b === true;") boolValue],
                 "Wave on dedicated track");
         } else {
             const bool omni = [which containsString:@"omni"];

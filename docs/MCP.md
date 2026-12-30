@@ -357,6 +357,14 @@ EDO=/Applications/Lada.app/Contents/MacOS/edo
 5. Hear the actual phrase with `preview` or check `levels`. Use `compare_to` with another draft ID or `"score"`. Read `collaboration` again and send `propose` with the current `review_id` and one to four takes. Each take needs a `draft_id`, `name` and `description`.
 6. In direct Wave mode, `wave_apply` takes only `revision` and `draft_id`. It replaces the source on the affected tracks. Use it when the musician has chosen a sound. The eight latest drafts belong to this session and revision. A new revision requires a fresh draft.
 
+### Compare Wave intervals
+
+Find the Twin Pines preset via `wave_search` with `{"query":"interval 3:2"}`. Read `wave_parameters.intervals` for ratio names and targets in cents. Try `wave_patch` with `{"revision":1,"track":1,"preset":193,"set":{"snap_b":false}}` and the live revision. Branch a second draft with the first `draft_id`, omit `preset` and set `{"snap_b":true}`. This keeps `tune` fixed as the target while B follows the nearest project interval per key.
+
+For a custom ratio use `"set":{"ratio":"13:8","snap_b":false}`. The editor and server both accept `13/8`. The range is 1:4 to 4:1. Supply either `ratio` or `tune` per call. The reply stores the target in cents. When you omit `snap_b` the current tracking mode remains in effect.
+
+Give `wave_audition` the first ID in `compare_to` and the second in `draft_id`, for example `{"revision":1,"track":1,"compare_to":"FIRST","draft_id":"SECOND","steps":[0,3],"duration":480}`. One WAV plays A then B with a 100 ms gap. Allow up to six seconds of notes per side. Read `comparison.a` and `comparison.b` for `start_frame`, `frames`, stereo `levels` and pitches. Use `compare_to: "score"` only if the track already uses Wave. The arrays `hz`, `b_hz` and `interval_cents` follow the order of `steps` and report nominal pitches before modulation. Read `grid_steps` for the nearest signed step count and `grid_delta_cents` for the grid interval minus `target_cents`, even when tracking is off. In 19 EDO, the tracked fifth spans 11 steps. In unequal tunings, check several keys. Use `mix` above zero to hear B directly. Both profiles can propose the two takes. A take that changes only one track's Wave source includes `wave_track` in its review summary. The musician can open it in **Wave**, test the keys and save a personal copy before accepting the submitted version in **MCP**.
+
 ### Work with My sounds
 
 Both Wave profiles can use `wave_search` with `{"saved":true,"query":"glass"}`. Pass a returned `saved_id` instead of `preset` to `wave_patch`. For example, `{"revision":1,"track":1,"saved_id":"ID","set":{"cutoff":1800}}` creates a draft from a saved sound. Hidden sounds and other instruments stay out of these results.
@@ -367,7 +375,7 @@ For an existing full Lada connection, `instruments` also supports `{"source":"wa
 
 ## Lada Wave and effects for agents
 
-10. Read `score` and use the actual revision, track and note IDs. Call `instruments` with `{"source":"wave","query":"carbon"}`. Fetch a complete patch with `{"source":"wave","id":8}`. Wave uses its own 1–192 preset IDs. The following draft sets Carbon 808, cuts a mid frequency on one note, narrows the track and reduces master gain.
+10. Read `score` and use the actual revision, track and note IDs. Call `instruments` with `{"source":"wave","query":"carbon"}`. Fetch a complete patch with `{"source":"wave","id":8}`. Wave uses its own 1–208 preset IDs. The following draft sets Carbon 808, cuts a mid frequency on one note, narrows the track and reduces master gain.
 
 ```json
 {

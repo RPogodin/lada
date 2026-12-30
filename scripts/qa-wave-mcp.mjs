@@ -42,6 +42,8 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
     const defs = tools.find((t) => t.name === 'wave_patch').inputSchema.properties.set;
     assert.equal(defs.additionalProperties, false);
     assert.equal(defs.properties.mix.maximum, 100);
+    assert.equal(defs.properties.snap_b.type, 'boolean');
+    assert.equal(defs.properties.snap_b.maximum, undefined);
     assert(!defs.properties.table_a);
     const prompts = await client.listPrompts();
     assert.equal(prompts.prompts[0].name, 'design_sound');
@@ -53,6 +55,54 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
     assert.equal((await call('wave_search', { query: 'carbon' })).instruments[0].id, 8);
     const base = { revision, track: 1 };
     assert.equal((await call('wave_patch', base)).patch, null);
+    assert.match(params.flags.snap_b, /nearest/);
+    assert.equal(defs.properties.ratio.type, 'string');
+    const custom = await call('wave_patch', { ...base, preset: 193, set: { ratio: '13:8', snap_b: false } });
+    assert(Math.abs(custom.patch.settings.tune - 1200 * Math.log2(13 / 8)) < 0.0001);
+    assert((await raw('wave_patch', { ...base, preset: 193, set: { ratio: '3:2', tune: 700 } })).isError);
+    const seventh = params.intervals.find(([ratio]) => ratio === '7:4')[1];
+    const pair = await call('wave_search', { query: 'interval 7:4' });
+    assert.equal(pair.total, 1);
+    const start = await call('wave_patch', { ...base, preset: pair.instruments[0].id });
+    assert.equal(start.patch.settings.tune, seventh);
+    const snap = await call('wave_patch', { ...base, draft_id: start.draft_id, set: { snap_b: true } });
+    const chord = await call('wave_audition', { revision, ...listen, draft_id: snap.draft_id });
+    assert.deepEqual(chord.interval_cents, [950, 950, 950]);
+    assert.deepEqual(chord.grid_steps, [19, 19, 19]);
+    assert.equal(chord.target_cents, seventh);
+    assert(chord.grid_delta_cents.every((d) => Math.abs(d - (950 - seventh)) < 0.0001));
+    assert(Math.abs(chord.b_hz[1] - chord.hz[1] * 2 ** (950 / 1200)) < 1e-8);
+    assert.equal(
+      (await call('wave_patch', { ...base, draft_id: start.draft_id })).patch.settings.snap_b,
+      false,
+    );
+    assert((await raw('wave_patch', { ...base, draft_id: start.draft_id, set: { snap_b: 1 } })).isError);
+    const alternate = { revision, ...listen, draft_id: snap.draft_id, compare_to: start.draft_id };
+    const between = await ok('wave_audition', alternate);
+    const test = between.structuredContent.comparison;
+    assert.equal(test.a.snap_b, false);
+    assert.equal(test.b.snap_b, true);
+    assert.deepEqual(test.b.interval_cents, chord.interval_cents);
+    assert(test.a.levels && test.b.levels);
+    assert.equal(test.a.start_frame, 0);
+    assert.equal(test.rate, 24000);
+    assert.equal(test.b.start_frame, test.a.frames + test.gap_frames);
+    const joined = Buffer.from(between.content[1].data, 'base64').subarray(44);
+    const startB = test.b.start_frame * 2;
+    assert.equal(joined.length, startB + test.b.frames * 2);
+    assert(!joined.subarray(test.a.frames * 2, startB).some(Boolean));
+    const direct = async (id) => {
+      const one = await ok('wave_audition', { revision, ...listen, draft_id: id });
+      return Buffer.from(one.content[1].data, 'base64').subarray(44, 44 + 4800);
+    };
+    assert.deepEqual(await direct(start.draft_id), joined.subarray(0, 4800));
+    assert.deepEqual(await direct(snap.draft_id), joined.subarray(startB, startB + 4800));
+    assert.notDeepEqual(joined.subarray(0, 4800), joined.subarray(startB, startB + 4800));
+    assert((await raw('wave_audition', { ...alternate, compare_to: 'score' })).isError);
+    assert(
+      (await raw('wave_audition', { ...alternate, duration: 3840, steps: [0, 1, 2, 3], chord: false }))
+        .isError,
+    );
     const a = await call('wave_patch', { ...base, preset: 8, name: 'Test A', set: { mix: 13.5 } });
     assert(a.draft_id);
     const b = await call('wave_patch', {
@@ -79,6 +129,10 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
     const take = (d) => ({ name: d.name, description: 'Test sound', draft_id: d.draft_id });
     const proposal = await call('propose', { revision, review_id: review.id, takes: [take(a), take(b)] });
     assert.equal(proposal.takes.length, 2);
+    assert.deepEqual(
+      proposal.takes.map((take) => take.wave_track),
+      [1, 1],
+    );
     assert.deepEqual(await call('score'), original);
     chosen = b.draft_id;
   });
@@ -111,6 +165,6 @@ export default async function waveMcp(Client, StdioClientTransport, command, roo
     assert.equal(score.tracks[0].notes, 0);
   });
   console.log(
-    'Wave MCP • review and direct, 24 EDO chord, draft branching, exact library recall, conflict and session isolation',
+    'Wave MCP • review and direct, 24 EDO chord, isolated A/B audio, draft branching, exact library recall, conflict and session isolation',
   );
 }

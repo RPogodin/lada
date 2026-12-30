@@ -38,13 +38,15 @@ Hold a key for a long note, drag across the keyboard for a run or play several n
 - Press a held pitch again to remove it. Switch **Hold** off to release the chord. **Esc** clears sounding keys before closing the editor. Switching windows also releases them. Each key has a 30-second safety limit. A ninth voice replaces the oldest.
 - If the project has a scale, press **S** for **Scale**. The typing rows and on-screen keys now follow its steps. Incoming MIDI notes snap to the nearest scale pitch. This changes audition only. Switching the layout releases sounding keys.
 
-In the standalone app, connect your MIDI keyboard before opening Wave. Velocity and sustain (CC64) are available on draft sounds. Lada Roll sends the on-screen and typing keys to its audio output. These keys never trigger a second part on the DAW's MIDI output. A host may reserve typing shortcuts. Host MIDI keeps its normal routing.
+In the standalone app, connect your MIDI keyboard before opening Wave. Draft sounds follow velocity, sustain (CC64), pitch bend, channel pressure and brightness (CC74). Bend range and channel assignments come from the MIDI input settings. The live bend is limited to one octave either way. Lada Roll sends the on-screen and typing keys to its audio output. These keys never trigger a second part on the DAW's MIDI output. A host may reserve typing shortcuts. Host MIDI keeps its normal routing.
+
+With **Auto play** on, hold down a key while dragging **Cutoff**, **B blend**, **Morph A** or **Output**. The sound changes as you drag. Let go of the control and the held note continues. With **Hold** latched, the chord plays again at the end of the drag so you can also judge the attack of a short sound.
 
 ### Find a sound
 
-The 192 presets come from 48 designs across eight families. Filter by family or search by name, preset number or oscillator shape. Try `glass keys`. Use **↑ / ↓** to step through the results. Click the star beside a preset, or press **F** on the focused row, to keep it in Favorites. Use the star beside the family menu to show just those sounds. The standalone app keeps favorites in the workspace. Lada Roll keeps them for the current plug-in session.
+Wave includes 208 presets. The first 192 cover 48 designs across eight families. The 16 sounds in **Intervals** pair two pitches. Try searching for `3:2` or `7:4`. Filter by family or search by name, preset number or oscillator shape. Try `glass keys`. Use **↑ / ↓** to step through the results. Click the star beside a preset, or press **F** on the focused row, to keep it in Favorites. Use the star beside the family menu to show just those sounds. The standalone app keeps favorites in the workspace. Lada Roll keeps them for the current plug-in session.
 
-The keyboard shows step numbers from the reference, or note names in 12 EDO. With a key focused, **← / →** walks the grid one step at a time. Read the frequency and the offset from the nearest 12 EDO note at the right. Try the same design in four versions.
+The keyboard shows step numbers from the reference, or note names in 12 EDO. With a key focused, **← / →** walks the grid one step at a time. Read the frequency and the offset from the nearest 12 EDO note at the right. The first eight families offer four versions of each design.
 
 | Version | What to listen for |
 | --- | --- |
@@ -53,13 +55,35 @@ The keyboard shows step numbers from the reference, or note names in 12 EDO. Wit
 | Wide | Slow stereo motion and a longer release |
 | Strike | Short attack, changed overtones and a faster decay |
 
+### Tune oscillator B
+
+Click **Interval** or the blue **B tuning** label in **Voice**. Try **Twin Pines** with the 19 EDO demo. Hold one key and listen to both versions of **3:2**.
+
+- **Fixed** keeps B a pure fifth above A, about 701.96 cents. **19 EDO** puts B 11 steps higher, about 694.74 cents. The difference **Δ** is the grid interval minus the fixed target, about −7.22 cents here.
+- Choose one of 16 ratios or type `13:8` in **B / A** and press **Enter**. A slash works too. Targets range from 1:4 to 4:1. **B target** adjusts cents directly. **− / +** moves to an adjacent grid interval and turns on grid tracking.
+- With tracking on, Wave chooses the nearest interval for **each** note. In an unequal tuning, try the same pair on two different keys. Fine offsets and bends move A and B together after the attack. The Hz values describe the nominal pitches on the selected key, before effects such as vibrato and unison.
+- **B blend** controls how much B you hear directly. When starting from **Init**, bring it up from zero. The preset stores the target and tracking choice. Opening a tracked sound in another project uses that project's grid.
+- Click the pin beside **B / A** to keep the target and tracking mode as you browse factory sounds. The pin lasts until you turn it off or close Wave. Imported and personal sounds always open with their own tuning.
+
+### Compare two sounds
+
+Choose a sound you like, then click **2** beside **Compare**. The first click copies sound 1, including any imported tables. Edit the filter or try a different preset. Use **1** and **2** to switch back and forth. Each side has its own undo history. **Original** still plays the sound on the track.
+
+With **Hold** and **Auto play** on, play a chord once to repeat it on each switch. Only the active sound goes to the track when you click **Apply**. Use **Save sound** on the other version to keep both. Closing the window clears the two drafts.
+
+### Play an agent's sound
+
+When the agent proposes several Wave sounds for one track, open **MCP**. Press **1** to hear the original, **2–5** for available takes and **0** to stop. If the track has notes in this passage, choose **Phrase**, **In the mix** or **One note**. On a blank part the preview plays a reference note. **Note map** opens the full comparison.
+
+Click **Wave** next to a take that changes only one track's Wave sound. Use the **MCP** tab in the browser to compare proposals for that track. Try the keys even if the part is empty. Choose **Save sound** to keep any of your adjustments. **Back to MCP** returns to the proposals with your feedback intact. **Accept** applies the version the agent submitted. You can recall your own variation later in **My sounds**.
+
 ### Build a patch
 
 Drag a knob up or down. Hold **Shift** to make smaller changes or click its value and type a number. Double-click a knob or slider to reset it. **Undo** and **Redo** inside Wave cover 64 changes, including edits to the patch name, preset switches, **Init** and WAV imports. If you browse past your own adjustment, press **⌘Z** before closing Wave.
 
 - **Voice** blends A and B. Pick one of 16 shapes per oscillator. Pick a second shape after the arrow to set the morph destination. **Auto** follows the next shape in the bank. Drag across either display or sweep **Morph A** or **Morph B** from 0 to 100. The bright trace is the current shape. The other traces show positions along the sweep. B tuning is relative to A in cents. Try +1200 for an octave, then +1203 for a slowly moving octave. FM lets B modulate A even with B blend at zero.
 - **Voices** stacks up to seven copies of A. Start at one for bass. Try three with 4 cents of detune on a lead. Sub adds a centered octave below A. Noise adds a short attack texture.
-- **Envelope & filter** controls attack, decay, sustain and release. Drag **A**, **D** and **R** horizontally for time, and **S** vertically for the held level. Pick low pass, high pass, band pass, notch or off. A second envelope moves the cutoff. Negative amounts sweep in the opposite direction. Key track follows pitch and Velocity changes brightness with playing strength.
+- **Envelope & filter** controls attack, decay, sustain and release. Drag **A**, **D** and **R** horizontally for time, and **S** vertically for the held level. Pick low pass, high pass, band pass, notch or off. Drag across the blue graph to move the cutoff. Drag up to increase resonance or down to soften it. Both changes undo together. The curve shows the base filter at 48 kHz. A second envelope, the LFO, **Key → filter** and **Vel → filter** can move the cutoff for each note.
 - **LFO** repeats a pattern at a free rate or in sync with tempo. Choose a shape or draw a cycle on the graph. Use the controls on the right to move the filter, morph, pitch, volume or pan. Try one cycle per bar with a low amount of tremolo. Increase the amount to hear the pattern.
 - **Pitch & space** sets the pitch offset at the attack, its glide time, drift, chorus, tempo echo and reverb. Try **Carbon 808**. Reduce Pitch attack to zero, then try +900 cents over 38 ms. The attack slides into the written pitch. Damping darkens the repeats and reverb.
 - **Harmonics / WAV** lets you paint the strengths of the first 16 partials. Drawing assigns the custom shape to A if it is unused as a source or destination. Both oscillators can share the drawing.

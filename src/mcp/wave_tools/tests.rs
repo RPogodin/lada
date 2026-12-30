@@ -55,6 +55,11 @@ fn permissions_cover_raw_calls_and_tool_discovery() {
         }
         for set in [
             json!({"typo":1}),
+            json!({"ratio":"3:0"}),
+            json!({"ratio":1.5}),
+            json!({"ratio":"3:2:1"}),
+            json!({"ratio":"5:1"}),
+            json!({"ratio":"3:2","tune":701.955}),
             json!({"attack":0}),
             json!({"cutoff":24001}),
             json!({"cycle":[1]}),
@@ -228,4 +233,67 @@ fn advertised_control_limits_match_patch_validation() {
             assert_eq!(ok, expected, "{field} = {x}");
         }
     }
+}
+
+#[test]
+fn interval_search_and_audition_follow_the_actual_project() {
+    let dir = std::env::temp_dir().join(unique());
+    let mut p = Project::blank();
+    p.edo = 7;
+    p.temperament = Some(crate::temperament::Temperament::Just);
+    let w = Workspace::open_with(dir.clone(), || p).unwrap();
+    let revision = w.read().unwrap().revision;
+    let call = |name, args| invoke(&w, Mode::WaveReview, name, args)["structuredContent"].clone();
+    let matches = call("wave_search", json!({"query":"interval 3:2"}));
+    assert_eq!(matches["total"], 1);
+    let item = &matches["instruments"][0];
+    assert_eq!(item["id"], 193);
+    assert_eq!(item["snap_b"], true);
+    let draft = call(
+        "wave_patch",
+        json!({"revision":revision,"track":1,"preset":193}),
+    );
+    let args = json!({"revision":revision,"track":1,"draft_id":draft["draft_id"],"steps":[0,1],"duration":120});
+    let heard = call("wave_audition", args.clone());
+    let b = &heard["b_hz"];
+    assert!((b[0].as_f64().unwrap() - 660.).abs() < 1e-8);
+    assert!((b[1].as_f64().unwrap() - 440. * 5. / 3.).abs() < 1e-8);
+    assert_ne!(heard["interval_cents"][0], heard["interval_cents"][1]);
+    assert_eq!(heard["grid_steps"], json!([4, 4]));
+    assert!(heard["grid_delta_cents"][0].as_f64().unwrap().abs() < 0.0001);
+    assert!(heard["grid_delta_cents"][1].as_f64().unwrap() < -20.);
+    let fixed = call(
+        "wave_patch",
+        json!({"revision":revision,"track":1,"draft_id":draft["draft_id"],"set":{"snap_b":false}}),
+    );
+    let mut a = args.clone();
+    a["draft_id"] = fixed["draft_id"].clone();
+    let heard = call("wave_audition", a.clone());
+    assert_eq!(heard["interval_cents"][0], heard["interval_cents"][1]);
+    a["compare_to"] = draft["draft_id"].clone();
+    let pair = call("wave_audition", a);
+    assert_eq!(pair["comparison"]["a"]["b_hz"], *b);
+    assert_eq!(pair["comparison"]["b"]["b_hz"], heard["b_hz"]);
+    assert_eq!(pair["comparison"]["gap_frames"], 2400);
+    assert_eq!(
+        pair["comparison"]["a"]["grid_delta_cents"],
+        pair["comparison"]["b"]["grid_delta_cents"]
+    );
+    let custom = call(
+        "wave_patch",
+        json!({"revision":revision, "track":1, "draft_id":fixed["draft_id"],"set":{"ratio":"13 / 8"}}),
+    );
+    assert!(
+        (custom["patch"]["settings"]["tune"].as_f64().unwrap() - 1200. * (13_f64 / 8.).log2())
+            .abs()
+            < 0.0001
+    );
+    for (name, cents) in wave::intervals() {
+        assert_eq!(ratio_cents(&name), Some(cents));
+    }
+    assert_eq!(ratio_cents("1:4"), Some(-2400.));
+    assert_eq!(ratio_cents("4:1"), Some(2400.));
+    assert!((heard["b_hz"][1].as_f64().unwrap() - 440. * 9. / 8. * 1.5).abs() < 0.0001);
+    assert_eq!(w.read().unwrap().revision, revision);
+    std::fs::remove_dir_all(dir).ok();
 }

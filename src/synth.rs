@@ -140,6 +140,7 @@ impl MixAutomation {
 #[derive(Clone, Copy)]
 struct Event {
     channel: usize,
+    step: i32,
     start: u64,
     end: u64,
     freq: f64,
@@ -310,7 +311,7 @@ impl Voice {
             tone: touch::State::new(e.controls, controls, age),
             effect: e.effect.map(|i| effects[i]).unwrap_or_default(),
             wave: if let Source::Wave(w) = &ch.source {
-                crate::wave::Voice::new(w, SR, bpm, e.seed, e.volume, age, cycles)
+                crate::wave::Voice::new(w, SR, bpm, e.seed, e.volume, e.step, (age, cycles))
             } else {
                 Default::default()
             },
@@ -658,6 +659,7 @@ pub struct Render {
     gesture: Option<touch::Live>,
     wheel: f64,
     wheel_target: f64,
+    wave_sweep: Option<crate::wave::Sweep>,
     cursor: u64,
     start: u64,
     stop: u64,
@@ -829,7 +831,7 @@ impl Render {
                     index
                 } else {
                     let source = if let Some(patch) = &t.wave {
-                        Source::Wave(Box::new(crate::wave::Instrument::new(patch)))
+                        Source::Wave(Box::new(crate::wave::Instrument::new(patch, p.grid())))
                     } else if let Some(s) = zones.get(zone) {
                         let audio = if let Some(ins) = recorded {
                             cache.sample(s, &|sample| ins.audio(sample))?
@@ -864,6 +866,7 @@ impl Render {
                 let band = Tables::band((freq * (max_bend / 1200.).exp2()) as f32);
                 events.push(Event {
                     channel,
+                    step: n.step,
                     start,
                     end,
                     freq,
@@ -915,6 +918,7 @@ impl Render {
             gesture: None,
             wheel: 1.,
             wheel_target: 1.,
+            wave_sweep: None,
             active: Vec::with_capacity(CAP),
             space: Space::new(p),
             cursor: frame(from),
@@ -1027,6 +1031,13 @@ impl Render {
         self.release();
         self.tail = self.tail.min(self.cursor - self.stop + 1200);
     }
+    // Only the single-voice render created by the Wave keyboard receives
+    // these changes. Never edit a full arrangement or its release tails.
+    pub(crate) fn wave_sweep(&mut self, values: crate::wave::Sweep) {
+        if self.events.len() == 1 && self.channels.len() == 1 && !self.in_tail() {
+            self.wave_sweep = Some(values);
+        }
+    }
     /// Smooth incoming controller values without resetting the oscillator.
     pub(crate) fn set_wheel(&mut self, factor: f64) {
         if self.cursor >= self.stop {
@@ -1073,6 +1084,13 @@ impl Render {
                 self.trigger(self.events[self.next], 0);
                 self.next += 1;
             }
+        }
+        if let Some(values) = &mut self.wave_sweep
+            && let Some(v) = self.active.first_mut()
+            && let Source::Wave(w) = &mut self.channels[0].source
+            && values.advance(w, &mut v.wave, self.events[0].step)
+        {
+            self.wave_sweep = None;
         }
         let mut out = [0., 0.];
         if let Some(live) = &mut self.live

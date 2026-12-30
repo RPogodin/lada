@@ -48,7 +48,17 @@ fn key_project(p: &Project, a: &Value, host: Option<f64>) -> Result<Project> {
 impl Desktop {
     pub(super) fn wave_key(&mut self, method: &str, a: &Value, host: Option<f64>) -> Result<Value> {
         // Always allow release, even if an agent just changed the revision.
-        if method == "waveQuiet" {
+        if method == "waveGlides" {
+            self.doc.check(parse(&a["revision"])?)?;
+            let values = parse::<Vec<(u16, f64, u8, u8)>>(&a["values"])?;
+            self.player.wave_glides(&values)?;
+        } else if method == "waveSweep" {
+            self.doc.check(parse(&a["revision"])?)?;
+            let patch: crate::wave::Patch = parse(&a["values"])?;
+            patch.check()?;
+            self.player
+                .wave_sweep(crate::wave::Sweep::new(&patch, self.doc.project.grid()))?;
+        } else if method == "waveQuiet" {
             self.player.end_wave_keys()?;
         } else {
             let slot: u8 = parse(&a["slot"])?;
@@ -70,6 +80,12 @@ impl Desktop {
                 })?;
                 if let Some(cents) = parse::<Option<f64>>(&a["wheel"])? {
                     render.set_wheel(realtime::wheel_factor(cents)?);
+                }
+                if let Some(touch) = parse::<Option<[u8; 2]>>(&a["touch"])? {
+                    if touch.iter().any(|&v| v > 127) {
+                        return Err("Проверьте давление и яркость".into());
+                    }
+                    render.set_touch(touch);
                 }
                 self.player.preview(render, token)?;
             }
@@ -115,6 +131,92 @@ mod tests {
             assert_eq!(n.step, -4);
             assert!((keys.seconds_between(0, n.duration) - 30.).abs() < 0.001);
         }
+    }
+
+    #[test]
+    fn held_wave_sweeps_pitch_and_gain_without_restarting_or_blocking_release() {
+        let dir = std::env::temp_dir().join(workspace::unique());
+        let (player, mut mixer) = realtime::pair();
+        let mut p = Project::blank();
+        p.edo = 19;
+        p.space = 0.;
+        p.echo = 0.;
+        let mut desk =
+            Desktop::new(Workspace::open_with(dir.clone(), || p).unwrap(), player).unwrap();
+        let rev = desk.doc.revision;
+        let mut a = play(0, rev);
+        a["args"]["step"] = json!(0);
+        a["args"]["patch"] = json!({"mix":100.,"b":0,"morph_b":0.,"tune":0.,"attack":100.,"sustain":100.,
+            "unison":1,"drive":0.,"sub":0.,"filter":4,"fm":0.,"noise":0.,"vibrato":0.,"drift":0.,"scan":0.,"output":0.});
+        let mut values = a["args"]["patch"].clone();
+        values["tune"] = json!(701.955);
+        values["snap_b"] = json!(true);
+        values["output"] = json!(-20.);
+        let sweep = json!({"method":"waveSweep","args":{"revision":rev,"values":values}});
+        let mut broken = sweep.clone();
+        broken["args"]["values"]["cutoff"] = json!(-90.);
+        assert!(desk.command(&broken).is_err());
+        let mut stale = sweep.clone();
+        stale["args"]["revision"] = json!(rev + 1);
+        assert!(desk.command(&stale).is_err());
+        let mut channel = |frames: usize| {
+            let mut buf = vec![0.; frames * 2];
+            mixer.fill(&mut buf);
+            buf.into_iter().step_by(2).collect::<Vec<_>>()
+        };
+        let peak = |a: &[f32]| a.iter().copied().map(f32::abs).fold(0., f32::max);
+        desk.command(&a).unwrap();
+        let before = channel(24000);
+        let full = peak(&before[9000..]);
+        let after = channel(123);
+        desk.command(&sweep).unwrap();
+        let next = channel(24000);
+        assert!(full > 0.005);
+        assert!((next[0] - after[122]).abs() < 0.08 * full);
+        assert!(peak(&next[..100]) > 0.65 * full);
+        assert!((peak(&next[800..]) / full - 0.1).abs() < 0.001);
+        let edges = next
+            .windows(2)
+            .enumerate()
+            .skip(800)
+            .filter(|(_, s)| s[0] < 0. && s[1] >= 0.)
+            .map(|(i, s)| i as f64 - f64::from(s[0] / (s[1] - s[0])))
+            .collect::<Vec<_>>();
+        let hz = 48000. * (edges.len() - 1) as f64 / (edges.last().unwrap() - edges[0]);
+        assert!((1200. * (hz / 440.).log2() - 11. * 1200. / 19.).abs() < 0.01);
+        // Bend the held voice by a quarter tone. Expression uses keyboard
+        // slots, never transport or piano-roll preview token numbers.
+        let glides =
+            |values: Value| json!({"method":"waveGlides","args":{"revision":rev,"values":values}});
+        for bad in [
+            json!([[8, 0., 0, 64]]),
+            json!([[6600, 0., 0, 64]]),
+            json!([[0, 1201., 0, 64]]),
+            json!([[0, 0., 128, 64]]),
+        ] {
+            assert!(desk.command(&glides(bad)).is_err());
+        }
+        desk.command(&glides(json!([[0, -50., 0, 64]]))).unwrap();
+        let lower = channel(24000);
+        let edges = lower
+            .windows(2)
+            .enumerate()
+            .skip(1800)
+            .filter(|(_, s)| s[0] < 0. && s[1] >= 0.)
+            .map(|(i, s)| i as f64 - f64::from(s[0] / (s[1] - s[0])))
+            .collect::<Vec<_>>();
+        let bent = 48000. * (edges.len() - 1) as f64 / (edges.last().unwrap() - edges[0]);
+        assert!((1200. * (bent / hz).log2() + 50.).abs() < 0.01);
+        // The DAW can pause its callback in the middle of a drag.
+        for _ in 0..100 {
+            desk.command(&sweep).unwrap();
+        }
+        desk.command(&json!({"method":"waveQuiet"})).unwrap();
+        channel(2400);
+        assert_eq!(peak(&channel(300)), 0.);
+        assert_eq!(rev, desk.doc.revision);
+        assert!(desk.doc.project.tracks[0].wave.is_none());
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

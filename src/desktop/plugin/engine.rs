@@ -223,7 +223,7 @@ pub struct Gesture {
 }
 #[derive(Debug)]
 pub struct ScaleRun {
-    pitches: Vec<f64>,
+    pitches: Vec<(i32, f64)>,
     probe: Option<Box<probe::Probe>>,
     track: u8,
     interval: f64,
@@ -252,6 +252,7 @@ pub enum Command {
     Seek(u32),
     Stop(u32),
     Tap {
+        step: i32,
         pitch: f64,
         velocity: u8,
         token: u32,
@@ -430,7 +431,7 @@ impl Editor {
         self.command(Command::Scale(ScaleRun {
             pitches: notes
                 .iter()
-                .map(|n| midi(p.grid(), p.reference_hz, n.step, n.fine))
+                .map(|n| (n.step, midi(p.grid(), p.reference_hz, n.step, n.fine)))
                 .collect(),
             track,
             interval: ticks as f64 * per_tick / notes.len() as f64,
@@ -461,7 +462,7 @@ impl Editor {
         let ticket = (measure && self.in_flight < 3).then_some(id);
         self.command(Command::Scale(ScaleRun {
             pitches: [step, step + 1]
-                .map(|s| midi(p.grid(), p.reference_hz, s, 0.))
+                .map(|s| (s, midi(p.grid(), p.reference_hz, s, 0.)))
                 .into(),
             track,
             interval: probe::STEP_SECONDS,
@@ -507,6 +508,7 @@ impl Editor {
             modulation: n.modulation,
         });
         self.command(Command::Tap {
+            step: n.step,
             pitch,
             gesture,
             velocity: n.velocity.unwrap_or(104).clamp(1, 127),
@@ -570,6 +572,7 @@ pub struct Clock {
 pub type Emit<'a> = dyn FnMut(u32, u8, u8, u8) + 'a;
 struct Attack {
     src: Source,
+    step: i32,
     track: u8,
     pitch: f64,
     key: u8,
@@ -809,6 +812,7 @@ impl Engine {
     fn start(&mut self, port: &mut Port, attack: Attack, gesture: Option<Gesture>) {
         let Attack {
             src,
+            step,
             track,
             pitch,
             key,
@@ -911,7 +915,7 @@ impl Engine {
             ..Default::default()
         };
         self.expires = self.expires.min(until);
-        self.plan.studio.start(i, &self.voices[i], fx, port);
+        self.plan.studio.start(i, &self.voices[i], step, fx, port);
         self.plan
             .studio
             .message(track, port, 0xe0, ch, (bend & 127) as u8, (bend >> 7) as u8);
@@ -1048,6 +1052,7 @@ impl Engine {
                 Attack {
                     src,
                     track: self.entry.track(),
+                    step,
                     pitch,
                     key: k,
                     vel: velocity,
@@ -1088,6 +1093,7 @@ impl Engine {
                 Attack {
                     src: Source::Score(i),
                     track: h.track as u8,
+                    step: n.step,
                     pitch,
                     key: h.key,
                     vel: h.vel,
@@ -1164,7 +1170,7 @@ impl Engine {
         let Some(run) = self.scale.as_mut() else {
             return;
         };
-        let pitch = run.pitches[run.index];
+        let (step, pitch) = run.pitches[run.index];
         let last = run.index + 1 == run.pitches.len();
         let duration = if last {
             run.last_duration
@@ -1174,6 +1180,7 @@ impl Engine {
         let attack = Attack {
             src: Source::Preview(SCALE_TOKEN),
             track: run.track,
+            step,
             pitch,
             key: key(pitch, &[], self.plan.options.bend).0,
             vel: run.velocity,
@@ -1278,6 +1285,7 @@ impl Engine {
                 self.release_by(Source::Preview(token), port);
             }
             Command::Tap {
+                step,
                 pitch,
                 velocity,
                 seconds,
@@ -1307,6 +1315,7 @@ impl Engine {
                     port,
                     Attack {
                         src: Source::Preview(token),
+                        step,
                         track,
                         pitch,
                         key: k,

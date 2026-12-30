@@ -327,28 +327,28 @@ pub fn tools() -> Vec<Value> {
     add!(
         "instruments",
         Search,
-        "Wave: source=wave, query or id 1..192. With track+revision, read the patch or draft via id/set. Other sources: synth 1..1000, acoustic 1001..1024, saved. Rank via like or track. preset+track+revision drafts a saved tone.",
+        "source=wave: query or id 1..208. With track+revision read or draft via id/set. Also synth 1..1000, acoustic 1001..1024, saved. Rank via like or track. preset+track+revision drafts a saved tone.",
         true,
         false
     );
     add!(
         "analyze",
         Query,
-        "Pitches, close pairs, interval counts, grid errors. contrast_edo (12 or 19 for 12) finds 3 largest shifts by seconds × velocity². Filter ids, track or ticks. No paging.",
+        "Pitches, pairs, interval counts and grid errors by ids, track or ticks. contrast_edo (12 or 19 for 12) ranks 3 shifts by seconds × velocity². Unpaged.",
         true,
         false
     );
     add!(
         "tempo",
         crate::tempo::Query,
-        "Tempo map for score or draft. Convert ticks ↔ seconds. Page from/to via offset,limit (max 256). Write via tempo or tempo_ramp edits.",
+        "Score/draft ticks ↔ seconds. Page from/to via offset,limit (max 256). Edit tempo or tempo_ramp.",
         true,
         false
     );
     add!(
         "automation",
         crate::automation::Query,
-        "Lane values at two inclusive ticks or paged points. Expression 0..1 multiplies gain. Pan -1..1 offsets track pan. Write via automation edits.",
+        "Two inclusive ticks or paged lane points. Expression 0..1 scales gain. Pan -1..1 offsets pan. Use automation edits.",
         true,
         false
     );

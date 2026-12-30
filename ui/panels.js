@@ -1422,7 +1422,7 @@ function describeMap(m) {
   if (d.outside_view) differences.push(uiText('вне фрагмента — ') + d.outside_view + uiText(' нот'));
   return differences.length ? differences.join(' · ') : uiText('Высоты и время сохранены');
 }
-async function mcpPanel() {
+async function mcpPanel(options) {
   const data = await rpc('review'),
     review = data.review,
     st = review.status;
@@ -1430,6 +1430,26 @@ async function mcpPanel() {
     currentRev = revision,
     track = trackID,
     sel = selNotes();
+  const decide = async (accepted) => {
+    const d = await rpc('decide', {
+      revision: review.revision,
+      id: review.id,
+      accepted,
+      feedback: $('#feedback')?.value.trim() || '',
+    });
+    comparing = false;
+    close();
+    applyState(d);
+    focusNotes(false);
+    toast(accepted === null ? uiText('Запрос закрыт') : uiText('Вариант принят'));
+  };
+  const wave = ready && review.takes[0]?.wave_track;
+  if (wave && !options?.notes && review.takes.every((t) => t.wave_track === wave)) {
+    if (playing) await transport('pause');
+    const bank = await rpc('waveReview', { revision: review.revision, id: review.id, index: 0 });
+    if (revision !== review.revision) return studioStale();
+    return waveComparison(review, bank, decide);
+  }
   const from = sel.length ? Math.min(...sel.map((n) => n.start)) : p.loop_start;
   const to = sel.length ? Math.max(...sel.map((n) => n.start + n.duration)) : p.loop_end;
   const waitingForTakes = st === 'requested';
@@ -1464,7 +1484,10 @@ async function mcpPanel() {
         (t, i) => uiText`
     <div class="take"><button class="action" data-listen="${i - 1}" title="Прослушать">${icon('play', 14)}</button>
     <div><h3>${esc(t.name)} · ${esc(reviewTuning(t))}</h3><small>${esc(t.description)}</small>${t.wav ? uiText`<small>WAV · ${esc(t.wav.instrument)} · ${fmt(t.wav.root_hz, 2)} Гц</small>` : ''}</div>
-    <button class="action" data-inspect="${i - 1}">${icon('chart', 14)}Карта</button>
+    <div class="row">
+      ${t.wave_track == null ? '' : `<button type="button" class="action" data-wave-review="${i - 1}" title="${lab('Play this sound in Wave before accepting', 'Сыграть на этом звуке в Wave до принятия')}">${icon('wave', 14)}Wave</button>`}
+      <button class="action" data-inspect="${i - 1}">${icon('chart', 14)}Карта</button>
+    </div>
     ${i ? uiText`<button class="primary" data-accept="${i - 1}">Принять</button>` : ''}</div>`,
       )
       .join('')}
@@ -1535,21 +1558,9 @@ async function mcpPanel() {
     ask.onclick = () => publishRequest(false);
     button.onclick = () => publishRequest(true);
   }
-  const decide = async (accepted) => {
-    const d = await rpc('decide', {
-      revision: review.revision,
-      id: review.id,
-      accepted,
-      feedback: $('#feedback')?.value.trim() || '',
-    });
-    comparing = false;
-    close();
-    applyState(d);
-    focusNotes(false);
-    toast(accepted === null ? uiText('Запрос закрыт') : uiText('Вариант принят'));
-  };
   if ($('#decline')) $('#decline').onclick = () => decide(null);
   if (ready) {
+    $('#agentBody').dataset.reviewId = review.id;
     $('#makeAssembly').onclick = () => assemblyPanel(review, $('#feedback').value);
     const graph = $('#reviewGraph'),
       head = $('#reviewHead'),
@@ -1604,16 +1615,34 @@ async function mcpPanel() {
           if (active !== +b.dataset.listen) inspect(+b.dataset.listen);
         }),
     );
+    $$('[data-wave-review]').forEach((b) => {
+      b.onclick = async () => {
+        if (b.disabled) return;
+        b.disabled = true;
+        try {
+          if (comparing) {
+            playback++;
+            comparing = false;
+            await transport('stop');
+          }
+          if (b.isConnected && dialog.open) await waveReview(review, +b.dataset.waveReview, b);
+        } catch (e) {
+          if (b.isConnected) fail(e);
+        } finally {
+          b.disabled = false;
+        }
+      };
+    });
     $$('[data-accept]').forEach((b) => (b.onclick = () => decide(+b.dataset.accept)));
   }
 }
 dialog.addEventListener('keydown', (e) => {
-  const keys = $('#reviewQuick');
+  const keys = $('#reviewQuick') || $('#waveOffers');
   if (!keys || !dialog.open || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (e.target.matches('input,textarea,select') || e.isComposing) return;
   const digit = /^(?:Digit|Numpad)([0-5])$/.exec(e.code);
   if (!digit) return;
-  const button = +digit[1] === 0 ? $('#stopCompare') : keys.children[+digit[1] - 1];
+  const button = +digit[1] === 0 ? $('#stopCompare') : keys.querySelectorAll('[data-hear]')[+digit[1] - 1];
   if (!button) return;
   e.preventDefault();
   e.stopPropagation();

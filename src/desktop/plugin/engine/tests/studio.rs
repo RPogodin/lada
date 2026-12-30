@@ -128,3 +128,49 @@ fn plugin_pan_note_track_and_master_inserts() {
     let (_, r, _) = rendered(p, 48000.);
     assert!((peak(&r) / initial - 0.501187).abs() < 0.00005);
 }
+
+#[test]
+fn unequal_wave_intervals_use_the_score_step_before_bend_and_fine() {
+    let mut p = pure();
+    p.temperament = Some(crate::temperament::Temperament::Just);
+    p.edo = 7;
+    p.reference_hz = 432.;
+    let t = &mut p.tracks[0];
+    let b = t.wave.as_mut().unwrap();
+    b.mix = 100.;
+    b.b = 0;
+    b.morph_b = 0.;
+    b.tune = 701.955;
+    b.snap_b = true;
+    t.notes[0].step = -6;
+    t.notes[0].fine = -1.25;
+    t.notes[0].bend = vec![
+        Bend {
+            at: 0.,
+            cents: 320.,
+        },
+        Bend {
+            at: 1.,
+            cents: 320.,
+        },
+    ];
+    // In just tuning the fifth from degree 1 lands on 5/3 above the
+    // reference, one octave down, before applying this note's bend.
+    let target = 432. * (5. / 6.) * (318.75_f64 / 1200.).exp2();
+    for rate in [44100., 48000., 96000.] {
+        let (l, _, midi) = rendered(p.clone(), rate);
+        assert!(midi.is_empty());
+        let edges = l[..(rate * 0.45) as usize]
+            .windows(2)
+            .enumerate()
+            .skip(1000)
+            .filter(|(_, s)| s[0] < 0. && s[1] >= 0.)
+            .map(|(i, s)| i as f64 - f64::from(s[0] / (s[1] - s[0])))
+            .collect::<Vec<_>>();
+        let hz = rate * (edges.len() - 1) as f64 / (edges.last().unwrap() - edges[0]);
+        assert!(
+            (1200. * (hz / target).log2()).abs() < 0.01,
+            "{hz} vs {target}"
+        );
+    }
+}

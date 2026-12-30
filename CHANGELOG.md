@@ -4,6 +4,22 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-31
+
+### Added
+
+- **[Interval](docs/EDITOR.md#tune-oscillator-b)** lets you tune Wave oscillator B by ear, in cents or with a ratio such as `13:8`. Switch between a fixed interval and the nearest interval in the project tuning. Read both frequencies and the difference in cents. Pin the target to try it on other factory sounds.
+- The **Intervals** family adds 16 presets, bringing the bank to 208. Try **Twin Pines** for a fifth that follows the project grid or **Half Moon** for a fixed 7:4.
+- **[Compare](docs/EDITOR.md#compare-two-sounds)** keeps two editable sounds with independent undo histories. Press **2** to copy the first sound, then use **1** and **2** to switch. **Apply** uses the active version. Save a copy of the other to keep both.
+- Drag the new filter graph horizontally for cutoff and vertically for resonance. One undo restores both controls. The standalone Wave keyboard also responds to pitch bend, channel pressure and brightness (CC74).
+- **[Wave MCP](docs/MCP.md#compare-wave-intervals)** accepts `set.ratio` in `wave_patch`. Use `compare_to` in `wave_audition` for one WAV with both sounds and separate pitch and level measurements.
+- **[Play a proposal in Wave](docs/EDITOR.md#play-an-agents-sound)** before accepting it. Single-track sound proposals get a compact comparison view with oscillator previews, number shortcuts and single-note playback on empty tracks. You can save an edited copy and return to the original proposal with your feedback intact.
+
+### Changed
+
+- With **Auto play** on, 17 continuous controls now glide while you physically hold a key. The attack and oscillator phase continue through changes. **Hold** still retriggers a latched chord at the end of an edit so you can compare short sounds.
+- Existing projects retain fixed oscillator tuning. Preset numbers 1–192 are unchanged. Use Lada and Lada Roll 1.15 or later for patches with grid tracking enabled.
+
 ## [1.14.0] - 2026-12-31
 
 ### Added
@@ -214,7 +230,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/RPogodin/lada/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/RPogodin/lada/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/RPogodin/lada/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/RPogodin/lada/compare/v1.11.0...v1.12.0
