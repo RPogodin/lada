@@ -38,6 +38,8 @@ Select one or more melody notes. Click **Variations** next to **Listen** in the 
 3. Use **1** for the original and the numbers beside the other rows to switch by ear. **0** stops playback. **Loop** repeats the excerpt without moving the project loop. It appears for selections at least 60 ticks long.
 4. Click **Apply** to commit one undoable edit. **Cancel** or **Esc** leaves the score intact. Timing, dynamics, bends, per-note controls and fine offsets travel with the notes.
 
+For a hands-free comparison, enable **Loop**, then **A/B** next to **Stop**. Choose a variation. The first pass plays the original (A), the next plays your change (B), and they alternate. The letter tells you what you hear. **Apply** always takes the highlighted variation. Press **1** to hear the original alone or **0** to stop.
+
 Lada looks for thirds and sevenths relative to the chosen root. It moves a note by at most 100 cents and avoids reversing or flattening a rise or fall into the next attack. Notes that overlap on the same track stay in place. If no shift fits, change the listening root or try a single melody line.
 
 To change the second of two repeated thirds, keep the full phrase selected and check **One note**. Use **←** and **→** or the arrows beside the time to move the highlighted strip to the second third. Compare **Original** with **300 → 350 ¢**. You still hear the first third. **Apply** changes and selects just the marked note.

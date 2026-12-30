@@ -283,7 +283,7 @@ impl Control {
             "fivePlay" | "transport" if method == "fivePlay" || a["action"] == "audition" => {
                 self.desk.doc.check(parse(&a["revision"])?)?;
                 let original = &self.desk.doc.project;
-                let (mut other, plan) = if method == "fivePlay" {
+                let (other, plan) = if method == "fivePlay" {
                     self.preview_track(parse(&a["selection"]["track"])?)?;
                     scale::phrase_preview(original, a, Some(parse(&a["host_bpm"])?))?
                 } else {
@@ -292,22 +292,23 @@ impl Control {
                     (original.clone(), plan)
                 };
                 let part = plan.passage;
-                if !part.mix {
-                    for track in &mut other.tracks {
-                        track.mute = track.id != part.track;
-                        track.solo = false;
-                        track.notes.retain(|n| plan.ids.contains(&n.id));
-                    }
-                }
-                other.loop_on = part.repeat;
-                other.loop_start = part.from;
-                other.loop_end = part.to;
+                let first = part.alternate.then(|| plan.prepare(original.clone()));
+                let other = plan.prepare(other);
                 self.desk.player.silence()?;
                 self.desk.playing = false;
-                self.editor
-                    .audition(original, other, self.options, part.from, part.to)?;
+                self.editor.audition_pair(
+                    original,
+                    other,
+                    first,
+                    self.options,
+                    part.from,
+                    part.to,
+                )?;
                 let mut info = json!(part);
                 info["key"] = json!(workspace::unique());
+                if part.alternate {
+                    info["variant"] = false.into();
+                }
                 if !part.mix {
                     info["ids"] = json!(plan.ids);
                 }
@@ -393,6 +394,9 @@ impl Control {
                                     v["playing"] = true.into();
                                 }
                                 v["audition"] = info.clone();
+                                if info.get("variant").is_some() && !waiting {
+                                    v["audition"]["variant"] = json!(s.variant.load(Relaxed));
+                                }
                             }
                             Excerpt::Dialog(_) => {
                                 // A tool can audition a temporary score of a different length.

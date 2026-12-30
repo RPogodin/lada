@@ -233,6 +233,40 @@ fn check_phrase_preview(choice: &str) {
     gui.command(&finish(&solo["audition"]["key"])).unwrap();
     assert!(!gui.playing);
     assert_eq!(gui.seek, 394);
+    // Alternate on the audio clock. While A plays, the chosen edit is
+    // still B. The stored loop and transport must survive both versions.
+    for mix in [false, true] {
+        let mut ab = request(choice, mix);
+        ab["args"]["alternate"] = true.into();
+        ab["args"]["repeat"] = true.into();
+        let heard = gui.command(&ab).unwrap();
+        let key = &heard["audition"]["key"];
+        assert_eq!(heard["audition"]["variant"], false);
+        let frames = if mix { 72000 } else { 24000 };
+        let mut block = [0f32; 2 * 240];
+        for variant in [false, true, false, true] {
+            for _ in 0..frames / 240 {
+                mixer.fill(&mut block);
+            }
+            let status = gui.poll(rev, &json!({"audition_key":key})).unwrap();
+            assert_eq!(status["audition"]["key"], *key);
+            assert_eq!(status["audition"]["variant"], variant);
+            assert!(status["audition"].get("ids").is_none());
+            assert_eq!(gui.doc.project, p);
+        }
+        gui.command(&finish(key)).unwrap();
+        assert_eq!(gui.seek, 394);
+        assert!(!gui.playing);
+        mixer.fill(&mut block);
+        for (which, repeat) in [("original", true), (choice, false)] {
+            ab["args"]["choice"] = which.into();
+            ab["args"]["repeat"] = repeat.into();
+            let ack = gui.command(&ab).unwrap();
+            assert!(ack["audition"].get("variant").is_none());
+            gui.command(&finish(&ack["audition"]["key"])).unwrap();
+            mixer.fill(&mut block);
+        }
+    }
     assert_eq!(gui.doc.project, p);
     assert_eq!(gui.doc.revision, rev);
     assert_eq!(gui.workspace.read().unwrap().revision, rev);

@@ -117,14 +117,23 @@ function variationPanel(root = p.tonic) {
   submit.disabled = true;
   $('#form .actions').insertAdjacentHTML(
     'afterbegin',
-    uiText`<button type="button" class="withText action" id="varStop" aria-keyshortcuts="0" disabled>${icon('stop', 14)}Стоп <kbd>0</kbd></button>`,
+    uiText`<div class="row varListen">
+      <button type="button" class="withText action" id="varStop" aria-keyshortcuts="0" disabled>${icon('stop', 14)}Стоп <kbd>0</kbd></button>
+      <label class="check" hidden title="Чередовать оригинал и выбранный вариант на каждом повторе">
+        <input type="checkbox" id="varAB" aria-label="Чередовать оригинал и выбранный вариант на каждом повторе">A/B
+      </label>
+      <span id="varSide"></span>
+    </div>`,
   );
   const stop = $('#varStop');
+  const alternate = $('#varAB');
   const active = () => field.isConnected && dialog.open;
   const finish = (key) => rpc('finishExcerpt', { key }).catch(fail);
   function pause() {
     play++;
     stop.disabled = true;
+    delete stop.dataset.key;
+    $('#varSide').textContent = '';
     if (key) finish(key);
     key = null;
   }
@@ -171,6 +180,7 @@ function variationPanel(root = p.tonic) {
         choice: option.id,
         mix: mix.checked,
         repeat: loop.checked,
+        alternate: loop.checked && alternate.checked,
       });
       if (!active() || stamp !== play) {
         finish(result.audition.key);
@@ -324,7 +334,8 @@ function variationPanel(root = p.tonic) {
   one.onchange = () => populate(one.checked ? focus.note : undefined, true);
   prev.onclick = () => populate(focus.previous, true);
   next.onclick = () => populate(focus.next, true);
-  mix.onchange = loop.onchange = () => {
+  mix.onchange = loop.onchange = alternate.onchange = () => {
+    alternate.parentNode.hidden = !loop.checked;
     if (chosen) hear(chosen);
   };
   populate();

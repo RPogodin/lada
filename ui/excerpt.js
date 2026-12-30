@@ -3,10 +3,19 @@
 let pickPlayback = null;
 
 function showPick(state) {
-  if ((pickPlayback?.key ?? null) === (state?.key ?? null)) return;
-  pickPlayback = state ? { ...state, ids: new Set(state.ids) } : null;
+  const same = (pickPlayback?.key ?? null) === (state?.key ?? null);
+  if (same && pickPlayback?.variant === state?.variant) return;
   const stop = $('#varStop');
-  if (stop) stop.disabled = !state || state.key !== stop.dataset.key;
+  if (stop) {
+    stop.disabled = !state || state.key !== stop.dataset.key;
+    const ab = !stop.disabled && typeof state.variant === 'boolean';
+    $('#varSide').textContent = ab ? state.variant ? 'B · ' + uiText('Вариант') : 'A · ' + uiText('Оригинал') : '';
+  }
+  if (same) {
+    pickPlayback.variant = state.variant;
+    return;
+  }
+  pickPlayback = state ? { ...state, ids: new Set(state.ids) } : null;
   const button = $('#playPick');
   const label = state ? (state.repeat ? uiText('Повтор') : uiText('Проба')) + (state.mix ? uiText(' в миксе') : uiText(' соло')) : uiText('Слушать');
   button.innerHTML = icon(state ? 'stop' : 'play', 14) + esc(label);

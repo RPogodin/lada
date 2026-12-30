@@ -33,6 +33,12 @@ A [pooled analysis of 12 frequency discrimination studies](https://doi.org/10.10
 
 **One note** keeps the listening passage intact. Lada suggests a note that can move on the grid, falling back to a note that can take a pitch approach. Within a group it favours a longer duration at the playback tempo, then a stronger attack, then a later occurrence. This last choice leaves the opening intact when the same figure repeats. These are editing defaults. The arrows let the player choose any other eligible note.
 
+## Why alternate versions?
+
+In [Diana Deutsch's pitch memory experiments](https://deutsch.ucsd.edu/psychology/pages.php?i=209), hearing other tones during a delay could make two test tones harder to compare. [A later study](https://doi.org/10.1250/ast.25.457) examined how clearly the intervening sounds conveyed pitch. These were recognition tasks with single tones. They cannot tell us which change a listener would prefer in a song.
+
+Try a short selection with **Loop** and **A/B**. Compare one change in isolation, then turn on **In mix**. Each pair uses the same range and backing. If the change is easy to hear alone but disappears in the mix, try a different register or leave the original in place.
+
 ## When the bass changes
 
 [Emily Schwitzgebel and Christopher Wm. White](https://doi.org/10.1525/mp.2021.39.1.41) asked musicians how chord progressions could end. Bass motion and chord tones both influenced their ratings. The effect varied across progressions. Their study concerned tonal harmony. It offers no rule for choosing the most appealing microtonal interval.

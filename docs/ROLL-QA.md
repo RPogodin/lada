@@ -65,6 +65,10 @@ The isolated host selected the first A4 in the four-note test, opened **Move not
 
 Each row reports one render. The patch can vary on the next pass. After the corresponding host run, use `python3 plugin/tests/pitch.py shift-dls`, `shift-omni` or `shift-omni-vst` to check the sustained portion of the note. Separate tests route a slide, a motif, a counterline and other edits through the audio loop and check that switching back restores the original score and cursor.
 
+## Alternating a pitch approach with the original
+
+The host test plays an 800-tick note at 120 BPM. At 48 kHz, the four attacks fall on frames 0, 20,000, 40,000 and 60,000 even with 257-frame buffers. A starts at MIDI pitch 72. B starts at 71.5 and reaches 72 after 100 ms, within one MIDI control interval. The test checks the letter in the plug-in, sends **0** during the second B pass and counts four releases. It runs with the transport stopped.
+
 ## Following a moving bass
 
 The plug-in host opened **Phrase variations** and selected the second track as the bass reference. In 24 EDO the four pairs started an octave and 300 cents apart. **300 → 350 ¢** raised every upper note by one step while leaving the bass in place. The test read the MIDI key and pitch bend on each channel at every attack.

@@ -225,29 +225,27 @@ impl Desktop {
         self.started = Instant::now();
         Ok(())
     }
-    fn audition(&mut self, mut p: Project, plan: bridge::AuditionPlan) -> Result<()> {
+    fn audition(&mut self, p: Project, plan: bridge::AuditionPlan) -> Result<()> {
         let part = plan.passage;
-        if !part.mix {
-            p.track_mut(part.track)?
-                .notes
-                .retain(|n| plan.ids.contains(&n.id));
-        }
-        p.loop_on = part.repeat;
-        if part.repeat {
-            p.loop_start = part.from;
-            p.loop_end = part.to;
-        }
-        let r = Render::new(
-            &p,
-            Region {
-                from: part.from,
-                to: Some(part.to),
-                looping: part.repeat,
-                track: (!part.mix).then_some(part.track),
-            },
-            &mut self.cache,
-            &|s| self.workspace.audio(s),
-        )?;
+        let region = Region {
+            from: part.from,
+            to: Some(part.to),
+            looping: part.repeat,
+            track: (!part.mix).then_some(part.track),
+        };
+        let mut render = |project| {
+            Render::new(&plan.prepare(project), region, &mut self.cache, &|s| {
+                self.workspace.audio(s)
+            })
+        };
+        let changed = render(p)?;
+        let r = if part.alternate {
+            let mut original = render(self.doc.project.clone())?;
+            original.alternate_with(changed)?;
+            original
+        } else {
+            changed
+        };
         let home = self.audition.as_ref().map_or(self.seek, |a| a.home);
         self.port.stop(&mut self.player)?;
         self.listening = None;
@@ -274,6 +272,10 @@ impl Desktop {
         };
         let mut info = json!(a.part);
         info["key"] = json!(a.key);
+        if a.part.alternate {
+            let same = known.as_str() == Some(a.key.as_str());
+            info["variant"] = json!(same && self.player.variant());
+        }
         // The highlight set can exceed half a megabyte. Only the local
         // window gets it, once, on seeing a new solo performance.
         if !a.part.mix && known.as_str() != Some(a.key.as_str()) {

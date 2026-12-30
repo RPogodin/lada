@@ -43,6 +43,7 @@ module.exports = async function checkVariations(page) {
   assert.match(await page.innerText(picker + 'approach]'), en ? /Pitch approach/ : /Подъезд/);
   assert.equal(await page.locator('#varMix').isChecked(), true);
   assert.equal(await page.locator('#varLoop').isChecked(), false);
+  assert.equal(await page.locator('#varAB').isVisible(), false);
   assert.equal(await page.locator(picker + 'original]').getAttribute('aria-keyshortcuts'), '1');
   await page.keyboard.press('1');
   await page.waitForSelector('[data-variation=original][aria-pressed=true]');
@@ -72,10 +73,35 @@ module.exports = async function checkVariations(page) {
   await page.keyboard.press('3');
   await page.waitForSelector('[data-variation=low][aria-pressed=true]');
   await page.waitForFunction(() => pickPlayback?.repeat && !pickPlayback.mix);
+  assert.equal(await page.locator('#varAB').isVisible(), true);
+  assert.equal(await page.locator('#varAB').isChecked(), false);
+  await click('#varAB');
+  await page.waitForFunction(() => pickPlayback?.variant === false);
+  assert.equal(await page.innerText('#varSide'), en ? 'A · Original' : 'A · Оригинал');
+  const loopKey = await page.evaluate(() => pickPlayback.key);
+  const applyAt = await page.locator('#form [type=submit]').boundingBox();
+  await page.waitForFunction(() => pickPlayback?.variant === true);
+  assert.equal(await page.innerText('#varSide'), en ? 'B · Version' : 'B · Вариант');
+  assert.equal(await page.evaluate(() => pickPlayback.key), loopKey);
+  assert.equal(await page.evaluate(() => pickPlayback.ids.size), 8);
+  assert.deepEqual(await page.locator('#form [type=submit]').boundingBox(), applyAt);
+  assert.equal(await page.locator('#form [type=submit]').isDisabled(), false);
+  assert.equal(await page.locator('[aria-pressed=true][data-variation]').getAttribute('data-variation'), 'low');
+  assert.equal(
+    await page.evaluate(() => {
+      const b = $('#dialogBody');
+      return b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1;
+    }),
+    true,
+  );
+  assert.deepEqual(await score(), original);
   await page.keyboard.press('0');
   await page.waitForFunction(() => !pickPlayback);
+  assert.equal(await page.innerText('#varSide'), '');
   await page.keyboard.press('1');
   await page.waitForFunction(() => pickPlayback?.repeat);
+  assert.equal(await page.innerText('#varSide'), '');
+  assert.equal(await page.locator('#form [type=submit]').isDisabled(), true);
   await click('#cancel');
   await idle();
   await page.waitForFunction(() => !pickPlayback);

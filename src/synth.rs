@@ -1,5 +1,6 @@
 //! The same renderer supplies AudioQueue and bounce files. All tables, buffers,
 //! and score events are prepared outside the audio callback.
+mod alternate;
 mod cycle;
 mod touch;
 use crate::{
@@ -625,6 +626,7 @@ pub struct Render {
     tail: u64,
     elapsed: u64,
     carry: Vec<Event>,
+    alternate: Option<Box<alternate::Pass>>,
 }
 impl Render {
     /// Play a dry excerpt of the normalized, local mono source through the
@@ -831,6 +833,7 @@ impl Render {
             tail: RATE as u64 * 3,
             elapsed: 0,
             carry,
+            alternate: None,
         };
         result.seek(result.start);
         Ok(result)
@@ -935,6 +938,7 @@ impl Render {
             voice.off(self.loop_at.map(|_| self.channels[voice.channel].volume));
         }
         if let Some(to) = self.loop_at {
+            self.next_pass();
             self.seek(to);
         }
     }

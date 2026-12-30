@@ -93,6 +93,7 @@ pub fn wheel_factor(cents: f64) -> Result<f64> {
 #[derive(Default)]
 struct Status {
     playing: AtomicBool,
+    variant: AtomicBool,
     tick: AtomicU32,
     monitor: AtomicU32,
     lead_frames: AtomicU32,
@@ -268,6 +269,9 @@ impl Player {
     }
     pub fn tick(&self) -> u32 {
         self.status.tick.load(Relaxed)
+    }
+    pub(crate) fn variant(&self) -> bool {
+        self.status.variant.load(Relaxed)
     }
     pub fn peaks(&self) -> [f32; 2] {
         self.status
@@ -520,6 +524,7 @@ impl Mixer {
         self.status.mixing.store(mixing, Relaxed);
         if let Some(p) = &self.active {
             self.status.tick.store(p.render.tick(), Relaxed);
+            self.status.variant.store(p.render.variant(), Relaxed);
         }
         if self.active.as_ref().is_some_and(|p| p.render.finished())
             && let Some(p) = self.active.take()

@@ -204,13 +204,18 @@ struct Instance {
         const bool focus = [label isEqual:@"bass-focus"];
         const bool bass = focus || [label isEqual:@"bass-reference"];
         unsigned matched[2]{};
-        const bool repeat = [label isEqual:@"approach-repeat"];
+        const bool alternate = [label isEqual:@"approach-ab"];
+        const bool repeat = alternate || [label isEqual:@"approach-repeat"];
         int wheel[16]{};
         int voice = -1, key = -1, onset = -1, settled = -1;
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
         NSMutableData *right = [label hasPrefix:@"meter-"] ? [NSMutableData data] : nil;
         for (int i = 0; i < 97000;) {
+            if (alternate && (i == 120 * 257 || i == 180 * 257)) {
+                id side = js(web, @"await poll();return $('#varSide').textContent[0];");
+                check([side isEqual:(i < 40000 ? @"B" : @"A")], "display follows the host loop");
+            }
             if (repeat && i == 260 * 257) {
                 check([js(web, @"if($('#varStop').disabled)return false;"
                                "dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}));"
@@ -253,11 +258,13 @@ struct Instance {
                         const int ch = e.noteOn.channel;
                         check(ch >= 0 && ch < 16, "preview channel");
                         const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
-                        check(std::abs(pitch - expectedPitch) < 0.001, "preview pitch at note-on");
+                        const bool original = alternate && notes % 2 == 0;
+                        check(std::abs(pitch - (original ? arrival : expectedPitch)) < 0.001,
+                              "preview pitch at note-on");
                         voice = ch;
                         key = e.noteOn.pitch;
                         onset = i + e.sampleOffset;
-                        settled = -1;
+                        settled = original ? 0 : -1;
                         if (repeat)
                             check(onset == notes * 20000, "exact 800-tick variation loop");
                     }
@@ -604,7 +611,7 @@ static void test(NSString *which) {
                          "return document.querySelector('#dialogError').hidden") boolValue],
               "pitch approach preview");
         b.play(@"approach-midi", true, false, true, 1, 71.5, 72.);
-        check([js(b.web, @"$('#varLoop').checked=true;"
+        check([js(b.web, @"$('#varLoop').click();"
                          "const el=$('[data-variation=approach]');"
                          "const code='Digit'+el.getAttribute('aria-keyshortcuts');"
                          "dialog.dispatchEvent(new KeyboardEvent('keydown',{code}));"
@@ -616,6 +623,10 @@ static void test(NSString *which) {
                           "return !$('#varStop').disabled && !!pickPlayback?.repeat;") boolValue],
               "stop is available before the first block");
         b.play(@"approach-repeat", true, false, true, 4, 71.5, 72.);
+        check([js(b.web, @"$('#varAB').click();await rpc('vstInfo');"
+                          "return !$('#varStop').disabled && $('#varSide').textContent.startsWith('A');")
+                   boolValue], "loop alternates from the written note");
+        b.play(@"approach-ab", true, false, true, 4, 71.5, 72.);
         js(b.web, @"$('#varLoop').checked=false;return true");
         // Change the host tempo without editing the saved 140 BPM sheet.
         b.tempo = 180.;

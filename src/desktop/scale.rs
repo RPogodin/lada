@@ -60,6 +60,7 @@ pub(super) fn phrase_preview(
     }
     .validate(&other)?
     .ok_or("Проверьте выделение")?;
+    plan.passage.alternate = plan.passage.repeat && id != "original" && a["alternate"] == true;
     if mix {
         // Keep one beat of the actual accompaniment on either side.
         plan.passage.from = plan.passage.from.saturating_sub(PPQ);

@@ -99,6 +99,11 @@ fn key(pitch: f64, curve: &[Bend], range: u8) -> (u8, bool) {
 fn midi(grid: Grid, hz: f64, step: i32, fine: f64) -> f64 {
     69. + 12. * (hz / 440.).log2() + (grid.cents(step) + fine) / 100.
 }
+struct Alternate {
+    p: Project,
+    hits: Vec<Hit>,
+    variant: bool,
+}
 struct Plan {
     p: Project,
     options: Options,
@@ -109,8 +114,19 @@ struct Plan {
     excerpt: Option<(u32, u32)>,
     excerpt_id: u64,
     other: Option<Box<Plan>>,
+    alternate: Option<Box<Alternate>>,
 }
 impl Plan {
+    fn next_pass(&mut self) {
+        // Only the two prepared scores and their event indices change.
+        // The original transport and its restore plan stay parked.
+        if let Some(other) = &mut self.alternate {
+            std::mem::swap(&mut self.hits, &mut other.hits);
+            std::mem::swap(&mut self.p, &mut other.p);
+            other.variant = !other.variant;
+        }
+    }
+
     fn compile(p: Project, options: Options) -> Self {
         let mut hits = Vec::with_capacity(p.count());
         let mut clipped = 0;
@@ -159,6 +175,7 @@ impl Plan {
             excerpt: None,
             excerpt_id: 0,
             other: None,
+            alternate: None,
         }
     }
 }
@@ -168,6 +185,7 @@ pub struct Status {
     pub position: AtomicU32,
     pub running: AtomicBool,
     pub excerpt: AtomicBool,
+    pub variant: AtomicBool,
     processed_excerpt: AtomicU64,
     cancelled_excerpt: AtomicU64,
     pub follows: AtomicBool,
@@ -268,6 +286,17 @@ impl Editor {
         from: u32,
         to: u32,
     ) -> Result<()> {
+        self.audition_pair(p, alt, None, o, from, to)
+    }
+    pub fn audition_pair(
+        &mut self,
+        p: &Project,
+        alt: Project,
+        original: Option<Project>,
+        o: Options,
+        from: u32,
+        to: u32,
+    ) -> Result<()> {
         if from >= to || to > alt.length() {
             return Err("Проверьте границы фрагмента".into());
         }
@@ -278,7 +307,23 @@ impl Editor {
         let mut plan = Box::new(Plan::compile(alt, o));
         plan.other = Some(Box::new(Plan::compile(p.clone(), o)));
         plan.excerpt = Some((from, to));
-        self.preview_warning = routing::check(&plan);
+        let mut warning = routing::check(&plan);
+        if let Some(score) = original {
+            let loops = |p: &Project| p.loop_on && p.loop_start == from && p.loop_end == to;
+            if !loops(&score) || !loops(&plan.p) || score.grid() != plan.p.grid() {
+                return Err("Проверьте границы фрагмента".into());
+            }
+            let mut first = Plan::compile(score, o);
+            first.excerpt = plan.excerpt;
+            warning = warning.or_else(|| routing::check(&first));
+            plan.alternate = Some(Box::new(Alternate {
+                p: first.p,
+                hits: first.hits,
+                variant: true,
+            }));
+            plan.next_pass();
+        }
+        self.preview_warning = warning;
         self.excerpt_id = self.excerpt_id.wrapping_add(1).max(1);
         plan.excerpt_id = self.excerpt_id;
         self.post(plan);
@@ -1242,6 +1287,7 @@ impl Engine {
                 let length = self.plan.excerpt.map_or_else(|| p.length(), |(_, to)| to) as f64;
                 if p.loop_on && self.time + half >= p.loop_end as f64 {
                     let start = p.loop_start as f64 + (self.time - p.loop_end as f64);
+                    self.plan.next_pass();
                     self.locate(start, &mut port)
                 } else if self.time + half >= length {
                     self.silence(&mut port, false);
@@ -1291,6 +1337,10 @@ impl Engine {
         self.status
             .excerpt
             .store(self.plan.excerpt.is_some(), Release);
+        self.status.variant.store(
+            self.plan.alternate.as_ref().is_some_and(|p| p.variant),
+            Relaxed,
+        );
         self.status.running.store(self.running(), Release);
         self.status
             .processed_excerpt

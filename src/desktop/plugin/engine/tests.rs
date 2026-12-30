@@ -694,6 +694,57 @@ fn repeated_approach_keeps_the_offered_bend_and_restores_the_original_host_part(
 }
 
 #[test]
+fn alternating_previews_keep_the_host_clock_and_restore_the_written_pitch() {
+    let (mut c, mut audio) = super::super::Control::create().unwrap();
+    c.desk.doc.project = project(vec![note(1, 6, 0, 480)]);
+    c.publish();
+    block(&mut audio.engine, 0., 128, false, 120., &[]);
+    let state = c.encode().unwrap();
+    let rev = c.desk.doc.revision;
+    let play = serde_json::json!({"method":"fivePlay","args":{
+        "revision":rev,"tonic":0,"selection":{"track":1,"ids":[1]},
+        "host_bpm":120., "mix":false, "repeat":true, "choice":"lift", "alternate":true
+    }});
+    let poll = serde_json::json!({"method":"poll","args":{"revision":rev,"view":{}}});
+    let ack = c.request(&play).unwrap();
+    let key = &ack["audition"]["key"];
+    assert_eq!(ack["audition"]["variant"], false);
+    assert_eq!(c.request(&poll).unwrap()["audition"]["variant"], false);
+    // Four passes in a single buffer. A UI round trip would miss the
+    // boundary, the new part has to begin on that very sample.
+    let heard = block(&mut audio.engine, 0., 37000, false, 120., &[]);
+    assert_eq!(messages(&heard, 0x80).len(), 3);
+    let ons = messages(&heard, 0x90);
+    assert_eq!(ons.len(), 4);
+    let mut bend = 8192u16;
+    let mut pitches = vec![];
+    for (frame, status, a, b) in heard {
+        match status {
+            0xe0 => bend = u16::from(a) | (u16::from(b) << 7),
+            0x90 => pitches.push((frame, f64::from(a) + (f64::from(bend) - 8192.) / 4096.)),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        pitches,
+        [(0, 72.), (12000, 72.5), (24000, 72.), (36000, 72.5)]
+    );
+    let running = c.request(&poll).unwrap();
+    assert_eq!(running["audition"]["variant"], true);
+    assert_eq!(running["audition"]["key"], *key);
+    assert_eq!(c.encode().unwrap(), state);
+    c.request(&serde_json::json!({"method":"finishExcerpt","args":{"key":key}}))
+        .unwrap();
+    let end = block(&mut audio.engine, 0., 48000, false, 120., &[]);
+    assert_eq!(messages(&end, 0x80).len(), 1);
+    assert!(messages(&end, 0x90).is_empty());
+    assert_eq!(audio.engine.plan.p, c.desk.doc.project);
+    let restart = block(&mut audio.engine, 0., 128, true, 120., &[]);
+    assert_eq!(messages(&restart, 0x90), [(0, 0, 72)]);
+    assert!(c.request(&poll).unwrap()["audition"].is_null());
+}
+
+#[test]
 fn a_cancelled_comparison_cannot_start_after_the_host_resumes() {
     let p = project(vec![note(1, 0, 0, 1920)]);
     let (mut ed, mut e) = pair(p.clone(), Options::default());

@@ -345,10 +345,32 @@ pub(crate) struct Passage {
     pub notes: usize,
     pub mix: bool,
     pub repeat: bool,
+    #[serde(skip)]
+    pub alternate: bool,
 }
 pub(crate) struct AuditionPlan {
     pub passage: Passage,
     pub ids: std::collections::HashSet<u32>,
+}
+impl AuditionPlan {
+    /// Constrain both passes to exactly the same notes, time and mix.
+    /// Keep empty track slots to preserve the plug-in's MIDI routing.
+    pub fn prepare(&self, mut score: Project) -> Project {
+        let part = self.passage;
+        if !part.mix {
+            for t in &mut score.tracks {
+                t.mute = t.id != part.track;
+                t.solo = false;
+                t.notes.retain(|n| self.ids.contains(&n.id));
+            }
+        }
+        score.loop_on = part.repeat;
+        if part.repeat {
+            score.loop_start = part.from;
+            score.loop_end = part.to;
+        }
+        score
+    }
 }
 impl Transport {
     pub(crate) fn validate(&self, p: &Project) -> Result<Option<AuditionPlan>> {
@@ -397,6 +419,7 @@ impl Transport {
             notes: ids.len(),
             mix: self.mix.unwrap_or(false),
             repeat,
+            alternate: false,
         };
         Ok(Some(AuditionPlan { passage, ids }))
     }

@@ -332,6 +332,7 @@
   "Существующие ноты": "Existing notes",
   "Нажмите интервал, чтобы услышать его от A4. Знак показывает отклонение от чистого интервала. При сохранении высоты добавится поправка в центах.": "Click an interval to hear it from A4. The sign shows the deviation from a pure ratio. Preserving pitch adds a cent offset.",
   "Оригинал": "Original",
+  "Чередовать оригинал и выбранный вариант на каждом повторе": "Alternate the original and the selected variation on each loop",
   "Стоп": "Stop",
   "Сравнить A/B": "Compare A/B",
   "Свой строй · 2–600 EDO": "Custom tuning · 2–600 EDO",

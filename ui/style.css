@@ -775,8 +775,14 @@ output {
   text-align: center;
   min-width: 62px;
 }
-#varStop {
+.varListen {
   margin-right: auto;
+  gap: 14px;
+}
+#varSide {
+  min-width: 98px;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
 }
 #variations kbd,
 #varStop kbd {

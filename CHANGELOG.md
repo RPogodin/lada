@@ -4,6 +4,10 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+### Added
+
+- **A/B** in **Phrase variations** alternates the original and a variation on each loop. The editor and Lada Roll show which version is playing. **Apply** keeps the chosen change even while you hear the original.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
