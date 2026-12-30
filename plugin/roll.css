@@ -162,6 +162,18 @@
   color: #c1abff;
   background: #2c293a;
 }
+.vst #lrAdvice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vst #lrFit {
+  flex: none;
+  white-space: nowrap;
+}
+.vst #lrCheck {
+  color: var(--green);
+}
 #lrBar #lrWarn,
 .lrWarning {
   color: #fac385;
@@ -305,29 +317,34 @@
   }
 }
 @media (max-height: 700px) {
-  .vst #dialogBody:has(#octavePanel:not([hidden])) {
+  .vst #dialogBody:has(#lrMode) {
     padding-block: 6px 0;
   }
-  .vst #dialogBody #form:has(#octavePanel:not([hidden])) {
-    gap: 6px;
+  .vst #dialogBody #form:has(#lrMode) {
+    gap: clamp(6px, 5dvh - 19px, 10px);
   }
-  .vst #form:has(#octavePanel:not([hidden])) .lrCurrent {
+  .vst #form .lrCurrent {
     padding: 0;
     background: none;
   }
-  .vst #form:has(#octavePanel:not([hidden])) .lrInstructions {
+  .vst #form .lrInstructions {
     padding-top: 5px;
   }
-  .vst #dialogBody #form:has(#octavePanel:not([hidden])) > .actions:last-child {
+  .vst #dialogBody #form:has(#lrMode) > .actions:last-child {
     padding-block: 6px;
+  }
+  .vst #dialogBody .fields:has(#lrMode) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 6px 12px;
+  }
+  .vst #dialogBody .fields:has(#lrMode) label {
+    gap: 3px;
   }
   .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px 12px;
   }
   .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) label {
     grid-column: span 2;
-    gap: 3px;
   }
   .vst #dialogBody .fields:has(~ #octavePanel:not([hidden])) label:has(#lrMode, #lrRoute) {
     grid-column: span 3;

@@ -147,7 +147,7 @@ impl Control {
         let status = &self.editor.status;
         json!({"options":self.options,"bpm":status.bpm.load(Relaxed) as f64/100.,
             "host":status.follows.load(Relaxed),"clipped":self.editor.clipped,"missing":self.editor.missing,
-            "steals":status.steals.load(Relaxed)})
+            "steals":status.steals.load(Relaxed),"warning":self.editor.warning})
     }
     fn preview_track(&self, id: u32) -> Result<u8> {
         let index = self
@@ -219,7 +219,7 @@ impl Control {
             "finishExcerpt" => {
                 if matches!(&self.excerpt, Some(Excerpt::Selection(info)) if info["key"] == a["key"])
                 {
-                    self.editor.finish_excerpt()?;
+                    self.editor.finish_excerpt();
                     self.excerpt = None;
                 }
                 Value::Null
@@ -253,7 +253,7 @@ impl Control {
             "off" => {
                 let token = parse(&a["token"])?;
                 if matches!(self.excerpt, Some(Excerpt::Dialog(id)) if token == id) {
-                    self.editor.finish_excerpt()?;
+                    self.editor.finish_excerpt();
                     self.excerpt = None;
                 } else {
                     self.editor.command(Command::Off(token))?;
@@ -311,7 +311,8 @@ impl Control {
                 if !part.mix {
                     info["ids"] = json!(plan.ids);
                 }
-                let out = json!({"at":part.from,"playing":true,"audition":info});
+                let out = json!({"at":part.from,"playing":true,"audition":info,
+                    "routing_warning":self.editor.preview_warning});
                 info.as_object_mut().unwrap().remove("ids");
                 self.excerpt = Some(Excerpt::Selection(info));
                 out
@@ -376,14 +377,23 @@ impl Control {
                 }
                 let s = &self.editor.status;
                 if !self.desk.playing || s.follows.load(Relaxed) {
+                    // A suspended host can receive many polls before the next
+                    // process call. Keep Stop available for the queued piece.
+                    let waiting = self.excerpt.is_some() && self.editor.awaiting_excerpt();
                     v["playing"] = json!(s.running.load(Acquire));
                     v["at"] = json!(s.position.load(Relaxed));
                     v["lead_frames"] = json!(0);
-                    if s.excerpt.load(Acquire)
+                    if (waiting || s.excerpt.load(Acquire))
                         && let Some(source) = &self.excerpt
                     {
                         match source {
-                            Excerpt::Selection(info) => v["audition"] = info.clone(),
+                            Excerpt::Selection(info) => {
+                                if waiting {
+                                    v["at"] = info["from"].clone();
+                                    v["playing"] = true.into();
+                                }
+                                v["audition"] = info.clone();
+                            }
                             Excerpt::Dialog(_) => {
                                 // A tool can audition a temporary score of a different length.
                                 // Keep the main playhead parked during that comparison.

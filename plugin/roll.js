@@ -215,6 +215,34 @@ function vstSetUnit(unit) {
   vstUnit = unit;
   vstLabels();
 }
+function vstRoutingText(w) {
+  const reason = {
+    bend: uiText('Нотам нужен разный Pitch Bend на одном канале. Одна из них оборвётся.'),
+    gesture: uiText('Изгибу или экспрессии нужен отдельный канал. Одна из нот оборвётся.'),
+    key: uiText('Один MIDI-номер звучит дважды на одном канале. Вторая нота прервёт первую.'),
+    channels: uiText('Одновременных нот больше, чем выделенных каналов. Один из голосов оборвётся.'),
+    capacity: uiText('Звучит больше 32 нот. Уменьшите число одновременных голосов.'),
+  }[w.reason];
+  return uiText('Такт ') + w.bar + '.' + w.beat + ' · ' + reason;
+}
+function vstRoutingPanel(w, first) {
+  if (!w) return '';
+  const title = esc(vstRoutingText(w));
+  if (!w.suggestion) return `<small class="lrWarning">${title} ${vstRoutingHint(w)}</small>`;
+  const name = w.suggestion === 'tracks' ? uiText('Канал на дорожку') : uiText('Канал на голос');
+  const channels = first + '–' + (first + w.count - 1);
+  return `<div id="lrAdvice">
+    <small class="lrWarning">${title}</small>
+    <button class="action" type="button" id="lrFit">${name} · ${channels}</button>
+    <small id="lrCheck" hidden>${uiText('Настройте приём в синтезаторе на каналах')} ${channels}.</small>
+  </div>`;
+}
+function vstRoutingHint(w) {
+  if (w.suggestion) return uiText('Выберите независимые каналы в настройках MIDI.');
+  return w.count > 16
+    ? uiText('Сократите перекрытие нот или разнесите партии по экземплярам Lada Roll.')
+    : uiText('Выберите меньший номер первого канала или сократите перекрытие нот.');
+}
 function vstWarning() {
   const o = vstStatus,
     u = vstUnit;
@@ -225,7 +253,7 @@ function vstWarning() {
   if (u.lost) return uiText('FL не приняла события MIDI · ') + u.lost;
   if (o.missing) return uiText('Нет канала для нот · ') + o.missing;
   if (o.clipped) return uiText('Не хватает Bend · ') + o.clipped;
-  if (o.steals) return uiText('Снято голосов · ') + o.steals;
+  if (o.steals && !o.warning) return uiText('Снято голосов · ') + o.steals;
   return '';
 }
 function vstLabels() {
@@ -252,9 +280,17 @@ function vstLabels() {
   label('#lrBend', 'Bend ±' + o.bend);
   if (vstStatus.bpm > 0 && $('#bpm').value !== String(vstStatus.bpm)) $('#bpm').value = vstStatus.bpm;
   const warn = vstWarning();
-  $('#lrWarn').hidden = !warn;
-  label('#lrWarn', warn);
-  $('#lrWarn').title = warn;
+  const issue = vstStatus.warning;
+  const badge = warn || (issue ? uiText('Обрыв · ') + issue.bar + '.' + issue.beat : '');
+  const alert = $('#lrWarn');
+  if (alert.hidden !== !badge) alert.hidden = !badge;
+  label('#lrWarn', badge);
+  const detail = issue ? vstRoutingText(issue) : '';
+  const title = [warn, detail].filter(Boolean).join(' ');
+  if (alert.title !== title) {
+    alert.title = title;
+    alert.setAttribute('aria-label', title);
+  }
   vstTracks();
 }
 function vstNoun(n) {
@@ -323,6 +359,7 @@ function vstUpdate(data) {
 }
 function vstPanel() {
   const o = vstStatus.options;
+  const issue = vstStatus.warning;
   const select = (id, label, pairs, chosen) =>
     `<label>${label}<select id="${id}">${pairs.map(([v, n]) => opt(v, n, chosen === v)).join('')}</select></label>`;
   const warn = vstWarning();
@@ -331,6 +368,7 @@ function vstPanel() {
     uiText`
     <div class="lrCurrent">${icon('wave', 20)}<b>${esc(vstUnit?.name || 'Lada Roll')}</b><span>${gridName()}</span></div>
     ${warn ? uiText`<small class="lrWarning">${esc(warn)}. Проверьте диапазон изгиба и количество независимых каналов. Сброс счётчика по кнопке «Стоп MIDI».</small>` : ''}
+    ${vstRoutingPanel(issue, o.first)}
     <div class="fields">
     ${select(
       'lrMode',
@@ -398,7 +436,24 @@ function vstPanel() {
       tracks:
         uiText('Порядок дорожек задаёт последовательные MIDI-каналы. Назначьте соответствующие Part в синтезаторе. Разные изгибы требуют разных каналов.'),
     }[route];
+    if ($('#lrFit')) {
+      const current = +$('#lrFirst').value === o.first && +$('#lrRange').value === o.bend;
+      const fits = route === issue.suggestion && (route !== 'voices' || +$('#lrCount').value >= issue.count);
+      $('#lrAdvice').hidden = !current || (route !== o.routing && !fits);
+      $('#lrFit').hidden = fits;
+      $('#lrAdvice .lrWarning').hidden = fits;
+      $('#lrCheck').hidden = !fits;
+    }
   }
   $('#lrMode').onchange = $('#lrRoute').onchange = details;
+  for (const id of ['lrFirst', 'lrRange', 'lrCount']) $('#' + id).oninput = details;
+  if ($('#lrFit')) {
+    $('#lrFit').onclick = () => {
+      $('#lrRoute').value = issue.suggestion;
+      if (issue.suggestion === 'voices') $('#lrCount').value = issue.count;
+      details();
+      $('#lrRoute').focus();
+    };
+  }
   details();
 }

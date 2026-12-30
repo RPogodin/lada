@@ -1,4 +1,5 @@
 mod dialogs;
+mod routing;
 use super::*;
 use crate::{temperament::Temperament, tuning};
 type Event = (usize, u8, u8, u8);
@@ -653,7 +654,16 @@ fn repeated_approach_keeps_the_offered_bend_and_restores_the_original_host_part(
         .request(&serde_json::json!({"method":"fivePlay","args":args}))
         .unwrap();
     assert_eq!(played["audition"]["repeat"], true);
+    let poll =
+        serde_json::json!({"method":"poll","args":{"revision":c.desk.doc.revision,"view":{}}});
+    let waiting = c.request(&poll).unwrap();
+    assert_eq!(waiting["playing"], true);
+    assert_eq!(waiting["audition"]["key"], played["audition"]["key"]);
+    assert_eq!(waiting["at"], 960);
     let heard = block(&mut audio.engine, 0., 37000, false, 120., &[]);
+    let running = c.request(&poll).unwrap();
+    assert_eq!(running["audition"]["key"], played["audition"]["key"]);
+    assert!(running["at"].as_u64().unwrap() > 960);
     let ons = messages(&heard, 0x90);
     assert_eq!(ons.len(), 4);
     assert_eq!(messages(&heard, 0x80).len(), 3);
@@ -677,9 +687,31 @@ fn repeated_approach_keeps_the_offered_bend_and_restores_the_original_host_part(
     )
     .unwrap();
     let ended = block(&mut audio.engine, 0., 25000, false, 120., &[]);
+    assert_eq!(c.request(&poll).unwrap()["playing"], false);
     assert!(messages(&ended, 0x90).is_empty());
     assert_eq!(messages(&ended, 0x80).len(), 1);
     assert_eq!(audio.engine.plan.p, c.desk.doc.project);
+}
+
+#[test]
+fn a_cancelled_comparison_cannot_start_after_the_host_resumes() {
+    let p = project(vec![note(1, 0, 0, 1920)]);
+    let (mut ed, mut e) = pair(p.clone(), Options::default());
+    ed.audition(&p, p.clone(), Options::default(), 0, 1920)
+        .unwrap();
+    assert!(ed.awaiting_excerpt());
+    ed.finish_excerpt();
+    let events = block(&mut e, 0., 128, false, 120., &[]);
+    assert!(messages(&events, 0x90).is_empty());
+    assert!(!ed.awaiting_excerpt());
+    assert!(!ed.status.excerpt.load(Acquire));
+    assert!(!e.running());
+    ed.audition(&p, p.clone(), Options::default(), 0, 1)
+        .unwrap();
+    let next = block(&mut e, 0., 128, false, 120., &[]);
+    assert_eq!(messages(&next, 0x90).len(), 1);
+    assert!(!ed.awaiting_excerpt());
+    assert!(!ed.status.excerpt.load(Acquire));
 }
 
 #[test]
@@ -691,14 +723,14 @@ fn closing_a_phrase_only_stops_that_version_even_between_audio_blocks() {
     ed.audition(&p, p.clone(), Options::default(), 0, 1920)
         .unwrap();
     block(&mut e, 0., 128, false, 120., &[]);
-    ed.finish_excerpt().unwrap();
+    ed.finish_excerpt();
     ed.audition(&p, alt.clone(), Options::default(), 0, 1920)
         .unwrap();
     let second = block(&mut e, 0., 128, false, 120., &[]);
     assert_eq!(messages(&second, 0x90).len(), 1);
     assert!(e.running());
     assert_eq!(e.plan.p, alt);
-    ed.finish_excerpt().unwrap();
+    ed.finish_excerpt();
     let closed = block(&mut e, 0., 64, false, 120., &[]);
     assert_eq!(messages(&closed, 0x80).len(), 1);
     assert!(!e.running());
@@ -706,7 +738,7 @@ fn closing_a_phrase_only_stops_that_version_even_between_audio_blocks() {
 
     ed.audition(&p, alt, Options::default(), 0, 1920).unwrap();
     block(&mut e, 0., 128, false, 120., &[]);
-    ed.finish_excerpt().unwrap();
+    ed.finish_excerpt();
     let host = block(&mut e, 0., 128, true, 120., &[]);
     assert_eq!(messages(&host, 0x90), [(0, 0, 69)]);
     assert_eq!(e.plan.p, p);

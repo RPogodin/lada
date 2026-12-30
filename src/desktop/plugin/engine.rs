@@ -2,17 +2,19 @@
 //! The editor reclaims all retired scores, including when a DAW suspends audio.
 mod entry;
 mod probe;
+mod routing;
 use crate::desktop::scale::TOKEN as SCALE_TOKEN;
 use crate::keyboard::Octave;
 use crate::{Result, automation::Lane, music::*, temperament::Grid};
 pub(super) use probe::Reading;
+use routing::Pitch;
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 use std::ptr;
 use std::sync::{
     Arc,
     atomic::{
-        AtomicBool, AtomicPtr, AtomicU32,
+        AtomicBool, AtomicPtr, AtomicU32, AtomicU64,
         Ordering::{AcqRel, Acquire, Relaxed, Release},
     },
 };
@@ -166,6 +168,8 @@ pub struct Status {
     pub position: AtomicU32,
     pub running: AtomicBool,
     pub excerpt: AtomicBool,
+    processed_excerpt: AtomicU64,
+    cancelled_excerpt: AtomicU64,
     pub follows: AtomicBool,
     pub bpm: AtomicU32,
     pub steals: AtomicU32,
@@ -218,7 +222,6 @@ pub enum Command {
     Start(u32),
     Seek(u32),
     Stop(u32),
-    FinishExcerpt(u64),
     Tap {
         pitch: f64,
         velocity: u8,
@@ -242,6 +245,8 @@ pub struct Editor {
     pub status: Arc<Status>,
     pub clipped: usize,
     pub missing: usize,
+    pub warning: Option<routing::Warning>,
+    pub preview_warning: Option<routing::Warning>,
 }
 impl Editor {
     pub fn publish(&mut self, p: &Project, o: Options) {
@@ -249,6 +254,8 @@ impl Editor {
         let plan = Box::new(Plan::compile(p.clone(), o));
         self.clipped = plan.clipped;
         self.missing = plan.missing;
+        self.warning = routing::check(&plan);
+        self.preview_warning = None;
         self.post(plan);
     }
     // Both versions are prepared off the audio thread. Returning to the
@@ -271,13 +278,21 @@ impl Editor {
         let mut plan = Box::new(Plan::compile(alt, o));
         plan.other = Some(Box::new(Plan::compile(p.clone(), o)));
         plan.excerpt = Some((from, to));
-        self.excerpt_id = self.excerpt_id.wrapping_add(1);
+        self.preview_warning = routing::check(&plan);
+        self.excerpt_id = self.excerpt_id.wrapping_add(1).max(1);
         plan.excerpt_id = self.excerpt_id;
         self.post(plan);
         Ok(())
     }
-    pub fn finish_excerpt(&mut self) -> Result<()> {
-        self.command(Command::FinishExcerpt(self.excerpt_id))
+    pub fn awaiting_excerpt(&self) -> bool {
+        self.status.processed_excerpt.load(Acquire) != self.excerpt_id
+    }
+    pub fn finish_excerpt(&self) {
+        // A stop can arrive between taking the pending score and draining
+        // commands. Keep it until the corresponding plan has been seen.
+        self.status
+            .cancelled_excerpt
+            .store(self.excerpt_id, Release);
     }
     fn post(&mut self, plan: Box<Plan>) {
         let old = self.status.pending.swap(Box::into_raw(plan), AcqRel);
@@ -480,14 +495,15 @@ impl Port<'_> {
         (self.send)(self.offset, code | ch, a, b)
     }
 }
+const VOICE_LIMIT: usize = 32;
 pub struct Engine {
     plan: Box<Plan>,
     entry: entry::Sender,
     recv: Consumer<Command>,
     retire: Producer<Box<Plan>>,
     status: Arc<Status>,
-    voices: [Voice; 32],
-    gestures: [Option<Gesture>; 32],
+    voices: [Voice; VOICE_LIMIT],
+    gestures: [Option<Gesture>; VOICE_LIMIT],
     recycle: Producer<Finished>,
     scale: Option<ScaleRun>,
     scale_at: u64,
@@ -527,6 +543,8 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             status: status.clone(),
             clipped: plan.clipped,
             missing: plan.missing,
+            warning: routing::check(&plan),
+            preview_warning: None,
         },
         Engine {
             entry: keys,
@@ -534,7 +552,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             recv,
             retire,
             status,
-            voices: [Voice::default(); 32],
+            voices: [Voice::default(); VOICE_LIMIT],
             gestures: std::array::from_fn(|_| None),
             recycle,
             scale: None,
@@ -666,17 +684,25 @@ impl Engine {
         };
         // Compatible static notes can share one part. A conflicting wheel
         // must never retune a held note: explicitly release the old voice.
+        let next = Pitch {
+            key,
+            wheel: bend,
+            moving,
+        };
         let mut free = None;
         let mut oldest = (u64::MAX, 0);
         for i in 0..self.voices.len() {
             let v = self.voices[i];
             if v.source != Source::Idle
                 && v.channel == ch
-                && (v.key == key
-                    || moving
-                    || v.moving
-                    || v.wheel != bend
-                    || self.plan.options.routing == Routing::Voices)
+                && (self.plan.options.routing == Routing::Voices
+                    || next
+                        .conflict(Pitch {
+                            key: v.key,
+                            wheel: v.wheel,
+                            moving: v.moving,
+                        })
+                        .is_some())
             {
                 self.end(i, port);
                 self.status.steals.fetch_add(1, Relaxed);
@@ -884,7 +910,9 @@ impl Engine {
             return;
         }
         self.silence(port, false);
-        if let Some(main) = self.plan.other.take() {
+        if let Some(mut main) = self.plan.other.take() {
+            // Even a comparison that ends in its first block has been seen.
+            main.excerpt_id = self.plan.excerpt_id;
             let old = std::mem::replace(&mut self.plan, main);
             self.plan.other = Some(old);
         }
@@ -983,13 +1011,6 @@ impl Engine {
                 self.silence(port, true);
                 self.locate(at as f64, port);
             }
-            Command::FinishExcerpt(id) => {
-                // A new plan may already have arrived before this block.
-                // Never silence the host or a newer A/B pass on dialog close.
-                if self.plan.excerpt_id == id {
-                    self.leave_excerpt(port);
-                }
-            }
             Command::Seek(at) => {
                 if !self.follows {
                     self.locate(at as f64, port)
@@ -1075,7 +1096,11 @@ impl Engine {
             reset |= routing;
         }
         let follow = clock.playing != 0 && self.plan.options.run == Run::Song && !self.bypassed;
-        if (follow || self.bypassed) && self.plan.excerpt.is_some() {
+        if self.plan.excerpt.is_some()
+            && (follow
+                || self.bypassed
+                || self.status.cancelled_excerpt.load(Acquire) == self.plan.excerpt_id)
+        {
             self.leave_excerpt(port);
             reset = true;
         }
@@ -1266,7 +1291,10 @@ impl Engine {
         self.status
             .excerpt
             .store(self.plan.excerpt.is_some(), Release);
-        self.status.running.store(self.running(), Release)
+        self.status.running.store(self.running(), Release);
+        self.status
+            .processed_excerpt
+            .store(self.plan.excerpt_id, Release)
     }
 }
 impl Voice {

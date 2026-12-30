@@ -211,7 +211,8 @@ struct Instance {
         NSMutableData *right = [label hasPrefix:@"meter-"] ? [NSMutableData data] : nil;
         for (int i = 0; i < 97000;) {
             if (repeat && i == 260 * 257) {
-                check([js(web, @"dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}));"
+                check([js(web, @"if($('#varStop').disabled)return false;"
+                               "dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}));"
                                "await rpc('vstInfo');return $('#varStop').disabled;") boolValue],
                       "stop repeating variation from keyboard");
             }
@@ -510,6 +511,39 @@ static void test(NSString *which) {
         return;
     if ([which isEqual:@"ui"]) {
         {
+            Instance fit;
+            fit.load(midi);
+            fit.show();
+            fit.resize(840,500);
+            check([js(fit.web, @"await edit('Route',[{op:'add_track',name:'Sub',instrument:2},"
+                                 "{op:'phrase',track:2,at:0,unit:960,steps:[-25],gate:1}]);"
+                                 "vstStatus=await rpc('vstInfo');vstLabels();"
+                                 "if($('#lrWarn').hidden || vstStatus.warning?.at!==0)return false;"
+                                 "$('#lrWarn').click();const d=$('#dialogBody');"
+                                 "return d.scrollHeight<=d.clientHeight+1 && d.scrollWidth<=d.clientWidth+1 &&"
+                                 "!!$('#lrFit') && "
+                                 "$('#lrFit').textContent.includes(uiText('Канал на дорожку'));")
+                   boolValue], "identify an overlapping bend on one channel before playing");
+            capture(fit.web, @"route-before.png");
+            check([js(fit.web, @"$('#lrFit').click();"
+                                 "const o=await rpc('vstInfo');"
+                                 "const d=$('#dialogBody');"
+                                 "return d.scrollHeight<=d.clientHeight+1 && d.scrollWidth<=d.clientWidth+1 &&"
+                                 "$('#lrRoute').value==='tracks' && o.options.routing==='single' &&"
+                                 "!$('#lrCheck').hidden && $('#lrFit').hidden;") boolValue],
+                  "fill the routing form without changing the saved route");
+            capture(fit.web, @"route-after.png");
+            check([js(fit.web, @"$('#cancel').click();await rpc('vstInfo');"
+                                 "if(vstStatus.options.routing!=='single')return false;"
+                                 "$('#lrOptions').click();$('#lrFit').click();"
+                                 "$('#form').requestSubmit();await rpc('vstInfo');"
+                                 "const o=await rpc('vstInfo');return o.options.routing==='tracks' && !o.warning;")
+                   boolValue], "apply track routing and resolve the conflict");
+            fit.play(@"route-fit",true);
+            check([js(fit.web, @"return (await rpc('vstInfo')).steals===0") boolValue],
+                  "no voices stolen with the suggested route");
+        }
+        {
             Instance duet;
             duet.load(midi);
             duet.show();
@@ -565,6 +599,11 @@ static void test(NSString *which) {
                          "dialog.dispatchEvent(new KeyboardEvent('keydown',{code}));"
                          "await rpc('vstInfo');return !$('#varStop').disabled;") boolValue],
               "start repeating variation from keyboard");
+        // A stopped host can let several editor polls pass before processing
+        // the first audio block. Stop must still target the queued variation.
+        check([js(b.web, @"await poll();await rpc('vstInfo');await poll();"
+                          "return !$('#varStop').disabled && !!pickPlayback?.repeat;") boolValue],
+              "stop is available before the first block");
         b.play(@"approach-repeat", true, false, true, 4, 71.5, 72.);
         js(b.web, @"$('#varLoop').checked=false;return true");
         // Change the host tempo without editing the saved 140 BPM sheet.

@@ -6,6 +6,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Added
 
+- Lada Roll flags the first bar and beat where overlapping MIDI notes would cut each other short. Open **Note cut** to review a channel layout for the written part. You can try it in the settings form before applying it.
 - **Follow bass** in **Phrase variations** compares thirds and sevenths above a moving bass. Pick a reference track and audition the changes in the mix. The bass and the project root stay in place. MCP clients can pass `selection.bass_track` to `tuning` and check `five_notes.bass.covered`.
 - **Test** in Lada Roll shows the target and measured interval from the test tone or a directly hosted synth. The display includes both frequencies, the difference in cents and a hint when the pitch is unstable. The check runs locally with the transport stopped.
 
@@ -15,6 +16,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Fixed
 
+- **Stop** and **0** stay available while a stopped host is waiting to run the first block of a phrase comparison. Cancelling a queued variation keeps it silent when the host resumes.
 - Piano roll column headings keep their spacing in compact windows. The Russian plug-in now labels the track velocity control in Russian.
 
 ## [1.5.0] - 2026-12-30

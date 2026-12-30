@@ -151,6 +151,9 @@ function variationPanel(root = p.tonic) {
       stop.dataset.key = key;
       chosen = option;
       hint.textContent = !chosen.edits ? initialHint : chosen.id === 'approach' ? bendText : compareText;
+      if (window.LADA_VST && result.routing_warning) {
+        hint.textContent = vstRoutingText(result.routing_warning) + ' ' + vstRoutingHint(result.routing_warning);
+      }
       for (const b of list.children) b.setAttribute('aria-pressed', b.dataset.variation === option.id);
       submit.disabled = !chosen.edits;
       stop.disabled = false;
