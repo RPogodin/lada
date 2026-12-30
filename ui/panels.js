@@ -555,6 +555,8 @@ async function instrumentPanel(suggested) {
 
 function tuningPanel(suggested) {
   const initial = p.edo;
+  const track = trackID;
+  const empty = p.tracks.every((t) => !t.notes.length);
   let preset = Number.isInteger(suggested) ? null : tune.preset;
   const picked = selNotes(),
     rev = revision;
@@ -572,17 +574,18 @@ function tuningPanel(suggested) {
     <div class="unequal">${tune.presets.map((t) => `<button type="button" data-grid="${t.id}" title="${esc(t.about)}">${esc(t.name)}</button>`).join('')}</div>
     <div id="gridDetail" hidden><small></small><div class="unequal"></div></div>
     <div class="fields">${num('edo', uiText('Свой строй · 2–600 EDO'), Number.isInteger(suggested) ? suggested : initial, 2, 600)}
-    <label>Существующие ноты<select id="remap">${opt('nearest', uiText('К ближайшей ступени'))}${opt('exact', uiText('Сохранить высоту'))}</select></label></div>
-    <div class="ratios" id="ratios"></div>
-    <small>Нажмите интервал, чтобы услышать его от A4. Знак показывает отклонение от чистого интервала. При сохранении высоты добавится поправка в центах.</small>
-    <div class="row"><small>${picked.length ? uiText('Выделение') : uiText('Петля')}</small><div class="actions">
+    <label ${empty ? 'hidden' : ''}>Существующие ноты<select id="remap">${opt('nearest', uiText('К ближайшей ступени'))}${opt('exact', uiText('Сохранить высоту'))}</select></label></div>
+    <div class="row" id="tuneCompare" ${empty ? 'hidden' : ''}><small>${picked.length ? uiText('Выделение') : uiText('Петля')}</small><div class="actions">
       <button type="button" class="action" id="hearOld">${icon('play', 14)}Оригинал</button>
       <button type="button" class="action" id="hearNew">${icon('play', 14)}<span></span></button>
       <button type="button" id="tuneStop" title="Стоп">${icon('stop', 14)}</button>
       <button type="button" class="action" id="tuneListen">Сравнить A/B</button>
-    </div></div>`,
+    </div></div>
+    <div class="ratios" id="ratios"></div>
+    <small>Нажмите интервал, чтобы услышать его от A4. Знак показывает отклонение от чистого интервала. При сохранении высоты добавится поправка в центах.</small>`,
     async () => {
       const edo = +$('#edo').value;
+      stopStep();
       const changed = edo !== initial || preset?.id !== p.temperament;
       await settings(
         { edo, temperament: preset?.id, keep_pitch: $('#remap').value === 'exact' },
@@ -594,7 +597,34 @@ function tuningPanel(suggested) {
     },
     640,
   );
+  $('#cancel').insertAdjacentHTML(
+    'beforebegin',
+    uiText`<button type="button" class="action" id="hearStep" title="Слушать A4, ступень выше и снова A4">
+      ${icon('play', 14)}Один шаг<span></span>
+    </button>`,
+  );
+  const step = $('#hearStep');
+  let stepActive = false;
+  function stopStep() {
+    if (stepActive) rpc('off', { token: 9802 }).catch(fail);
+    stepActive = false;
+  }
+  whenPanelCloses(stopStep);
+  step.onclick = () => {
+    if (comparing) $('#tuneStop').click();
+    stepActive = true;
+    rpc('scalePreview', {
+      revision: rev,
+      track,
+      edo: +$('#edo').value,
+      temperament: preset?.id,
+      scale: [],
+      tonic: 0,
+      one_step: true,
+    }).catch(fail);
+  };
   const listen = async (edo, temperament) => {
+    stopStep();
     await rpc('tryTuning', {
       edo,
       temperament,
@@ -607,17 +637,29 @@ function tuningPanel(suggested) {
   };
   $('#hearOld').onclick = () => listen(initial, p.temperament);
   $('#hearNew').onclick = () => listen(+$('#edo').value, preset?.id);
-  $('#tuneListen').onclick = () => listeningPanel(+$('#edo').value);
+  $('#tuneListen').onclick = () => {
+    stopStep();
+    listeningPanel(+$('#edo').value);
+  };
   $('#tuneStop').onclick = () => {
+    stopStep();
     transport('stop');
     comparing = false;
   };
   async function info() {
+    stopStep();
     const n = +$('#edo').value;
+    const invalid = n < 2 || n > 600 || !Number.isInteger(n);
+    step.disabled = $('#hearNew').disabled = $('#tuneListen').disabled = invalid;
+    $('#hearStep span').textContent = invalid ? '' : ' · ' + fmt(preset?.cents[1] ?? 1200 / n, 2) + ' ¢';
     $('#hearNew span').textContent = preset?.name || n + ' EDO';
     $('#tuneListen').hidden = !!(preset || tune.preset || window.LADA_VST);
     $('#gridDetail').hidden = !preset;
-    $$('[data-grid]').forEach((b) => b.classList.toggle('on', b.dataset.grid === preset?.id));
+    function mark(b, active) {
+      b.classList.toggle('on', active);
+      b.setAttribute('aria-pressed', active);
+    }
+    $$('[data-grid]').forEach((b) => mark(b, b.dataset.grid === preset?.id));
     if (preset) {
       $('#gridDetail small').textContent = preset.about;
       $('#gridDetail div').innerHTML = preset.cents
@@ -628,11 +670,12 @@ function tuningPanel(suggested) {
           (b.onclick = () => preview(+b.dataset.cents, { edo: n, temperament: preset.id, seconds: 0.7 })),
       );
     }
-    $$('[data-edo]').forEach((b) => b.classList.toggle('on', !preset && +b.dataset.edo === n));
-    if (n < 2 || n > 600 || !Number.isInteger(n)) return;
+    $$('[data-edo]').forEach((b) => mark(b, !preset && +b.dataset.edo === n));
+    $('#ratios').replaceChildren();
+    if (invalid) return;
     const temperament = preset?.id;
     const r = await rpc('tuning', { edo: n, temperament });
-    if (!$('#edo') || +$('#edo').value !== n || temperament !== preset?.id) return;
+    if (!step.isConnected || +$('#edo').value !== n || temperament !== preset?.id) return;
     $('#ratios').innerHTML = r.ratios
       .filter((x) => ['6/5', '5/4', '4/3', '3/2', '7/4', '11/8'].includes(x.ratio))
       .map(
@@ -643,6 +686,7 @@ function tuningPanel(suggested) {
     $$('[data-interval]').forEach(
       (b) =>
         (b.onclick = () => {
+          stopStep();
           preview(0, { edo: n, temperament, seconds: 0.9 });
           preview(+b.dataset.interval, { edo: n, temperament, seconds: 0.9 });
         }),

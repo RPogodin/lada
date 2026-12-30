@@ -7,9 +7,14 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 ### Added
 
 - Play **Z X C V B N** in **Five notes**, then click a scale to hear the same rhythm at different pitches. The six keys also work with the mouse. **Insert** keeps the notes at the cursor. **Draw** keeps the scale for writing by hand.
+- **One step** in the tuning picker plays A4, the next row up and A4 again through the selected instrument. It works before the first note is written.
 - **A/B** in **Phrase variations** alternates the original and a variation on each loop. The editor and Lada Roll show which version is playing. **Apply** keeps the chosen change even while you hear the original.
 - MCP clients can compare two drafts or a draft against the score with `compare_to`. `preview` returns one WAV with separate meters and an exact cue for B. `piano_roll` highlights changes from the same reference.
 - Pass a keyboard `pattern` to MCP `tuning` to get a phrase edit for each five-note scale. The choices include the signed steps under the six keys in the editor.
+
+### Changed
+
+- The tuning picker fits all 29 presets above the action buttons in an 840 × 500 window. Options for remapping and comparing existing notes appear once the project has notes.
 
 ### Fixed
 

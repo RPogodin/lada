@@ -14,9 +14,42 @@ module.exports = async function checkFive(page) {
   await page.evaluate(async () => {
     if (dialog.open) dialog.close();
     await newProject();
-    await settings({ edo: 24, scale: [], tonic: 0 });
   });
   await idle();
+  const blank = await snapshot();
+  await page.setViewportSize({ width: 840, height: 500 });
+  await click('#tuning');
+  await page.waitForSelector('#ratios [data-interval]');
+  assert.equal(await page.locator('#tuneCompare').isVisible(), false);
+  assert.equal(await page.locator('#remap').isVisible(), false);
+  assert.equal(
+    await page.evaluate(() => {
+      const buttons = $$('#edoList button, #edoList + .unequal button');
+      const top = $('#dialogBody').getBoundingClientRect().top;
+      const bottom = $('#hearStep').parentElement.getBoundingClientRect().top;
+      return buttons.filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.top >= top && r.bottom <= bottom && r.width >= b.scrollWidth;
+      }).length;
+    }),
+    29,
+    'All tunings visible above the action row on a compact screen',
+  );
+  await click('[data-grid="pelog"]');
+  await click('#hearStep');
+  assert.match(await page.locator('#hearStep').innerText(), /137[,.]90/);
+  await page.fill('#edo', '1');
+  assert.equal(await page.locator('#hearStep').isDisabled(), true);
+  assert.equal(await page.locator('#ratios button').count(), 0);
+  await click('[data-edo="24"]');
+  await click('#hearStep');
+  assert.match(await page.locator('#hearStep').innerText(), /50[,.]00/);
+  assert.equal(await page.locator('#dialogError').isVisible(), false);
+  assert.deepEqual(await snapshot(), blank);
+  await click('#form [type=submit]');
+  await idle();
+  assert.equal(await page.evaluate(() => p.edo), 24);
+  await page.setViewportSize(size);
   assert.equal(await page.locator('#fiveNotes span').textContent(), title);
   const empty = await snapshot();
   await click('#fiveNotes');

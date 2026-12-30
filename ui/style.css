@@ -1357,7 +1357,7 @@ hr {
 }
 #edoList {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 #edoList button {
@@ -1378,6 +1378,24 @@ hr {
 #edoList small {
   font-weight: 400;
   font-size: 11px;
+}
+#hearStep {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+#hearStep span {
+  color: var(--dim);
+}
+#dialogBody .fields:has(#edo):has(label[hidden]) {
+  display: flex;
+}
+#dialogBody .fields:has(label[hidden]) label:has(#edo) {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+#dialogBody .fields:has(label[hidden]) #edo {
+  width: 96px;
 }
 .ratios {
   display: flex;
@@ -5034,6 +5052,34 @@ button.readout {
   background: var(--panel);
   border-top: 1px solid var(--line);
   z-index: 3;
+}
+@media (max-height: 740px) {
+  #dialog:has(#edoList) {
+    max-height: 96dvh;
+  }
+  #dialog:has(#edoList) .dialogHead {
+    min-height: 46px;
+    padding-block: 6px;
+  }
+  #dialogBody:has(#edoList) {
+    padding-top: 12px;
+  }
+  #dialogBody #form:has(#edoList) {
+    gap: 10px;
+  }
+  #edoList {
+    gap: 5px;
+  }
+  #edoList button {
+    padding-block: 6px;
+    gap: 1px;
+  }
+  #edoList b {
+    font-size: 14px;
+  }
+  #dialogBody #form:has(#edoList) > .actions:last-child {
+    padding-block: 8px;
+  }
 }
 
 /* A compact native language menu stays available in the plug-in as well. */

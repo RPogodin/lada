@@ -10,7 +10,9 @@ Lada is a **microtonal piano roll for macOS**. Write melodies in 2–600 equal d
 
 Open **Warm Current**, the four-track piece that loads on first launch. Press **Space**, then **⌥B** to compare it with a 12 EDO version. Switch between **A** and **B** while the music plays.
 
-For a closer listen, start a new melody with **⌘N**. Choose **24 EDO** and draw three notes on consecutive rows starting at A4. The middle note sits halfway between two piano keys. Select it and press **⌥↑** or **⌥↓** to hear how one 50-cent step changes the phrase.
+For a closer listen, start a new melody with **⌘N**. Click **19 EDO** in the toolbar, select **24 EDO** and press **One step**. You’ll hear A4, a pitch halfway to the next piano key, then A4 again.
+
+Click **Apply**, then **Five notes** at the bottom of the window. Play a short rhythm on **Z** and **X**. Click **Base** and **Higher** to hear one pitch rise by a quarter tone while the rhythm stays the same. **Insert** puts the notes in the piano roll.
 
 The [offline listening edition](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip) works in a browser with AAC support. Unzip it, open `Lada-listen.html` and try **From bar 24**. Each of the 21 pieces includes an editable score and a synchronized 12 EDO comparison.
 

@@ -7,7 +7,7 @@ Lada runs on Intel and Apple Silicon Macs with macOS 13 or later. Unzip the app 
 1. Open Lada and press **Space**. You are hearing *Warm Current* in 19 EDO. Use **M** or **S** on a track to mute or solo it.
 2. Select a note. **⌥↑** moves it one step, about 63 cents here. Press **⇧Space** to hear the note and **⌥⇧Space** to hear its surroundings. **⌘Z** restores the original.
 3. Press **⌥B**. Switch between **A** and **B** while listening to compare tunings.
-4. Press **⌘N** and choose **24 EDO**. Draw notes in three adjacent rows. Every row is half a semitone. Drag a note edge for duration or press **H** for curves.
+4. Press **⌘N**. Click **19 EDO** on the toolbar and choose **24 EDO**. Click **One step** to hear a quarter tone, then **Apply**. Draw three notes on adjacent rows. Drag an edge to change a note’s length or press **H** for curves.
 5. Press **⇧I** to try different instruments. Use **+** to add a response on another track. **G** shows ghost notes.
 6. Press **⌘S** to save an independent project. Choose **Export** for WAV, stems, MIDI, MPE or Scala.
 

@@ -201,6 +201,7 @@ struct Instance {
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
+        const bool stepDemo = [label isEqual:@"step-24"] || [label isEqual:@"step-pelog"];
         const bool fiveKey = [label isEqual:@"five-key"];
         const bool focus = [label isEqual:@"bass-focus"];
         const bool bass = focus || [label isEqual:@"bass-reference"];
@@ -261,6 +262,16 @@ struct Instance {
                         check(pitch == 69. + notes / 2. && i + e.sampleOffset == notes * 21600,
                               "test pitch and onset at 48 kHz");
                     }
+                    if (stepDemo) {
+                        const int ch = e.noteOn.channel;
+                        check(ch >= 0 && ch < 16, "tuning demo channel");
+                        const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
+                        const double distance = [label isEqual:@"step-24"] ? .5 : 141. * 12. / 1227.;
+                        const double expected = 69. + (notes == 1 ? distance : 0.);
+                        printf("Tuning demo %d, pitch %.6f, expected %.6f\n", notes, pitch, expected);
+                        check(std::abs(pitch - expected) < .001 && i + e.sampleOffset == 21600 * notes,
+                              "one real step up and back to the reference");
+                    }
                     if (expectedPitch >= 0) {
                         const int ch = e.noteOn.channel;
                         check(ch >= 0 && ch < 16, "preview channel");
@@ -280,6 +291,8 @@ struct Instance {
                 if (e.type == Event::kNoteOffEvent) {
                     if (pair)
                         check(i + e.sampleOffset == (offs ? 55200 : 17280), "test note release at 48 kHz");
+                    if (stepDemo)
+                        check(i + e.sampleOffset == 21600 * offs + 19425, "step release at 48 kHz");
                     if (arrival >= 0) {
                         check(voice == e.noteOff.channel && e.noteOff.pitch == key && settled >= 0,
                               "approach settled before release");
@@ -597,6 +610,16 @@ static void test(NSString *which) {
         js(b.web, @"$('#lrTest').click();$('#lrPanic').click();await rpc('vstInfo');return true");
         b.play(@"test-cancel", true, false, true, 0);
         b.testShift(@"shift-midi", true);
+        check([js(b.web, @"tuningPanel();$('[data-edo=\"24\"]').click();$('#hearStep').click();"
+                         "await rpc('vstInfo');return $('#hearStep span').textContent.includes('50');") boolValue],
+              "listen to a single 24 EDO step");
+        b.play(@"step-24", true, false, true, 3);
+        check([js(b.web, @"$('[data-grid=pelog]').click();$('#hearStep').click();"
+                         "await rpc('vstInfo');return $('#hearStep span').textContent.includes('137');") boolValue],
+              "listen to the first step of Pelog without applying");
+        b.play(@"step-pelog", true, false, true, 3);
+        check([js(b.web, @"$('#cancel').click();await rpc('vstInfo');return p.edo===24&&!p.temperament;")
+               boolValue], "keep current tuning");
         check([js(b.web, @"fivePanel();return !!document.querySelector('#fiveRoot');") boolValue],
               "five-note panel");
         spin(.3);

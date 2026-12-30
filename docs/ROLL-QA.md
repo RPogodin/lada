@@ -53,6 +53,10 @@ The isolated host runs the actual VST3 editor with 257-frame blocks at 48 kHz. T
 
 Both language modes passed. The test allows one millisecond for the final pitch update and checks that the note holds its target until release. It also checks that closing the comparison leaves the stored note and original tuning intact.
 
+## Auditioning one step before applying a tuning
+
+The isolated host clicked **One step** twice on a 24 EDO project, once with 24 EDO selected and once with Pelog. At 48 kHz, the reference, upper note and reference started at frames 0, 21,600 and 43,200. With a ±2 semitone pitch bend range the upper note measured 50.0000 cents in 24 EDO and 137.8906 cents for the 137.8973-cent target in Pelog. Both language modes returned to the original project after Cancel. These are MIDI measurements before synthesis.
+
 ## Replaying a phrase on a different scale
 
 In both languages the isolated host opened **Five notes** in 24 EDO and pressed **X** with **Higher** selected. The MIDI pitch was 72.5. Switching to **Base** while holding the key released the note. Clicking **Lower** replayed the same key at 71.5. Each pass produced one note-on, one note-off and a pitch bend. These values include the bend for a receiver set to ±2 semitones.

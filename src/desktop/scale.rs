@@ -75,19 +75,28 @@ pub(super) fn phrase_preview(
 pub(super) fn preview(src: &Project, a: &Value) -> Result<(Project, u32)> {
     let mut p = Project::blank();
     p.edo = parse::<Option<i32>>(&a["edo"])?.unwrap_or(src.edo);
-    if a["edo"].is_null() {
-        p.temperament = src.temperament;
-    }
+    p.temperament = if a["edo"].is_null() {
+        src.temperament
+    } else {
+        parse(&a["temperament"])?
+    };
     p.reference_hz = src.reference_hz;
     p.scale = parse(&a["scale"])?;
     p.tonic = parse(&a["tonic"])?;
     p.validate()?;
-    let mut steps = if p.scale.is_empty() {
-        (0..p.edo).collect()
+    let one_step = a["one_step"] == true;
+    let mut steps = if one_step {
+        if !p.scale.is_empty() || p.tonic != 0 || !a["scl"].is_null() {
+            return Err("Проверьте лад и тонику".into());
+        }
+        vec![0, 1, 0]
+    } else if p.scale.is_empty() {
+        (0..=p.edo).collect()
     } else {
-        p.scale.clone()
+        let mut steps = p.scale.clone();
+        steps.push(p.edo);
+        steps
     };
-    steps.push(p.edo);
     let base = crate::five::root_step(p.tonic, p.edo);
     let original = if let Some(text) = a["scl"].as_str() {
         let mut values = crate::scala::Scale::parse(text.as_bytes())?.cents;
@@ -104,7 +113,12 @@ pub(super) fn preview(src: &Project, a: &Value) -> Result<(Project, u32)> {
     } else {
         None
     };
-    let unit = if steps.len() > 32 { 180 } else { 410 };
+    // Let the ear compare a small step against the same A4 on both sides.
+    let unit = match (one_step, steps.len()) {
+        (true, _) => 864,
+        (_, 33..) => 180,
+        _ => 410,
+    };
     p.bpm = 120.;
     p.loop_on = false;
     p.echo = 0.;
@@ -141,4 +155,39 @@ pub(super) fn preview(src: &Project, a: &Value) -> Result<(Project, u32)> {
 
     p.validate()?;
     Ok((p, len))
+}
+
+#[test]
+fn one_step_uses_the_selected_grid_without_changing_the_reference() {
+    use crate::temperament::Temperament::*;
+    let mut source = Project::blank();
+    source.reference_hz = 432.;
+    source.temperament = Some(Just);
+    source.edo = Just.rows();
+    source.tonic = 3;
+    source.scale = vec![0, 3];
+    source.validate().unwrap();
+    let options = (2..=600).map(|n| (n, None)).chain(
+        [Just, Pythagorean, Meantone, Slendro, Pelog]
+            .into_iter()
+            .map(|t| (t.rows(), Some(t))),
+    );
+    for (edo, temperament) in options {
+        let grid = crate::temperament::Grid::new(edo, temperament).unwrap();
+        let args = json!({"track":1,"edo":edo,"temperament":temperament, "scale":[],
+                          "tonic":0,"one_step":true});
+        let (p, len) = preview(&source, &args).unwrap();
+        assert_eq!(p.grid(), grid);
+        assert_eq!(p.reference_hz, 432.);
+        assert!(!p.loop_on);
+        assert_eq!(len, 2592);
+        let notes = &p.tracks[0].notes;
+        assert_eq!(notes.len(), 3);
+        for (i, n) in notes.iter().enumerate() {
+            assert_eq!(n.start, 864 * i as u32);
+            assert_eq!(n.duration, 777);
+            let cents = 1200. * (p.frequency(n) / 432.).log2();
+            assert!((cents - if i == 1 { grid.cents(1) } else { 0. }).abs() < 1e-8);
+        }
+    }
 }

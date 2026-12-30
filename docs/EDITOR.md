@@ -62,7 +62,11 @@ Select one note to choose the destination yourself. In a group, Lada prefers a l
 
 ## Choose a tuning
 
-An EDO divides the octave into equal steps. There are 24 preset buttons, a custom field for any integer from 2 to 600 and five unequal grids. Click a candidate, listen to the preview and check **Existing notes** before applying. Nearest step moves each pitch to the new grid. Keeping pitch uses cent offsets where the ±100 cent limit permits it.
+An EDO divides the octave into equal steps. Click the tuning name in the toolbar. Choose one of 24 preset buttons, type an integer from 2 to 600 or select one of five unequal tunings.
+
+Click **One step** to hear A4, the next row up and A4 again through the current instrument. The button shows that distance in cents. Try 100 cents in 12 EDO and 50 cents in 24 EDO. With an unequal tuning, other pairs of neighbours can be different. The preview also works on an empty track.
+
+If your project already contains notes, check **Existing notes** before applying. **Nearest step** moves each pitch to the new grid. **Keep pitch** uses cent offsets where the ±100 cent limit permits it.
 
 ![Tuning picker with the seven unequal steps of Pelog](figures/tuning.png)
 
