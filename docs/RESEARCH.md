@@ -27,6 +27,14 @@ The **Phrase variations** command keeps all attacks, durations and expressive co
 
 We use two editable regions of the octave, from the nearest row to 7/6 through the nearest to 400 cents, and from 7/4 through 9/5, plus the third and seventh rows of the available templates. This includes the distinct 6/5 and 5/4 approximations in 53 EDO. The 100-cent maximum move, one beat of listening context and these interval ranges are design choices. They provide a starting point for comparison.
 
+## When the bass changes
+
+[Emily Schwitzgebel and Christopher Wm. White](https://doi.org/10.1525/mp.2021.39.1.41) asked musicians how chord progressions could end. Bass motion and chord tones both influenced their ratings. The effect varied across progressions. Their study concerned tonal harmony. It offers no rule for choosing the most appealing microtonal interval.
+
+**Follow bass** lets the musician name the reference track. For each eligible melody note Lada looks for one sustained lower note that covers it. It checks pitch at both ends and every bend point inside that time span. The nearest grid row to the held pitch supplies the reference. On unequal grids Lada recalculates the intervals at each distinct reference. It keeps the original fine offsets, timing and contours when moving notes.
+
+A shift can collide with the next written pitch while two adjacent shifts preserve the line. Lada compares the two possibilities at each note and keeps the largest set of changes that preserves each distinct rise and fall, including the actual attack with fine tuning and bends. When two sets move the same number of notes, the earlier possible change wins. This choice is a way to make the comparison repeatable.
+
 ## What happens at the start of one note?
 
 Brief pitch motion can change the perceived intonation of a sung tone. Listeners took both the pitch over time and the surrounding notes into account in [three experiments by Pfordresher and Larrouy-Maestri](https://doi.org/10.1037/xhp0000550). [Yamamoto and colleagues](https://archives.ismir.net/ismir2022/paper/000046.pdf) found upward scoops frequently in their annotated sample of J-pop performances. These findings motivated an option to audition one gesture in context. Their experiments do not establish an ideal bend for a synthesizer.

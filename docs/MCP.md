@@ -75,6 +75,8 @@ Pass the current `revision` and `selection` to `tuning`. The selection contains 
 
 Read `five_notes.variations`. Each result includes the number of changed notes, pairs of old and new intervals in cents and a list of ordinary `shift` edits. An empty list means no shift met the movement and contour constraints. Keep edits inside the selection.
 
+For a moving reference, add the ID of an audible backing track, for example `"selection":{"track":1,"ids":[1,2,3,4],"bass_track":2}`. Read `five_notes.bass.covered` for the number of selected single notes with one steady lower voice throughout. Both shifts and pitch approaches use this subset. The intervals refer to grid rows above the closest row to each bass pitch. The `choices` scale list still refers to the specified tonic. Review the proposed edits in a draft with both tracks audible.
+
 Check `five_notes.approach` separately. It can be present even when no shift fits. The fields `note`, `start_cents` and `arrival_ms` describe one bend into the target pitch. Its `edits` contain a standard `bend` operation. A negative start approaches from below. Pass a single note ID if the musician has chosen the destination. If the field is absent, leave the existing expression alone.
 
 1. Pick a variation and pass its `edits` to `edit` with `dry_run: true`, the same revision and the same parent draft if used.

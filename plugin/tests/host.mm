@@ -201,6 +201,8 @@ struct Instance {
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
+        const bool bass = [label isEqual:@"bass-reference"];
+        unsigned matched[2]{};
         const bool repeat = [label isEqual:@"approach-repeat"];
         int wheel[16]{};
         int voice = -1, key = -1, onset = -1, settled = -1;
@@ -226,6 +228,17 @@ struct Instance {
                 out.getEvent(j, e);
                 check(e.sampleOffset >= 0 && e.sampleOffset < data.numSamples, "offset");
                 if (e.type == Event::kNoteOnEvent) {
+                    if (bass) {
+                        const int ch = e.noteOn.channel;
+                        check(ch == 0 || ch == 1, "melody and bass routing");
+                        const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
+                        const unsigned k = matched[ch]++;
+                        printf("Bass comparison channel %d, attack %u, frame %d, key %d, wheel %d, pitch %.3f\n",
+                               ch + 1, k, i + e.sampleOffset, e.noteOn.pitch, wheel[ch], pitch);
+                        check(k < 4 && i + e.sampleOffset == 24000 * k, "bass and melody start together");
+                        check(std::abs(pitch - (ch ? 54. : 69.5) - 0.5 * k) < 0.001,
+                              "move the third above each bass, keep the lower note");
+                    }
                     if (pair) {
                         const int ch = e.noteOn.channel;
                         check(ch >= 0 && ch < 16, "test pair channel");
@@ -496,6 +509,29 @@ static void test(NSString *which) {
     if ([which isEqual:@"headless"])
         return;
     if ([which isEqual:@"ui"]) {
+        {
+            Instance duet;
+            duet.load(midi);
+            duet.show();
+            duet.resize(840,500);
+            check([js(duet.web,
+                       @"await edit('Bass',[{op:'add_track',name:'Sub',instrument:2},"
+                       "{op:'phrase',track:2,at:0,unit:960,steps:[-30,-29,-28,-27],gate:1}]);"
+                       "vstStatus=await rpc('vstOptions',{...vstStatus.options,routing:'tracks'});"
+                       "selectTrack(1);select([1,2,3,4]);variationPanel(0);"
+                       "const root=$('#varRoot');root.value='bass-2';root.dispatchEvent(new Event('change'));"
+                       "await rpc('vstInfo');return root.value==='bass-2' && $('#varMix').checked;")
+                    boolValue], "compare a melody against the second track");
+            spin(.25);
+            check([js(duet.web, @"const el=$('[data-variation=lift]');if(!el)return false;"
+                                  "el.click();await rpc('vstInfo');return $('#dialogError').hidden;")
+                    boolValue], "preview a moving reference on the selected MIDI output");
+            duet.play(@"bass-reference", true, false, true, 8);
+            check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
+                                  "return p.tracks[0].notes.every((n,i)=>n.step===i) &&"
+                                  "p.tracks[1].notes.every((n,i)=>n.step===i-30);") boolValue],
+                  "cancel leaves both parts intact");
+        }
         b.show();
         js(b.web, @"$('#lrTest').click();await rpc('vstInfo');return true");
         b.play(@"test-pair", true, false, true, 2);

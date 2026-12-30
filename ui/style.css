@@ -737,6 +737,10 @@ output {
 .fiveHead select {
   min-width: 180px;
 }
+#varRoot {
+  max-width: 215px;
+  text-overflow: ellipsis;
+}
 #fiveChoices {
   display: grid;
   gap: 4px;

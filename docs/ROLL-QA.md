@@ -65,6 +65,19 @@ The isolated host selected the first A4 in the four-note test, opened **Move not
 
 Each row reports one render. The patch can vary on the next pass. After the corresponding host run, use `python3 plugin/tests/pitch.py shift-dls`, `shift-omni` or `shift-omni-vst` to check the sustained portion of the note. Separate tests route a slide, a motif, a counterline and other edits through the audio loop and check that switching back restores the original score and cursor.
 
+## Following a moving bass
+
+The plug-in host opened **Phrase variations** and selected the second track as the bass reference. In 24 EDO the four pairs started an octave and 300 cents apart. **300 → 350 ¢** raised every upper note by one step while leaving the bass in place. The test read the MIDI key and pitch bend on each channel at every attack.
+
+| Frame at 48 kHz | Melody, channel 1 | Bass, channel 2 | Distance |
+| ---: | ---: | ---: | ---: |
+| 0 | 69.5 | 54.0 | 1,550 ¢ |
+| 24,000 | 70.0 | 54.5 | 1,550 ¢ |
+| 48,000 | 70.5 | 55.0 | 1,550 ¢ |
+| 72,000 | 71.0 | 55.5 | 1,550 ¢ |
+
+The host received eight attacks and eight releases. Closing the dialog left both original parts intact. This check covers the MIDI output. A synth must accept both channels and handle their bends independently to reproduce the interval.
+
 ## Checking the instrument return
 
 The **Test** button played A4 and the next step up in 24 EDO, 50 cents apart. These readings came from the isolated Intel host with both transports stopped. The first three numbers in each row are the values displayed by Lada. An independent spectral search measured the interval in each channel of the same two notes. The channel mean agreed with the display to the nearest tenth of a cent in these runs.

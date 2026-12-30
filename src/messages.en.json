@@ -202,6 +202,7 @@
   "Для сравнения фразы используйте строй и частоту проекта": "Use the project's tuning and reference frequency to compare a phrase",
   "Этот вариант недоступен для выбранных нот": "This variation is unavailable for the selected notes",
   "Дорожка не звучит в миксе. Включите её или выберите соло": "This track is silent in the mix. Enable it or listen solo",
+  "Для баса выберите другую звучащую дорожку": "Choose another audible track for the bass",
   "Для этой дорожки нет MIDI-канала. Уменьшите номер первого канала или смените режим каналов": "No MIDI channel for this track. Choose a lower first channel or change the channel mode",
   "Начальная клавиша вне диапазона": "Starting key is out of range",
   "Свои интервалы доступны в режиме custom": "Custom intervals are available in custom mode",

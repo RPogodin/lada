@@ -420,6 +420,31 @@ try {
       revision, draft_id: curved.draft_id, selection: { track: 1, ids: [approach.note] },
     });
     assert.equal(again.five_notes.approach, undefined);
+    const bass = await call('edit', {
+      revision, draft_id, dry_run: true,
+      edits: [
+        { op: 'add_track', name: 'Bass', instrument: 2 },
+        { op: 'phrase', track: 2, at: 0, unit: 960, steps: [-24, -20, -14], gate: 1 },
+      ],
+    });
+    const followed = await call('tuning', {
+      revision, draft_id: bass.draft_id, selection: { ...selection, bass_track: 2 },
+    });
+    assert.deepEqual(followed.five_notes.bass, { track: 2, covered: 6 });
+    const relative = followed.five_notes.variations.find(v => v.id === 'lift');
+    assert.deepEqual(relative.edits, [{op:'shift', track:1, ids:[2,3], steps:1}]);
+    const moved = await call('edit', {
+      revision, draft_id: bass.draft_id, edits: relative.edits, dry_run: true,
+    });
+    const both = await call('score', {revision, draft_id:moved.draft_id, ids:[1,2,3,4,5,6,7,8,9]});
+    assert.deepEqual(both.notes.sort((a,b) => a.note.id - b.note.id).map(n => n.note.step),
+      [0,7,11,14,20,24,-24,-20,-14]);
+    for (const bass_track of [1,3]) {
+      const bad = await client.callTool({name:'tuning',arguments:{
+        revision,draft_id:bass.draft_id,selection:{...selection,bass_track},
+      }});
+      assert.ok(bad.isError);
+    }
     for (const bad of [{edo:12},{revision:revision+1},{selection:{track:1,ids:[1,1]}}]) {
       const res = await client.callTool({name:'tuning', arguments:{revision,draft_id,selection,...bad}});
       assert.ok(res.isError);

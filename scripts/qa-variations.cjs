@@ -173,5 +173,6 @@ module.exports = async function checkVariations(page) {
   await click('#cancel');
   await idle();
   await page.setViewportSize(size);
+  await require('./qa-bass.cjs')(page);
   console.log(title + ' · preview, mix, solo, compact UI, selected-only shift, expression and undo');
 };

@@ -23,7 +23,22 @@ function variationPanel(root = p.tonic) {
   if (!canVary(notes)) return toast(approachHint);
   const part = current();
   const selection = { track: part.id, ids: notes.map((n) => n.id) };
-  const audible = !part.mute && (part.solo || !p.tracks.some((t) => t.solo));
+  const solo = p.tracks.some((t) => t.solo);
+  const audible = !part.mute && (part.solo || !solo);
+  const bassTracks = p.tracks.filter(
+    (t) =>
+      t.id !== part.id &&
+      !t.mute &&
+      (!solo || t.solo) &&
+      t.gain > 0 &&
+      t.notes.some((n) => n.start < last && n.start + n.duration > first),
+  );
+  const roots = fiveRoots(root);
+  const options = bassTracks.length
+    ? uiText`<optgroup label="По басу">${bassTracks
+        .map((t) => opt('bass-' + t.id, p.tracks.indexOf(t) + 1 + ' · ' + t.name))
+        .join('')}</optgroup><optgroup label="Тоника">${roots}</optgroup>`
+    : roots;
   const title = uiText('Варианты фразы');
   let initialHint = '';
   let load = 0,
@@ -33,8 +48,8 @@ function variationPanel(root = p.tonic) {
   form(
     title + ' · ' + gridName(),
     uiText`<div class="row fiveHead">
-      <label for="varRoot">Тоника</label>
-      <select id="varRoot">${fiveRoots(root)}</select>
+      <label for="varRoot">${bassTracks.length ? uiText('Опора') : uiText('Тоника')}</label>
+      <select id="varRoot">${options}</select>
       <span class="spacer"></span>
       <label class="check" ${last - first < ppq / 16 ? 'hidden' : ''}>
         <input type="checkbox" id="varLoop">Повтор
@@ -61,9 +76,15 @@ function variationPanel(root = p.tonic) {
     600,
   );
   const field = $('#varRoot');
+  const referenceLabel = $('label[for=varRoot]');
+  const defaultLabel = referenceLabel.textContent;
+  function reference() {
+    if (!field.value.startsWith('bass-')) return { tonic: +field.value, selection };
+    return { tonic: root, selection: { ...selection, bass_track: +field.value.slice(5) } };
+  }
   if (!lastDoc.supports_variations) {
     field.hidden = true;
-    $('label[for=varRoot]').hidden = true;
+    referenceLabel.hidden = true;
   }
   const list = $('#variations');
   const hint = $('#varHint');
@@ -111,14 +132,12 @@ function variationPanel(root = p.tonic) {
         uiText('Не удалось открыть аудиовыход macOS. Проверьте устройство вывода и перезапустите Lada'),
       );
     }
-    const tonic = +field.value;
     submit.disabled = true;
     try {
       const result = await rpc('fivePlay', {
         revision: base,
         host_bpm,
-        selection,
-        tonic,
+        ...reference(),
         choice: option.id,
         mix: mix.checked,
         repeat: loop.checked,
@@ -152,14 +171,16 @@ function variationPanel(root = p.tonic) {
       const {
         variations,
         approach,
+        bass,
         host_bpm: offeredTempo,
       } = await rpc('fiveNotes', {
         revision: base,
-        tonic: +field.value,
-        selection,
+        ...reference(),
       });
       if (stamp !== load || !active()) return;
       host_bpm = offeredTempo;
+      referenceLabel.textContent = bass ? uiText('Бас') : defaultLabel;
+      field.title = field.selectedOptions[0]?.textContent || '';
       $('#dialogError').hidden = true;
       const all = [{ id: 'original', changed: 0, intervals: [] }, ...variations];
       if (approach) all.push({ id: 'approach', changed: 1, intervals: [], ...approach });
@@ -168,7 +189,7 @@ function variationPanel(root = p.tonic) {
           const asCents = (n) => fmt(n, 1).replace(/[.,]0$/, '');
           const lines = v.intervals.map(([a, b]) => asCents(a) + ' → ' + asCents(b) + ' ¢');
           const label = lines.length
-            ? uiText('Интервалы от тоники') + ' · ' + lines.join(', ')
+            ? (bass ? uiText('Интервалы от баса') : uiText('Интервалы от тоники')) + ' · ' + lines.join(', ')
             : uiText('Оригинал');
           // A dense grid can contain many neighbouring thirds. Keep at most
           // two visible rows, with all precise source intervals in the title.
@@ -181,6 +202,10 @@ function variationPanel(root = p.tonic) {
             if (sources.length === 1) return asCents(sources[0]) + ' → ' + asCents(to) + ' ¢';
             return Math.round(sources[0]) + '–' + Math.round(sources.at(-1)) + ' → ' + asCents(to) + ' ¢';
           });
+          if (summary.length > 2) {
+            const extra = summary.length - 1;
+            summary.splice(1, extra, uiText('Другие интервалы') + ' · ' + extra);
+          }
           if (v.id === 'approach') {
             summary.push(uiText('Подъезд'));
             summary.push(signed(asCents(v.start_cents)) + ' ¢ · ' + Math.round(v.arrival_ms) + uiText(' мс'));
@@ -209,6 +234,19 @@ function variationPanel(root = p.tonic) {
           : lastDoc.supports_variations
             ? uiText('Сдвигов нет. Выберите другую тонику или выделите одну мелодическую линию без аккордов.')
             : approachHint;
+      if (bass) {
+        const coverage =
+          notes.length === 1
+            ? uiText('Бас звучит всю ноту.')
+            : uiText`Бас звучит под ${bass.covered} из ${notes.length} нот.`;
+        initialHint = bass.covered
+          ? coverage +
+            ' ' +
+            (variations.length || approach
+              ? uiText('Сравните с оригиналом.')
+              : uiText('Подходящих сдвигов нет.'))
+          : uiText('Выберите дорожку, где одна нижняя нота звучит от начала до конца ноты мелодии.');
+      }
       hint.textContent = initialHint;
     } catch (e) {
       if (active() && stamp === load) fail(e);

@@ -225,7 +225,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three scales with real cents from tonic (row 0..edo-1). Pass revision, selection:{track,ids} and optional draft_id for five_notes.variations (shifts) and optional five_notes.approach (a brief bend into one note). Preview edits via edit(dry_run=true). keyboard:{} maps 40 keys. octave:true maps MIDI keys 0..127 to project steps (72=tonic, null outside range). piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
+        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three scales with real cents from tonic (row 0..edo-1). Pass revision, selection:{track,ids,bass_track?} and optional draft_id for five_notes.variations (shifts) and optional five_notes.approach (a brief bend into one note). With bass_track, only compare against single held lower notes on that track. See five_notes.bass.covered. Preview edits via edit(dry_run=true). keyboard:{} maps 40 keys. octave:true maps MIDI keys 0..127 to project steps (72=tonic, null outside range). piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
         true,
         false
     );

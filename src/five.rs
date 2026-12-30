@@ -4,6 +4,7 @@ use crate::{Result, temperament::Grid};
 use serde::Serialize;
 
 mod approach;
+mod bass;
 mod phrase;
 pub use phrase::{Selection, Variation};
 
@@ -37,6 +38,16 @@ pub(crate) fn supports_variations(grid: Grid) -> bool {
 /// the same set. A 5-row grid has exactly one choice. Smaller grids need no
 /// simplification, so keep them available through the normal scale picker.
 pub fn choices(grid: Grid, tonic: i32) -> Result<FiveNotes> {
+    let mut set = templates(grid, tonic)?;
+    let mut unique = std::collections::BTreeSet::new();
+    set.choices.retain(|c| unique.insert(c.steps));
+    Ok(set)
+}
+
+// Two templates that coincide above one bass note can diverge above
+// the next one in an unequal temperament. Keep their IDs until the
+// complete phrase, then deduplicate the resulting edits.
+fn templates(grid: Grid, tonic: i32) -> Result<FiveNotes> {
     if !(0..grid.rows).contains(&tonic) {
         return Err("Проверьте лад и тонику".into());
     }
@@ -69,9 +80,6 @@ pub fn choices(grid: Grid, tonic: i32) -> Result<FiveNotes> {
                 };
                 // Reserve a row for each of the remaining degrees on small grids.
                 steps[i] = nearest.clamp(steps[i - 1] + 1, grid.rows - (5 - i as i32));
-            }
-            if choices.iter().any(|other| other.steps == steps) {
-                continue;
             }
             choices.push(Choice {
                 id,

@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 pub struct Selection {
     pub track: u32,
     pub ids: Vec<u32>,
+    /// Optional lower part. Compare against one steady note on this track per melody note.
+    pub bass_track: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -56,11 +58,15 @@ impl Variation {
 pub(crate) struct Comparison {
     pub variations: Vec<Variation>,
     pub approach: Option<approach::Approach>,
+    bass: Option<(u32, usize)>,
 }
 
 impl Comparison {
     pub(crate) fn attach(self, sets: &mut serde_json::Value) {
         sets["variations"] = serde_json::json!(self.variations);
+        if let Some((track, covered)) = self.bass {
+            sets["bass"] = serde_json::json!({"track":track,"covered":covered});
+        }
         if let Some(approach) = self.approach {
             sets["approach"] = serde_json::json!(approach);
         }
@@ -155,11 +161,9 @@ impl Selection {
             return Err("Выберите ноты мелодии".into());
         }
         let selected = ids_checked(t, &self.ids)?;
-        let choices = choices(p.grid(), tonic)?.choices;
+        let base = super::templates(p.grid(), tonic)?.choices;
         let mut notes: Vec<_> = t.notes.iter().collect();
         notes.sort_unstable_by_key(|n| (n.start, n.step, n.id));
-        let degree = |n: &Note| (n.step - tonic).rem_euclid(p.edo);
-        let cents = |s| p.cents(tonic + s) - p.cents(tonic);
         let mut end = 0;
         // Test the furthest preceding release, not just the preceding note.
         // A held bass can outlive several short notes on the same track.
@@ -175,61 +179,61 @@ impl Selection {
             previous_single = single;
         }
 
+        let references = if let Some(id) = self.bass_track {
+            let at = super::bass::references(p, id, self.track, &notes, &line)?;
+            // Keep the original neighbour for approach direction even
+            // when only the current note has a steady bass underneath.
+            let mut next = at.iter().peekable();
+            line.retain(|&(i, _)| next.next_if(|(j, _)| *j == i).is_some());
+            at
+        } else {
+            line.iter().map(|&(i, _)| (i, tonic)).collect()
+        };
+        let bass = self.bass_track.map(|id| (id, references.len()));
         let approach = approach::suggest(p, clock, self.track, &notes, &line);
-        if choices.len() < 2 {
-            return Ok(Comparison {
-                variations: vec![],
-                approach,
-            });
-        }
-        let roles = role_map(p.grid(), tonic, &choices);
-        let eligible: Vec<_> = line
-            .into_iter()
-            .filter_map(|(i, _)| roles[degree(notes[i]) as usize].map(|role| (i, role)))
-            .collect();
         let mut result: Vec<Variation> = vec![];
-        for choice in choices {
+        // Equal grids share one projection at every root. An unequal
+        // grid needs a separate projection for each rotation we use.
+        let mut maps = BTreeMap::new();
+        let mut eligible = Vec::new();
+        for (i, root) in references {
+            let old = (notes[i].step - root).rem_euclid(p.edo);
+            let key = if p.temperament.is_some() { root } else { tonic };
+            if let std::collections::btree_map::Entry::Vacant(slot) = maps.entry(key) {
+                let set = super::templates(p.grid(), key)?.choices;
+                let roles = role_map(p.grid(), key, &set);
+                slot.insert((set, roles));
+            }
+            if let Some(role) = maps[&key].1[old as usize] {
+                eligible.push((i, key, old, role));
+            }
+        }
+        for (index, choice) in base.iter().enumerate() {
             let mut deltas = vec![0; notes.len()];
-            for &(i, role) in &eligible {
+            for &(i, key, old, role) in &eligible {
                 let note = notes[i];
-                let target = choice.steps[role];
-                let old = degree(note);
+                let target = maps[&key].0[index].steps[role];
                 let next = note.step + target - old;
                 if (-5 * p.edo..=4 * p.edo).contains(&next)
-                    && (cents(target) - cents(old)).abs() <= MAX_MOVE
+                    && (p.cents(next) - p.cents(note.step)).abs() <= MAX_MOVE
                 {
                     deltas[i] = target - old;
                 }
             }
 
-            // Work left to right. Keep the previous accepted attack and
-            // the next original attack in order. If an ornament would
-            // collapse, skip this change, not the rest of the phrase.
-            for &(i, _) in &eligible {
-                let d = deltas[i];
-                if d == 0 {
-                    continue;
-                }
-                let fits_left =
-                    i == 0 || keeps_direction(p, notes[i - 1], notes[i], deltas[i - 1], d);
-                let fits_right =
-                    i + 1 == notes.len() || keeps_direction(p, notes[i], notes[i + 1], d, 0);
-                if !fits_left || !fits_right {
-                    deltas[i] = 0;
-                }
-            }
+            retain_contour(p, &notes, &mut deltas);
 
-            let mut moved = BTreeMap::new();
+            let mut intervals = Vec::new();
             let mut groups = BTreeMap::new();
             let mut changed = 0;
-            for &(i, _) in &eligible {
+            for &(i, root, old, _) in &eligible {
                 let delta = deltas[i];
                 if delta == 0 {
                     continue;
                 }
                 let n = notes[i];
-                let old = degree(n);
-                moved.insert(old, old + delta);
+                let cents = |s| p.cents(root + s) - p.cents(root);
+                intervals.push([cents(old), cents(old + delta)]);
                 groups.entry(delta).or_insert_with(Vec::new).push(n.id);
                 changed += 1;
             }
@@ -247,20 +251,62 @@ impl Selection {
             if result.iter().any(|other| other.edits == edits) {
                 continue;
             }
+            intervals.sort_unstable_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+            intervals.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-7 && (a[1] - b[1]).abs() < 1e-7);
             result.push(Variation {
                 id: choice.id,
                 changed,
-                intervals: moved
-                    .into_iter()
-                    .map(|(from, to)| [cents(from), cents(to)])
-                    .collect(),
+                intervals,
                 edits,
             });
         }
         Ok(Comparison {
             variations: result,
             approach,
+            bass,
         })
+    }
+}
+
+// A single move might land on the next original pitch, but moving both
+// can preserve the interval. Keep the largest set of compatible changes.
+// Each suffix needs just two scores, one for each state of its left
+// neighbour. A tie favours the earlier change.
+fn retain_contour(p: &Project, notes: &[&Note], moves: &mut [i32]) {
+    let mut take = vec![[false; 2]; notes.len()];
+    let mut rest = [Some(0usize); 2];
+    for i in (0..notes.len()).rev() {
+        let left = if i == 0 { 0 } else { moves[i - 1] };
+        let mut best = [None; 2];
+        for (prev, a) in [0, left].into_iter().enumerate() {
+            if prev == 1 && a == 0 {
+                continue;
+            }
+            for (shift, b) in [0, moves[i]].into_iter().enumerate() {
+                let Some(score) = rest[shift] else { continue };
+                if shift == 1 && b == 0 {
+                    continue;
+                }
+                if i > 0 && (a != 0 || b != 0) && !keeps_direction(p, notes[i - 1], notes[i], a, b)
+                {
+                    continue;
+                }
+                let total = score + shift;
+                if best[prev].is_none_or(|value| total >= value) {
+                    best[prev] = Some(total);
+                    take[i][prev] = shift == 1;
+                }
+            }
+        }
+        rest = best;
+    }
+    let mut prev = 0;
+    for (delta, row) in moves.iter_mut().zip(take) {
+        let change = row[prev];
+        if !change {
+            *delta = 0;
+        }
+        prev = usize::from(change);
     }
 }
 
@@ -301,7 +347,191 @@ mod tests {
         }
         let ids = p.tracks[0].notes.iter().map(|n| n.id).collect();
         p.validate().unwrap();
-        (p, Selection { track: 1, ids })
+        (
+            p,
+            Selection {
+                track: 1,
+                ids,
+                bass_track: None,
+            },
+        )
+    }
+
+    fn with_bass(steps: &[i32], lower: &[i32]) -> (Project, Selection) {
+        let (mut p, mut s) = line(steps);
+        let mut bass = crate::music::Track::new(2, "Bass".into(), 1);
+        for (i, &step) in lower.iter().enumerate() {
+            let mut n = p.tracks[0].notes[i].clone();
+            n.id = p.fresh_id().unwrap();
+            n.step = step;
+            bass.notes.push(n);
+        }
+        p.tracks.push(bass);
+        p.next_track = 3;
+        p.validate().unwrap();
+        s.bass_track = Some(2);
+        (p, s)
+    }
+
+    #[test]
+    fn a_moving_bass_can_shift_parallel_steps_together_but_stops_at_a_fixed_neighbour() {
+        let (p, mut s) = with_bass(&[0, 1, 2, 3], &[-30, -29, -28, -27]);
+        let v = s
+            .compare(&p, 0)
+            .unwrap()
+            .variations
+            .into_iter()
+            .find(|x| x.id == "lift")
+            .unwrap();
+        assert_eq!(v.edits[0].ids, [1, 2, 3, 4]);
+        s.ids.pop();
+        assert!(s.compare(&p, 0).unwrap().edits("lift").is_none());
+    }
+
+    #[test]
+    fn adjacent_shifts_match_an_exhaustive_search_over_short_lines() {
+        for seed in 0..96 {
+            let (mut p, _) = line(&[0, 1, 3, 3, 2, 1, 0]);
+            for (i, n) in p.tracks[0].notes.iter_mut().enumerate() {
+                n.fine = ((i * seed) % 97) as f64 - 48.;
+            }
+            let ns: Vec<_> = p.tracks[0].notes.iter().collect();
+            let mut changes: Vec<_> = (0..7)
+                .map(|i| (seed * (i + 3) + i * i) % 5)
+                .map(|x| x as i32 - 2)
+                .collect();
+            let valid = |moves: &[i32]| {
+                (1..ns.len()).all(|i| keeps_direction(&p, ns[i - 1], ns[i], moves[i - 1], moves[i]))
+            };
+            let count = |moves: &[i32]| moves.iter().filter(|&&d| d != 0).count();
+            let best = (0..128)
+                .filter_map(|mask| {
+                    let mut v = changes.clone();
+                    for (i, d) in v.iter_mut().enumerate() {
+                        if mask & (1 << i) == 0 {
+                            *d = 0;
+                        }
+                    }
+                    valid(&v).then(|| count(&v))
+                })
+                .max()
+                .unwrap();
+            retain_contour(&p, &ns, &mut changes);
+            assert!(valid(&changes));
+            assert_eq!(count(&changes), best);
+        }
+    }
+
+    #[test]
+    fn held_bass_matches_a_fixed_root_on_every_grid_and_unequal_rotation() {
+        use Temperament::*;
+        let equal = (2..=600).map(|edo| (edo, None, edo - 1));
+        let unequal = [Just, Pythagorean, Meantone, Slendro, Pelog]
+            .into_iter()
+            .flat_map(|t| (0..t.rows()).map(move |s| (t.rows(), Some(t), s)));
+        for (edo, temperament, tonic) in equal.chain(unequal) {
+            let (mut p, mut s) = with_bass(&[0; 8], &[0]);
+            p.edo = edo;
+            p.temperament = temperament;
+            let grid = p.grid();
+            for (note, cents) in p.tracks[0]
+                .notes
+                .iter_mut()
+                .zip([0., 267., 300., 500., 970., 700., 400., 0.])
+            {
+                note.step = grid.nearest(grid.cents(tonic) + cents);
+            }
+            p.tracks[1].notes[0].step = tonic - 2 * edo;
+            p.tracks[1].notes[0].duration = 8 * 480;
+            p.validate().unwrap();
+            let a = s.compare(&p, 0).unwrap();
+            assert_eq!(a.bass, Some((2, 8)));
+            s.bass_track = None;
+            let b = s.compare(&p, tonic).unwrap();
+            let summary = |result: Comparison| {
+                result
+                    .variations
+                    .into_iter()
+                    .map(|v| (v.id, v.edits))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(summary(a), summary(b), "{edo} {temperament:?} {tonic}");
+        }
+    }
+
+    #[test]
+    fn settled_bass_bend_uses_the_sounding_row_and_end_is_exclusive() {
+        let (mut p, s) = with_bass(&[6, 10, 14], &[-24, -24, -16]);
+        p.tracks[1].notes.remove(1);
+        let b = &mut p.tracks[1].notes[0];
+        b.duration = 960;
+        b.bend = vec![Bend {
+            at: 0.5,
+            cents: 199.,
+        }];
+        p.validate().unwrap();
+        let a = s.compare(&p, 0).unwrap();
+        assert_eq!(a.bass, Some((2, 2)));
+        let v = a.variations.iter().find(|x| x.id == "lift").unwrap();
+        assert_eq!(v.edits[0].ids, [2, 3]);
+        assert_eq!(v.intervals, vec![[300., 350.]]);
+    }
+
+    #[test]
+    fn changing_bass_finds_each_third_without_touching_the_lower_part() {
+        let (p, s) = with_bass(&[6, 14, 10, 12], &[-24, -24, -20, -20]);
+        let result = s.compare(&p, 0).unwrap();
+        assert_eq!(result.bass, Some((2, 4)));
+        let v = result.variations.iter().find(|x| x.id == "lift").unwrap();
+        assert_eq!(v.changed, 2);
+        assert_eq!(v.intervals, vec![[300., 350.]]);
+        assert_eq!(v.edits[0].ids, [1, 3]);
+        let after = crate::edit::edited(&p, result.edits("lift").unwrap()).unwrap();
+        assert_eq!(after.tracks[1], p.tracks[1]);
+        assert_eq!(
+            after.tracks[0]
+                .notes
+                .iter()
+                .map(|n| n.step)
+                .collect::<Vec<_>>(),
+            [7, 14, 11, 12]
+        );
+        assert_eq!(after.tonic, p.tonic);
+    }
+
+    #[test]
+    fn changing_bass_skips_gaps_crossings_chords_and_returning_bends() {
+        let (mut p, s) = with_bass(&[6, 8, 10, 12, 16, 6], &[-24, -22, -20, 30, -14]);
+        let id = p.fresh_id().unwrap();
+        let lower = &mut p.tracks[1].notes;
+        lower[0].duration = 479;
+        lower[1].bend = vec![
+            Bend {
+                at: 0.3,
+                cents: 100.,
+            },
+            Bend { at: 0.8, cents: 0. },
+        ];
+        let mut overlap = lower[2].clone();
+        overlap.id = id;
+        overlap.start += 40;
+        overlap.duration = 1;
+        overlap.step += 2;
+        lower.push(overlap);
+        p.sort();
+        p.validate().unwrap();
+        let mut set = serde_json::json!({});
+        s.compare(&p, 0).unwrap().attach(&mut set);
+        assert_eq!(set["bass"], json!({"track":2,"covered":1}));
+        assert_eq!(set["approach"]["note"], 5);
+        for v in set["variations"].as_array().unwrap() {
+            assert_eq!(v["edits"][0]["ids"], json!([5]));
+        }
+        let mut wrong = s;
+        p.tracks[1].mute = true;
+        assert!(wrong.compare(&p, 0).is_err());
+        wrong.bass_track = Some(1);
+        assert!(wrong.compare(&p, 0).is_err());
     }
 
     #[test]

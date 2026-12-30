@@ -6,6 +6,7 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Added
 
+- **Follow bass** in **Phrase variations** compares thirds and sevenths above a moving bass. Pick a reference track and audition the changes in the mix. The bass and the project root stay in place. MCP clients can pass `selection.bass_track` to `tuning` and check `five_notes.bass.covered`.
 - **Test** in Lada Roll shows the target and measured interval from the test tone or a directly hosted synth. The display includes both frequencies, the difference in cents and a hint when the pitch is unstable. The check runs locally with the transport stopped.
 
 ### Changed

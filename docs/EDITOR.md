@@ -40,6 +40,10 @@ Select one or more melody notes. Click **Variations** next to **Listen** in the 
 
 Lada looks for thirds and sevenths relative to the chosen root. It moves a note by at most 100 cents and avoids reversing or flattening a rise or fall into the next attack. Notes that overlap on the same track stay in place. If no shift fits, change the listening root or try a single melody line.
 
+If another part overlaps your selection, open **Reference** and choose its track under **Follow bass**. The reference now follows the nearest grid row of each held bass note. In 24 EDO, try row 6 above a bass on −24, then row 10 above −20. Both intervals are an octave plus 300 cents. Choose **300 → 350 ¢** to raise both melody notes one step.
+
+The count below the choices shows how many selected notes have one steady lower note throughout. Chords, gaps and moving bass pitches leave that part of the melody alone. The count beside a choice shows how many melody notes it changes. The bass track and project root stay as written.
+
 Try **Pitch approach** to ease into one sustained note. In the example, **+50 ¢ · 67 ms** starts a quarter tone above the last note and settles in 67 milliseconds. Alternate **4** and **1** to hear the difference. Applying selects the changed note. Press **H** to edit its curve.
 
 Lada Roll uses the host tempo when you open the list. If the tempo changes, the bend keeps its place in beats. Reopen the list to calculate a new approach at the current tempo.
