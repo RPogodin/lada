@@ -496,6 +496,31 @@ try {
     }
     assert.equal((await call('score', {revision})).matching_notes, 0);
     console.log('MCP phrase variations · draft shifts and bends, existing expression protected, stale selection rejected');
+    const pattern = { track: 1, at: 3840, unit: 240, keys: 'Z X:2 . Z,V@83' };
+    const query = await call('tuning', { revision, draft_id, pattern });
+    const branches = [];
+    for (const choice of query.five_notes.choices.slice(0, 2)) {
+      const branch = await call('edit', { revision, draft_id, edits: choice.edits, dry_run: true });
+      const line = await call('score', { revision, draft_id: branch.draft_id, from: 3840 });
+      const notes = line.notes.map(({ note }) => [note.step, note.start, note.duration, note.velocity]);
+      assert.deepEqual(notes, [
+        [0,3840,216,104], [choice.id === 'minor' ? 6 : 7,4080,432,104],
+        [0,4800,216,83], [14,4800,216,83],
+      ]);
+      branches.push(branch.draft_id);
+    }
+    const patternAB = { revision, compare_to: branches[0], draft_id: branches[1], from: 3840, to: 5040 };
+    const changes = (await call('piano_roll', patternAB)).changes_in_project;
+    assert.equal(changes.added, 0);
+    assert.equal(changes.modified, 1);
+    const listen = await client.callTool({ name: 'preview', arguments: patternAB });
+    assert.equal(listen.isError, false);
+    const frames = listen.structuredContent.comparison;
+    assert.equal(frames.a.frames, frames.b.frames);
+    const raw = Buffer.from(listen.content[1].data, 'base64').subarray(44);
+    assert.ok(!raw.subarray(0, 2 * frames.a.frames).equals(raw.subarray(2 * frames.b.start_frame)));
+    assert.equal((await call('score', { revision })).matching_notes, 0);
+    console.log('MCP Five notes · keyboard pattern, chord, rest, accent and A/B of sibling drafts');
   }
   const edits = [
     { op: 'phrase', track: 1, at: 0, unit: 480, steps: [0, 5, null, 9, 10, 8, 5, 0] },

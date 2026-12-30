@@ -7,14 +7,6 @@ pub(super) use take::try_phrase;
 
 pub(super) const TOKEN: u32 = 9802;
 
-fn root_step(tonic: i32, rows: i32) -> i32 {
-    if tonic > rows / 2 {
-        tonic - rows
-    } else {
-        tonic
-    }
-}
-
 fn phrase_clock(p: &Project, host_bpm: Option<f64>) -> Result<crate::tempo::Clock> {
     match host_bpm {
         Some(bpm) => crate::tempo::Clock::host(bpm),
@@ -96,7 +88,7 @@ pub(super) fn preview(src: &Project, a: &Value) -> Result<(Project, u32)> {
         p.scale.clone()
     };
     steps.push(p.edo);
-    let base = root_step(p.tonic, p.edo);
+    let base = crate::five::root_step(p.tonic, p.edo);
     let original = if let Some(text) = a["scl"].as_str() {
         let mut values = crate::scala::Scale::parse(text.as_bytes())?.cents;
         values.push(1200.);

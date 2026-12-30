@@ -29,7 +29,6 @@ impl Take {
             .into_iter()
             .find(|c| c.id == self.choice)
             .ok_or(INVALID)?;
-        let base = root_step(self.tonic, p.edo);
         let clock = phrase_clock(p, bpm)?;
         let offset = clock.seconds_at(self.at as f64);
         let tick = |ms: u32| clock.tick_at(offset + ms as f64 / 1000.).round() as u32;
@@ -39,7 +38,7 @@ impl Take {
             if key > 5 || down > 12000 || up <= down || up - down > 30000 {
                 return Err(INVALID.into());
             }
-            let step = base + choice.steps.get(key).copied().unwrap_or(p.edo);
+            let step = choice.keys[key];
             let start = tick(down);
             // A short tap is sustained for audibility. A repeated key
             // interrupts that sustain, while different keys can form chords.

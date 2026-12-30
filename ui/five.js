@@ -136,13 +136,11 @@ function tryFiveKeys(track, base, field, choice, switchTo) {
     window.removeEventListener('blur', stop);
   }
   whenPanelCloses(dispose);
-  function draw(steps) {
+  function draw(pitches) {
     stop();
-    const root = fiveRootStep(+field.value);
     keys.replaceChildren();
-    if (!steps) return;
-    for (const [slot, relative] of [...steps, p.edo].entries()) {
-      const step = root + relative;
+    if (!pitches) return;
+    for (const [slot, step] of pitches.entries()) {
       const letter = letters[slot];
       const key = document.createElement('button');
       key.type = 'button';
@@ -236,7 +234,7 @@ function fivePanel(root = p.tonic) {
     if (!choices?.[i] || keys.busy()) return;
     choice = choices[i];
     for (const row of list.children) row.setAttribute('aria-pressed', row.dataset.five === choice.id);
-    keys.draw(choice.steps);
+    keys.draw(choice.keys);
     if (play) keys.scale(choice.steps);
   }
   const keys = tryFiveKeys(track, base, field, () => choice, selectRow);
@@ -301,7 +299,7 @@ function fivePanel(root = p.tonic) {
         button.setAttribute('aria-keyshortcuts', String(i + 1));
         button.onclick = () => selectRow(i, true);
       }
-      keys.draw(choice.steps);
+      keys.draw(choice.keys);
       if (document.activeElement === field) list.querySelector('[aria-pressed=true]').focus();
       submit.disabled = false;
     } catch (error) {

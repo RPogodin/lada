@@ -67,7 +67,13 @@ Call `tuning` with `{"five_notes":true}` for the current grid and root, or with 
 
 Read `five_notes.choices`. Each item has a stable `id`, ascending relative `steps` and actual `cents` from the chosen root. The choices correspond to **Base** (`minor`), **Higher** (`lift`) and **Lower** (`low`). Duplicates disappear on coarse grids. Grids below five rows return an empty array.
 
-In 24 EDO, `lift` gives `[0,7,10,14,20]`. Add the root and an octave offset to get signed project steps. Check that the project uses the intended tuning before drafting. In review mode, propose a take with the original rhythm and the second pitch raised by one row. The drawing aid itself remains under the musician’s control.
+In 24 EDO, `lift` gives `[0,7,10,14,20]`. Use `keys` for the six signed steps under **Z X C V B N** in the editor. For a root above the midpoint of the octave, the first key falls below A4. At `tonic:18`, those six keys are `[-6,1,4,8,14,18]`.
+
+### Compare a keyboard pattern
+
+Pass `revision` and `pattern` to `tuning`. Use the live score or supply its `draft_id`. Each item in `five_notes.choices` now has `edits` you can apply to the same parent with `edit(dry_run=true)`. These edits add a phrase in absolute rows. The score keeps its current root and scale.
+
+Use `track`, `at` and `unit` as in a phrase edit. In `keys`, separate letters with spaces. A comma plays keys together, a dot is a rest, `:2` holds a cell for two units and `@83` sets its velocity. Uppercase and lowercase both work. Keep the text within 1,024 bytes. Pick a free region before trying the pattern. Pass the resulting draft IDs to [compare two versions](#compare-two-versions). The query uses only the pattern you supply.
 
 ### Compare selected notes without rewriting the melody
 
@@ -105,7 +111,7 @@ For **Higher** in 24 EDO at tonic 0, the pair **Z X** maps to MIDI 60 and 62, st
 
 ## Worked example
 
-These eight objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.
+These nine objects are the **params** for successive `tools/call` requests. Run them in a **fresh disposable workspace in direct mode**. The second call replaces the active score there. In a real session, read all revisions and IDs from the server. The repository test `scripts/docs-smoke.py` extracts and executes the same calls.
 
 1. Save a checkpoint at the initial revision.
 
@@ -294,6 +300,18 @@ These eight objects are the **params** for successive `tools/call` requests. Run
 
 ```json
 {"name":"score","arguments":{"limit":0}}
+```
+
+9. Try a keyboard pattern in bar two without editing. In this 31 EDO score, the second pitch lands on row 8 in **Base** and row 9 in **Higher**. Check the `steps` in each returned phrase edit.
+
+```json
+{
+  "name": "tuning",
+  "arguments": {
+    "revision": 3,
+    "pattern": {"track": 1, "at": 3840, "unit": 240, "keys": "Z X:2 . Z,V@83"}
+  }
+}
 ```
 
 ## Audio transport

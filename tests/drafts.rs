@@ -134,6 +134,88 @@ fn bounded_and_stale_drafts_never_substitute_the_current_score() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 #[test]
+fn keyboard_pattern_uses_the_draft_grid_and_never_switches_the_score_scale() {
+    let dir = std::env::temp_dir().join(unique());
+    let w = Workspace::open(dir.clone()).unwrap();
+    let before = w.read().unwrap();
+    let draft = tool(
+        &w,
+        "edit",
+        json!({
+            "revision":1,"dry_run":true,"edits":[
+                {"op":"settings","edo":24,"tonic":18,"scale":[0,8,14]}]
+        }),
+    )
+    .unwrap();
+    let request = json!({"revision":1,"draft_id":draft["draft_id"],
+        "pattern":{"track":1,"at":4800,"unit":240,"keys":"z X:2 . | B,N@80"}});
+    let answer = tool(&w, "tuning", request.clone()).unwrap();
+    let five = &answer["five_notes"];
+    assert_eq!(five["revision"], 1);
+    assert_eq!(five["tonic"], 18);
+    assert_eq!(five["choices"][1]["keys"], json!([-6, 1, 4, 8, 14, 18]));
+    for (i, steps) in [
+        "-6 0:2 . 14,18@80",
+        "-6 1:2 . 14,18@80",
+        "-6 -1:2 . 13,18@80",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let edits = &five["choices"][i]["edits"];
+        assert_eq!(
+            edits,
+            &json!([{"op":"phrase","at":4800,"unit":240,"track":1,"velocity":104,"steps":steps}])
+        );
+        let child = tool(
+            &w,
+            "edit",
+            json!({"revision":1,"dry_run":true,
+            "draft_id":draft["draft_id"],"edits":edits}),
+        )
+        .unwrap();
+        let report = tool(
+            &w,
+            "score",
+            json!({"revision":1,"draft_id":child["draft_id"],"limit":0}),
+        )
+        .unwrap();
+        assert_eq!(report["scale"], json!([0, 8, 14]));
+    }
+    for key in [
+        "H",
+        "Zx",
+        "Z,Z",
+        "Z:0",
+        ".",
+        "N@200",
+        "Х",
+        "×",
+        "Z,V:65535",
+        "1",
+        &"X ".repeat(600),
+    ] {
+        let mut bad = request.clone();
+        bad["pattern"]["keys"] = json!(key);
+        assert!(tool(&w, "tuning", bad).is_err(), "{key}");
+    }
+    for (name, value) in [
+        ("edo", json!(31)),
+        ("revision", json!(2)),
+        ("revision", Value::Null),
+        ("reference_hz", json!(421)),
+    ] {
+        let mut bad = request.clone();
+        bad[name] = value;
+        assert!(tool(&w, "tuning", bad).is_err(), "{name}");
+    }
+    let after = w.read().unwrap();
+    assert_eq!(after.revision, before.revision);
+    assert_eq!(after.project, before.project);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn compact_tools_still_validate_every_edit_and_have_no_broken_references() {
     fn check(root: &Value, v: &Value) {
         if let Some(key) = v["$ref"].as_str() {

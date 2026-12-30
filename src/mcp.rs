@@ -1,6 +1,7 @@
 //! Newline-delimited JSON-RPC on stdio. stdout is reserved for protocol frames.
 mod access;
 mod comparison;
+mod pattern;
 use crate::{
     Result,
     analysis::{self, Query},
@@ -42,7 +43,7 @@ params!(Tune{
     edo:Option<i32>,temperament:Option<crate::temperament::Temperament>,
     reference_hz:Option<f64>,keyboard:Option<crate::keyboard::Layout>,
     scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>,octave:Option<bool>,
-    selection:Option<crate::five::Selection>,revision:Option<u64>,draft_id:Option<String>
+    pattern:Option<pattern::Pattern>,selection:Option<crate::five::Selection>,revision:Option<u64>,draft_id:Option<String>
 });
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -226,14 +227,14 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament (preset.cents). Omit both for current grid. five_notes:true for scales above tonic (row 0..edo-1). With revision, selection and optional draft_id, see five_notes.variations (shifts), approach (bend), bass.covered and focus (note/previous/next IDs). Try edits via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI 0..127 (72=tonic, null outside range), piano:true adds spelling. scl accepts Scala text, see scala.fit.",
+        "2–600 EDO or temperament (preset.cents), default current. five_notes:true for scales above tonic 0..edo-1. With revision, optional draft_id: pattern.keys 'Z X,V:2 . N@90' (ZXCVBN) → five_notes.choices[].edits, selection → variations, approach, bass.covered, focus. Try via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI (72=tonic), piano:true adds spelling. scl: Scala text → scala.fit.",
         true,
         false
     );
     add!(
         "instruments",
         Search,
-        "1024 voices. source=synth (1..1000) or acoustic (1001..1024). id for details, tone for overrides. Rank by order, like=ID or track+revision, [from,to), draft_id. source=saved lists user voices. preset+track+revision copies one to a new draft_id.",
+        "source=synth (1..1000), acoustic (1001..1024) or saved. id for details, tone for overrides. Rank by order, like=ID or track+revision, [from,to), draft_id. preset+track+revision copies a saved tone to a draft.",
         true,
         false
     );
@@ -261,14 +262,14 @@ pub fn tools() -> Vec<Value> {
     add!(
         "motif",
         crate::motif::Request,
-        "Compare variations of 2..128 notes. Pass revision, optional draft_id, motif {track,ids?,pin?,amount?,seed?,in_scale?,at?}. pin protects IDs. at copies to free space. Returns vary edits. Or supply find:{mode?,stretch?,track?,limit?,offset?} and motif:{track,ids?} to locate repeats across tracks and return aligned note IDs.",
+        "Return vary edits for 2..128 notes. Pass revision, optional draft_id, motif {track,ids?,pin?,amount?,seed?,in_scale?,at?}. pin protects IDs. at copies to free space. find:{mode?,stretch?,track?,limit?,offset?} locates repeats with aligned IDs.",
         true,
         false
     );
     add!(
         "counterline",
         crate::counterline::Request,
-        "Plan a singing second voice over a melody of 1..512 notes. Supply revision and melody {track,ids?,side?,palette?,ratios?,exact?,in_scale?}. Returns up to three distinct options with interval diagnostics and reusable edits. Compare via preview and propose before writing.",
+        "Pass revision and melody {track,ids?,side?,palette?,ratios?,exact?,in_scale?} for 1..512 notes. Get up to three second voices, intervals and edits. Compare via preview and propose.",
         true,
         false
     );
@@ -575,15 +576,24 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             if !(0..edo).contains(&tonic) {
                 return Err("Проверьте лад и тонику".into());
             }
-            if t.five_notes.unwrap_or(false) || t.selection.is_some() {
-                table["five_notes"] = json!(crate::five::choices(grid, tonic)?);
-                if let Some(selection) = t.selection {
+            if t.five_notes.unwrap_or(false) || t.selection.is_some() || t.pattern.is_some() {
+                let set = crate::five::choices(grid, tonic)?;
+                table["five_notes"] = json!(set);
+                if t.selection.is_some() || t.pattern.is_some() {
                     if grid != p.grid() || t.reference_hz.is_some_and(|hz| hz != p.reference_hz) {
                         return Err(
                             "Для сравнения фразы используйте строй и частоту проекта".into()
                         );
                     }
                     table["five_notes"]["revision"] = json!(doc.revision);
+                }
+                if let Some(pattern) = t.pattern {
+                    if t.revision.is_none() {
+                        return Err("Передайте revision вместе с pattern".into());
+                    }
+                    pattern.attach(&p, &set, &mut table["five_notes"])?;
+                }
+                if let Some(selection) = t.selection {
                     selection
                         .compare(&p, tonic)?
                         .attach(&mut table["five_notes"]);

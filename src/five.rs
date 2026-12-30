@@ -14,6 +14,8 @@ pub struct Choice {
     pub id: &'static str,
     /// Scale degrees relative to the selected root, as used by Settings.
     pub steps: [i32; 5],
+    /// Signed rows under Z X C V B N, including the repeated root.
+    pub keys: [i32; 6],
     /// Actual intervals from the root, including the rotation of an unequal grid.
     pub cents: [f64; 5],
 }
@@ -22,6 +24,14 @@ pub struct Choice {
 pub struct FiveNotes {
     pub tonic: i32,
     pub choices: Vec<Choice>,
+}
+
+pub(crate) fn root_step(tonic: i32, rows: i32) -> i32 {
+    if tonic > rows / 2 {
+        tonic - rows
+    } else {
+        tonic
+    }
 }
 
 /// Only show the comparison if some root permits a step within the
@@ -82,9 +92,11 @@ fn templates(grid: Grid, tonic: i32) -> Result<FiveNotes> {
                 // Reserve a row for each of the remaining degrees on small grids.
                 steps[i] = nearest.clamp(steps[i - 1] + 1, grid.rows - (5 - i as i32));
             }
+            let base = root_step(tonic, grid.rows);
             choices.push(Choice {
                 id,
                 steps,
+                keys: std::array::from_fn(|i| base + steps.get(i).copied().unwrap_or(grid.rows)),
                 cents: steps.map(|s| grid.cents(tonic + s) - root),
             });
         }
@@ -108,6 +120,9 @@ mod tests {
                     .all(|other| other.steps != c.steps)
             );
             assert_eq!(c.steps[0], 0);
+            let base = root_step(tonic, grid.rows);
+            assert_eq!(c.keys[..5], c.steps.map(|s| base + s));
+            assert_eq!(c.keys[5], base + grid.rows);
             assert_eq!(c.cents[0], 0.);
             assert!(c.steps.windows(2).all(|pair| pair[0] < pair[1]));
             assert!(c.cents.windows(2).all(|pair| pair[0] < pair[1]));
