@@ -62,11 +62,119 @@ function pencilStep(step) {
   return nearest;
 }
 
+// These six positions stay in the same order as the first laptop octave.
+// Route them as previews. No record or step-entry gesture should escape this panel.
+function tryFiveKeys(track, base, field, switchTo) {
+  const keys = $('#fiveKeys');
+  const letters = [...'ZXCVBN'];
+  const token = (slot) => 9830 + slot;
+  const held = new Map();
+  const voices = new Map();
+  let running = false;
+  const active = () => keys.isConnected && dialog.open;
+  function stopScale() {
+    if (running) rpc('off', { token: 9802 }).catch(fail);
+    running = false;
+  }
+  function off(slot) {
+    const voice = voices.get(slot);
+    if (!voice) return;
+    clearTimeout(voice.timer);
+    voices.delete(slot);
+    voice.button.classList.remove('sounding');
+    rpc('off', { token: token(slot) }).catch(fail);
+  }
+  function stop() {
+    stopScale();
+    held.clear();
+    for (const slot of voices.keys()) off(slot);
+  }
+  function release(source) {
+    const slot = held.get(source);
+    if (!held.delete(source) || [...held.values()].includes(slot)) return;
+    const voice = voices.get(slot);
+    // Give even a quick mouse click time to sound in a running audio stream.
+    const left = 120 - (performance.now() - voice.start);
+    if (left > 0) voice.timer = setTimeout(() => off(slot), left);
+    else off(slot);
+  }
+  function press(slot, source) {
+    const button = keys.children[slot];
+    if (!active() || !button || held.has(source)) return;
+    stopScale();
+    const shared = [...held.values()].includes(slot);
+    held.set(source, slot);
+    if (shared) return;
+    off(slot);
+    button.classList.add('sounding');
+    voices.set(slot, { button, start: performance.now() });
+    preview(+button.dataset.step, { track, token: token(slot), seconds: 30 });
+  }
+  function down(e) {
+    if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target === field) return;
+    const slot = letters.findIndex((letter) => keyCode(letter) === e.code);
+    const digit = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
+    if (slot < 0 && !digit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (digit) switchTo(+digit[1] - 1);
+    else press(slot, e.code);
+  }
+  const up = (e) => release(e.code);
+  dialog.addEventListener('keydown', down);
+  dialog.addEventListener('keyup', up);
+  window.addEventListener('blur', stop);
+  function dispose() {
+    stop();
+    dialog.removeEventListener('keydown', down);
+    dialog.removeEventListener('keyup', up);
+    window.removeEventListener('blur', stop);
+  }
+  whenPanelCloses(dispose);
+  function draw(steps) {
+    stop();
+    const root = fiveRootStep(+field.value);
+    keys.replaceChildren();
+    if (!steps) return;
+    for (const [slot, relative] of [...steps, p.edo].entries()) {
+      const step = root + relative;
+      const letter = letters[slot];
+      const key = document.createElement('button');
+      key.type = 'button';
+      key.dataset.step = step;
+      key.title = spelled(step).name + ' · ' + fmt(toHz(step), 2) + uiText(' Гц');
+      key.setAttribute('aria-keyshortcuts', letter);
+      key.innerHTML = `<kbd>${letter}</kbd><span>${esc(spelled(step).name)}</span>`;
+      key.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        key.setPointerCapture(e.pointerId);
+        press(slot, e.pointerId);
+      };
+      key.onpointerup = key.onlostpointercapture = key.onpointercancel = (e) => release(e.pointerId);
+      key.onclick = (e) => {
+        if (e.detail !== 0) return;
+        press(slot, 'click');
+        release('click');
+      };
+      keys.append(key);
+    }
+  }
+  return {
+    draw,
+    dispose,
+    scale(steps) {
+      running = true;
+      rpc('scalePreview', { revision: base, track, tonic: +field.value, scale: steps }).catch(fail);
+    },
+  };
+}
+
 function fivePanel(root = p.tonic) {
   if (p.edo < 5) return scalePanel();
   const base = revision;
   const track = trackID;
-  let choice;
+  let choice, choices;
   let request = 0;
   form(
     uiText('Пять нот') + ' · ' + gridName(),
@@ -76,10 +184,11 @@ function fivePanel(root = p.tonic) {
       <span class="spacer"></span><button type="button" class="action" id="fiveAll">Все лады</button>
     </div>
     <div class="stack tight">
-      <small>Нажмите на вариант, чтобы послушать</small>
+      <small>Нажмите на строку, чтобы послушать. Цифры переключают лад.</small>
       <div id="fiveChoices" role="group" aria-label="Сравнить на слух"></div>
+      <div id="fiveKeys" role="group" aria-label="Сыграть без записи"></div>
     </div>
-    <p>Карандаш и клавиши Z–M будут играть по пяти нотам. Написанные ноты останутся на месте. Вернуть сетку можно клавишей F.</p>`,
+    <p>Карандаш пишет в ладу. Готовые ноты сохранятся. F — вернуть сетку.</p>`,
     async () => {
       if (!choice) return false;
       const tonic = +field.value,
@@ -107,20 +216,26 @@ function fivePanel(root = p.tonic) {
   const field = $('#fiveRoot');
   const list = $('#fiveChoices');
   const submit = $('#form [type=submit]');
-  const stop = () => rpc('off', { token: 9802 }).catch(fail);
-  whenPanelCloses(stop);
+  function selectRow(i, play = false) {
+    if (!choices?.[i]) return;
+    choice = choices[i];
+    for (const row of list.children) row.setAttribute('aria-pressed', row.dataset.five === choice.id);
+    keys.draw(choice.steps);
+    if (play) keys.scale(choice.steps);
+  }
+  const keys = tryFiveKeys(track, base, field, selectRow);
   if (canVary()) {
     $('#fiveAll').insertAdjacentHTML(
       'beforebegin',
       uiText`<button id="fivePhrase" type="button" class="action">На выделении</button>`,
     );
     $('#fivePhrase').onclick = () => {
-      stop();
+      keys.dispose();
       variationPanel(+field.value);
     };
   }
   $('#fiveAll').onclick = () => {
-    stop();
+    keys.dispose();
     scalePanel({ tonic: +field.value, scale: choice?.steps || p.scale });
   };
   if (fiveGuide) {
@@ -138,18 +253,21 @@ function fivePanel(root = p.tonic) {
     const tonic = +field.value;
     const keep = choice?.id || fiveGuide;
     choice = null;
+    choices = null;
+    keys.draw();
     submit.disabled = true;
     list.replaceChildren();
     try {
-      const { choices } = await rpc('fiveNotes', { revision: base, tonic });
+      const reply = await rpc('fiveNotes', { revision: base, tonic });
       if (stamp !== request || !list.isConnected || !dialog.open) return;
+      choices = reply.choices;
       choice =
         choices.find((c) => c.id === keep) ||
         choices.find((c) => c.steps.join() === p.scale.join()) ||
         choices[0];
       const reference = choices[0].steps;
       list.innerHTML = choices
-        .map((c) => {
+        .map((c, i) => {
           const name = fiveLabels[c.id];
           const positions = c.cents.map((cents, i) => {
             const moved = c.steps[i] !== reference[i];
@@ -157,27 +275,23 @@ function fivePanel(root = p.tonic) {
           });
           return `<button type="button" aria-pressed="${c === choice}" data-five="${c.id}"
           aria-label="${uiText('Слушать')} · ${name} · ${c.cents.map((v) => fmt(v, 1)).join(' / ')} ¢">
-          ${icon('play', 14)}<b>${name}</b>
+          <kbd aria-hidden="true">${i + 1}</kbd>${icon('play', 14)}<b>${name}</b>
           <span class="fiveLine" aria-hidden="true">${positions.join('')}<span style="left:100%">1200</span></span>
           <span aria-hidden="true">¢</span>
         </button>`;
         })
         .join('');
-      for (const button of list.children) {
-        button.onclick = () => {
-          choice = choices.find((c) => c.id === button.dataset.five);
-          for (const row of list.children) row.setAttribute('aria-pressed', row === button);
-          rpc('scalePreview', { revision: base, track, tonic, scale: choice.steps }).catch(fail);
-        };
+      for (const [i, button] of [...list.children].entries()) {
+        button.setAttribute('aria-keyshortcuts', String(i + 1));
+        button.onclick = () => selectRow(i, true);
       }
+      keys.draw(choice.steps);
+      if (document.activeElement === field) list.querySelector('[aria-pressed=true]').focus();
       submit.disabled = false;
     } catch (error) {
       if (stamp === request && list.isConnected && dialog.open) fail(error);
     }
   }
-  field.onchange = () => {
-    stop();
-    populate();
-  };
+  field.onchange = populate;
   populate();
 }

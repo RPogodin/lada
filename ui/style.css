@@ -784,6 +784,7 @@ output {
   color: var(--green);
   font-variant-numeric: tabular-nums;
 }
+#fiveChoices kbd,
 #variations kbd,
 #varStop kbd {
   padding: 2px 4px;
@@ -826,7 +827,7 @@ output {
 }
 #fiveChoices button {
   display: grid;
-  grid-template-columns: 16px 76px 1fr 16px;
+  grid-template-columns: 20px 16px 52px 1fr 16px;
   align-items: center;
   gap: 8px;
   min-height: 56px;
@@ -835,6 +836,40 @@ output {
   color: var(--dim);
   border: 1px solid var(--line);
 }
+#fiveKeys {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  touch-action: none;
+}
+#fiveKeys button {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  min-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+#fiveKeys kbd {
+  border: none;
+  padding: 0;
+  font: 600 13px var(--mono);
+  color: inherit;
+  background: transparent;
+}
+#fiveKeys span {
+  color: var(--dim);
+  font-size: 11px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#fiveKeys .sounding span {
+  color: inherit;
+}
+#fiveKeys button.sounding,
 #fiveChoices button[aria-pressed='true'] {
   background: #243932;
   color: var(--green);
@@ -883,7 +918,7 @@ output {
   #dialog:has(#variations) {
     max-height: 96dvh;
   }
-  #dialog:has(#variations) .dialogHead {
+  #dialog:has(#fiveChoices, #variations) .dialogHead {
     min-height: 46px;
     padding-block: 6px;
   }

@@ -8,6 +8,8 @@ module.exports = async function checkFive(page) {
   const title = en ? 'Five notes' : 'Пять нот';
   const click = (s) => page.locator(s).click();
   const snapshot = () => page.evaluate(() => ({ rev: revision, tracks: p.tracks }));
+  const keys = () => page.evaluate(() => $$('#fiveKeys button').map((b) => +b.dataset.step));
+  const sounding = () => page.evaluate(() => $$('#fiveKeys .sounding').map((b) => +b.dataset.step));
   const idle = () => page.waitForFunction(() => !pending && !dialog.open);
   await page.evaluate(async () => {
     if (dialog.open) dialog.close();
@@ -19,10 +21,31 @@ module.exports = async function checkFive(page) {
   const empty = await snapshot();
   await click('#fiveNotes');
   await click('[data-five="lift"]');
+  assert.deepEqual(await keys(), [0, 7, 10, 14, 20, 24]);
+  await page.keyboard.down('x');
+  assert.deepEqual(await sounding(), [7]);
   if (process.env.LADA_PICTURES) {
     const dest = en ? 'output/playwright/en' : 'output/playwright';
     await page.locator('#dialog').screenshot({ path: dest + '/five.png', animations: 'disabled' });
   }
+  await page.keyboard.down('n');
+  assert.deepEqual(await sounding(), [7, 24]);
+  await page.keyboard.press('1');
+  assert.deepEqual(await sounding(), []);
+  assert.deepEqual(await keys(), [0, 6, 10, 14, 20, 24]);
+  await page.keyboard.up('n');
+  await page.keyboard.up('x');
+  await page.keyboard.press('3');
+  assert.deepEqual(await keys(), [0, 5, 10, 14, 19, 24]);
+  await page.keyboard.press('2');
+  await page.keyboard.down('x');
+  assert.deepEqual(await sounding(), [7]);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.deepEqual(await sounding(), []);
+  await page.keyboard.up('x');
+  await click('#fiveKeys button:nth-child(2)');
+  await page.waitForFunction(() => !$('#fiveKeys .sounding'));
+  assert.deepEqual(await snapshot(), empty);
   if (en) assert.doesNotMatch(await page.innerText('#dialog'), /[а-яё]/i);
   else assert.match(await page.innerText('#dialog'), /Карандаш/);
   assert.equal(await page.locator('[aria-pressed=true][data-five]').getAttribute('data-five'), 'lift');
@@ -38,6 +61,19 @@ module.exports = async function checkFive(page) {
   );
   await click('#cancel');
   await idle();
+  assert.deepEqual(await snapshot(), empty);
+  // The dialog can open with step input already enabled. Releasing a
+  // preview key outside the dialog must never commit a note to the score.
+  await page.evaluate(() => toggleStepEntry());
+  await click('#fiveNotes');
+  await page.waitForSelector('#fiveKeys button');
+  await page.keyboard.down('x');
+  assert.deepEqual(await sounding(), [6]);
+  await page.keyboard.press('Escape');
+  await idle();
+  await page.keyboard.up('x');
+  assert.equal(await page.evaluate(() => stepEntry && !chord.length && !held.size), true);
+  await page.evaluate(() => toggleStepEntry());
   assert.deepEqual(await snapshot(), empty);
   await page.setViewportSize(size);
 
@@ -93,7 +129,11 @@ module.exports = async function checkFive(page) {
   await page.selectOption('#fiveRoot', '18');
   assert.match(await page.locator('#fiveRoot option:checked').textContent(), /370[.,]0/);
   await click('[data-five="lift"]');
+  assert.deepEqual(await keys(), [-6, 1, 4, 8, 14, 18]);
+  await page.keyboard.down('x');
+  assert.deepEqual(await sounding(), [1]);
   await click('#fiveAll');
+  await page.keyboard.up('x');
   assert.equal(await page.inputValue('#tonic'), '18');
   assert.equal(await page.inputValue('#degrees'), '0 7 10 14 20');
   await click('#cancel');
@@ -123,9 +163,14 @@ module.exports = async function checkFive(page) {
     ),
   );
   assert.ok(gap > 2, 'Meantone labels too close: ' + gap);
+  assert.equal(
+    await page.evaluate(() => $$('#fiveKeys span').every((s) => s.clientWidth >= s.scrollWidth)),
+    true,
+    'Cents must fit on the key',
+  );
   await click('#cancel');
   await idle();
   console.log(
-    'Five notes · ' + title + ' · preview, compact layout, root, pencil, keyboard, retained notes and undo',
+    'Five notes · ' + title + ' · try keys, switch scales, blur, step input, compact layout, root, pencil and undo',
   );
 };

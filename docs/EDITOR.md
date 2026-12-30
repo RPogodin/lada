@@ -21,7 +21,9 @@ On an empty track, click **Five notes** at the bottom of the window. In an exist
 
 Try **24 EDO** with root **A4**. Click **Base** and **Higher** in turn. Listen to the second sound. It rises from 300 to 350 cents above the root while the other four notes stay still. **Lower** moves two pitches, to 250 and 950 cents. The numbers are distances from the root. The last mark at 1,200 repeats the root one octave up.
 
-Click **Draw**. Play **Z X C V B** from left to right and **N** to return to the root an octave higher. Repeat a rhythm and change just one note on the second pass. Use **D** to enter notes one step at a time.
+Try the six keys at the bottom of the panel. Play **Z X C V B** from left to right and **N** to return to the root an octave higher. Tap **1**, play a rhythm on **Z** and **X**, then tap **2** and play it again. The numbers switch scales silently. Click a row to hear the scale. You can play with the mouse, too.
+
+Nothing is recorded in this panel, even with step input enabled. Click **Draw** to keep the scale and the same fingering in the roll. Use **D** to enter notes one step at a time.
 
 - New pencil strokes snap to the five rows in each octave. Occupied rows stay visible. You can still select, drag and resize those notes.
 - Press **F** to restore your usual grid. The scale and root stay in the score. **⌘Z** undoes a change to the scale. The drawing aid lasts for this session and leaves your saved keyboard layout intact.
