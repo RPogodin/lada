@@ -54,6 +54,8 @@ impl Cache {
     }
 }
 enum Source {
+    Wave(Box<crate::wave::Instrument>),
+    Return,
     Synth(Arc<Tables>),
     Sample {
         audio: Arc<Recording>,
@@ -145,6 +147,7 @@ struct Event {
     seed: u32,
     motion: (usize, usize),
     controls: (usize, usize),
+    effect: Option<usize>,
     band: usize,
 }
 
@@ -229,6 +232,8 @@ fn prepare_bend(
 
 struct Voice {
     tone: touch::State,
+    wave: crate::wave::Voice,
+    effect: crate::effects::Processor,
     channel: usize,
     level: f32,
     age: u64,
@@ -259,12 +264,23 @@ struct Voice {
     bright_mul: f32,
 }
 impl Voice {
-    fn new(e: Event, ch: &Channel, age: u64, ramps: &[Ramp], controls: &[touch::Key]) -> Self {
+    fn new(
+        e: Event,
+        ch: &Channel,
+        age: u64,
+        ramps: &[Ramp],
+        controls: &[touch::Key],
+        effects: &[crate::effects::Processor],
+        bpm: f32,
+    ) -> Self {
         let (patch, sample_scale) = match &ch.source {
+            Source::Wave(_) | Source::Return => (None, 0.),
             Source::Synth(w) => (Some(&w.patch), 0.),
             Source::Sample { root, .. } => (None, RATE as f64 / root),
         };
         let [attack, decay, sustain, release] = match &ch.source {
+            Source::Wave(w) => [0.001, 1., 1., w.release()],
+            Source::Return => [0.001, 1., 1., 0.001],
             Source::Synth(w) => {
                 let p = &w.patch;
                 [p.attack, p.decay, p.sustain, p.release]
@@ -292,6 +308,12 @@ impl Voice {
         let ratio = patch.map_or(1., |p| p.ratio as f64);
         Self {
             tone: touch::State::new(e.controls, controls, age),
+            effect: e.effect.map(|i| effects[i]).unwrap_or_default(),
+            wave: if let Source::Wave(w) = &ch.source {
+                crate::wave::Voice::new(w, SR, bpm, e.seed, e.volume, age, cycles)
+            } else {
+                Default::default()
+            },
             channel: e.channel,
             level: e.volume,
             age,
@@ -367,6 +389,13 @@ impl Voice {
             self.release_level *= self.release_mul;
         }
         let (v, side) = match &ch.source {
+            Source::Return => (0., 0.),
+            Source::Wave(w) => {
+                let [m, s] = self
+                    .wave
+                    .frame(w, self.inc * live, self.age >= self.duration);
+                (m, s)
+            }
             Source::Synth(table) => self.synth(table, live),
             Source::Sample {
                 audio,
@@ -394,7 +423,11 @@ impl Voice {
             .tone
             .apply(controls, self.age.min(self.duration), gesture, [v, side]);
         self.age += 1;
-        let mut gain = self.amp * self.release_level * self.level;
+        let mut gain = if matches!(ch.source, Source::Wave(_)) {
+            self.level
+        } else {
+            self.amp * self.release_level * self.level
+        };
         let mut volume = ch.volume;
         if self.crossfade > 0 {
             let left = self.crossfade as f32 * (1. / CROSSFADE as f32);
@@ -406,7 +439,8 @@ impl Voice {
                 gain *= 1. - left;
             }
         }
-        [gain * volume[0] * (v + side), gain * volume[1] * (v - side)]
+        let [left, right] = self.effect.run([gain * (v + side), gain * (v - side)]);
+        [volume[0] * left, volume[1] * right]
     }
     fn synth(&mut self, table: &Tables, live: f64) -> (f32, f32) {
         let t = self.age as f32 / SR;
@@ -558,6 +592,7 @@ struct Space {
     reverb: f32,
     echo: f32,
     level: f32,
+    master: crate::effects::Processor,
 }
 impl Space {
     fn new(p: &Project) -> Self {
@@ -571,6 +606,7 @@ impl Space {
             reverb: p.space,
             echo: p.echo,
             level: p.master * 0.29,
+            master: crate::effects::Processor::new(p.fx, SR),
         }
     }
     fn mix(&mut self, mut dry: Stereo, live: bool) -> Stereo {
@@ -586,7 +622,7 @@ impl Space {
             dry[0] += (a + b * 0.7 - c * 0.43 + d * 0.34) * self.reverb * 0.42;
             dry[1] += (c + d * 0.7 - b * 0.43 + a * 0.34) * self.reverb * 0.42;
         }
-        dry.map(|v| {
+        self.master.run(dry).map(|v| {
             let x = v * self.level;
             if x.abs() < 0.72 {
                 x
@@ -614,6 +650,11 @@ pub struct Render {
     space: Space,
     ramps: Vec<Ramp>,
     controls: Vec<touch::Key>,
+    effects: Vec<crate::effects::Processor>,
+    buses: Vec<(usize, crate::effects::Processor)>,
+    hosted: Vec<crate::rack::part::Part>,
+    ambience: Vec<(usize, crate::wave::Space)>,
+    bpm: f32,
     gesture: Option<touch::Live>,
     wheel: f64,
     wheel_target: f64,
@@ -705,17 +746,31 @@ impl Render {
         let mut events = vec![];
         let mut ramps = vec![];
         let mut controls = Vec::new();
+        let mut effects = Vec::new();
+        let mut buses = vec![];
+        let mut hosted = vec![];
+        let mut ambience = vec![];
         for (slot, t) in p.tracks.iter().enumerate() {
             if mix.is_none() && !region.track.map_or_else(|| p.audible(t), |id| t.id == id) {
                 continue;
             }
             // Choose one register at the onset. A bend must never jump to
             // a new recording midway. Read only zones used in this region.
-            let recorded = if t.sample.is_none() && !t.tone.pure {
-                crate::acoustic::program(t.instrument)
-            } else {
-                None
-            };
+            if let Some(patch) = &t.wave
+                && (patch.room + patch.delay + patch.chorus) > 0.
+                && !t.notes.is_empty()
+            {
+                ambience.push((slot, crate::wave::Space::new(patch)));
+            }
+            if t.fx.active() {
+                buses.push((slot, crate::effects::Processor::new(t.fx, SR)));
+            }
+            let recorded =
+                if t.sample.is_none() && !t.tone.pure && t.wave.is_none() && t.external.is_none() {
+                    crate::acoustic::program(t.instrument)
+                } else {
+                    None
+                };
             let mut zones: Vec<_> = if let Some(ins) = recorded {
                 ins.zones.iter().map(|z| &z.sample).collect()
             } else {
@@ -730,6 +785,31 @@ impl Render {
             let first_channel = channels.len();
             let angle = (1. + t.pan) * FRAC_PI_4;
             let volume = [angle.cos() * t.gain, angle.sin() * t.gain];
+            if t.external.is_some() {
+                if t.notes.is_empty() {
+                    continue;
+                }
+                let part = crate::rack::part::Part::new(p, t, &clock, first_channel)?;
+                hosted.push(part);
+                // The channel carries the track fader and its automation.
+                // Audio comes from the hosted instance, never from this bank.
+                channels.push(Channel {
+                    slot,
+                    volume,
+                    source: Source::Return,
+                });
+                if mix.is_some() || !t.automation.is_empty() {
+                    automation.push(MixAutomation {
+                        slot,
+                        span: first_channel..first_channel + 1,
+                        expression: Axis::new(&t.automation.expression, 1., &clock, &frame),
+                        pan: Axis::new(&t.automation.pan, 0., &clock, &frame),
+                        gain: t.gain,
+                        offset: t.pan,
+                    });
+                }
+                continue;
+            }
             let first = if loop_at.is_some() {
                 from.min(p.loop_start)
             } else {
@@ -748,7 +828,9 @@ impl Render {
                 let channel = if let Some(index) = lanes[zone] {
                     index
                 } else {
-                    let source = if let Some(s) = zones.get(zone) {
+                    let source = if let Some(patch) = &t.wave {
+                        Source::Wave(Box::new(crate::wave::Instrument::new(patch)))
+                    } else if let Some(s) = zones.get(zone) {
                         let audio = if let Some(ins) = recorded {
                             cache.sample(s, &|sample| ins.audio(sample))?
                         } else {
@@ -787,6 +869,10 @@ impl Render {
                     freq,
                     motion,
                     controls: touch,
+                    effect: n.modulation.fx.active().then(|| {
+                        effects.push(crate::effects::Processor::new(n.modulation.fx, SR));
+                        effects.len() - 1
+                    }),
                     band,
                     volume: (n.velocity as f32 / 127.).powf(1.33),
                     seed: n.id.wrapping_mul(2654435761),
@@ -821,6 +907,11 @@ impl Render {
             events,
             ramps,
             controls,
+            effects,
+            buses,
+            hosted,
+            ambience,
+            bpm: p.bpm as f32,
             gesture: None,
             wheel: 1.,
             wheel_target: 1.,
@@ -872,6 +963,8 @@ impl Render {
             age,
             &self.ramps,
             &self.controls,
+            &self.effects,
+            self.bpm,
         );
         if age > 0 && self.elapsed > 0 {
             voice.crossfade = CROSSFADE;
@@ -905,6 +998,14 @@ impl Render {
     }
     pub fn finished(&self) -> bool {
         self.cursor >= self.stop + self.tail
+    }
+    // A native plug-in owns a single audio timeline. During a crossfade,
+    // the outgoing plan can keep its synth tails but must stop calling the
+    // plug-in that the incoming plan now controls.
+    pub(crate) fn hand_off_to(&mut self, primary: &Self) {
+        for lane in &mut self.hosted {
+            lane.hand_off_to(&primary.hosted)
+        }
     }
     pub(crate) fn in_tail(&self) -> bool {
         self.loop_at.is_none() && self.cursor >= self.stop
@@ -996,6 +1097,23 @@ impl Render {
             }
         }
         let gesture = self.gesture.as_mut().map(touch::Live::frame);
+        let grouped = !self.buses.is_empty() || !self.ambience.is_empty();
+        let mut sums = [[0f32; 2]; MAX_TRACKS];
+        for part in &mut self.hosted {
+            let ch = &self.channels[part.channel];
+            let pair = part.frame(&self.clock, self.cursor, self.stop, self.wheel);
+            for i in 0..2 {
+                let x = pair[i] * ch.volume[i] * 2.6;
+                if let Some(live) = &mut self.live {
+                    live.sums[ch.slot][i] += x
+                }
+                if !grouped {
+                    out[i] += x;
+                } else {
+                    sums[ch.slot][i] += x;
+                }
+            }
+        }
         self.active.retain_mut(|v| {
             let channel = &self.channels[v.channel];
             let x = v.frame(channel, &self.ramps, self.wheel, &self.controls, gesture);
@@ -1003,10 +1121,33 @@ impl Render {
                 live.sums[channel.slot][0] += x[0];
                 live.sums[channel.slot][1] += x[1];
             }
-            out[0] += x[0];
-            out[1] += x[1];
+            if grouped {
+                sums[channel.slot][0] += x[0];
+                sums[channel.slot][1] += x[1];
+            } else {
+                out[0] += x[0];
+                out[1] += x[1];
+            }
             !v.done()
         });
+        if grouped {
+            for (slot, space) in &mut self.ambience {
+                sums[*slot] = space.run(sums[*slot], SR, self.bpm);
+                if let Some(live) = &mut self.live {
+                    live.sums[*slot] = sums[*slot];
+                }
+            }
+            for (slot, processor) in &mut self.buses {
+                sums[*slot] = processor.run(sums[*slot]);
+                if let Some(live) = &mut self.live {
+                    live.sums[*slot] = sums[*slot];
+                }
+            }
+            for [l, r] in sums {
+                out[0] += l;
+                out[1] += r;
+            }
+        }
         if let Some(live) = &mut self.live {
             for lane in &self.automation {
                 let [l, r] = std::mem::take(&mut live.sums[lane.slot]);
@@ -1059,7 +1200,11 @@ impl Render {
         };
         let frames = frames.try_into().map_err(|_| "Слишком длинный WAV")?;
         wav::header(out, frames, channels, bits, rate).map_err(|e| e.to_string())?;
-        self.write_samples(out, frames, preview, progress, meter)
+        self.write_samples(out, frames, preview, progress, meter)?;
+        if self.hosted.iter().any(|lane| lane.error() != 0) {
+            return Err("Ошибка обработки VST3 / AU".into());
+        }
+        Ok(())
     }
 
     /// Append one independent side of a comparison using the usual preview
@@ -1185,6 +1330,9 @@ pub(crate) fn audition_notes(
     p.next_note = notes.len() as u32 + 1;
     let mut t = Track::new(1, track.name.clone(), track.instrument);
     t.tone = track.tone;
+    t.wave = track.wave.clone();
+    t.external = track.external.clone();
+    t.fx = track.fx;
     t.pan = track.pan;
     t.gain = track.gain;
     t.sample = track.sample.clone();

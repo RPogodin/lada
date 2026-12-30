@@ -11,14 +11,14 @@ struct Change {
     value: u8,
 }
 
-const ON: usize = 7;
-const OFF: usize = 8;
+const ON: usize = 8;
+const OFF: usize = 9;
 const CAPACITY: usize = 16384;
-const DEFAULTS: [u8; 7] = [0, 64, 127, 64, 64, 0, 0];
+const DEFAULTS: [u8; 8] = [0, 64, 127, 64, 64, 0, 0, 64];
 
 pub(super) struct Return {
     events: Vec<Change>,
-    controls: [[u8; 7]; 16],
+    controls: [[u8; 8]; 16],
     sounding: [u8; 16],
     active: u32,
     mask: u32,
@@ -61,7 +61,7 @@ impl Return {
             0x90 => ON,
             0x80 => OFF,
             0xb0 if key == 11 => Axis::Level as usize,
-            0xb0 if (80..=83).contains(&key) => 3 + (key - 80) as usize,
+            0xb0 if (80..=84).contains(&key) => 3 + (key - 80) as usize,
             _ => return false,
         };
         if lane < ON && self.mask & (1 << (lane - 2)) == 0 {
@@ -96,7 +96,7 @@ impl Return {
     }
 
     fn target(&self) -> dsp::Values {
-        let mut raw = [0.; 7];
+        let mut raw = [0.; 8];
         let mut bits = self.active;
         while bits != 0 {
             let channel = bits.trailing_zeros() as usize;

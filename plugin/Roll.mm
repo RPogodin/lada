@@ -2,6 +2,7 @@
 #import <WebKit/WebKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "Instrument.hpp"
+#include "TrackHost.h"
 namespace Lada::Instruments {
 std::unique_ptr<Hosted> create();
 NSArray *catalog();
@@ -88,6 +89,7 @@ class Roll final : public SingleComponentEffect {
         if (ok != kResultOk)
             return ok;
         NSURL *resources = ghInst ? CFBridgingRelease(CFBundleCopyResourcesDirectoryURL(ghInst)) : nil;
+        lr_tracks(lada_track_api());
         control = lr_new(&audio, resources.path.fileSystemRepresentation);
         if (!control || !audio)
             return kInternalError;
@@ -102,7 +104,7 @@ class Roll final : public SingleComponentEffect {
             .needTransportState()
             .needTimeSignature()
             .needCycleMusic();
-        work.resize(3 * capacity);
+        work.resize(5 * capacity);
         return kResultOk;
     }
     void finish() {
@@ -140,7 +142,8 @@ class Roll final : public SingleComponentEffect {
         if (rate != s.sampleRate || capacity < n) {
             rate = s.sampleRate;
             capacity = n;
-            work.resize(3 * n);
+            work.resize(5 * n);
+            lr_rate(control, rate);
             if (synth) {
                 problem = synth->setup(rate, capacity);
                 latency = synth->latency;
@@ -388,7 +391,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
         }
     };
     Reader reader(*this);
-    if (locked.load() || !audio || n > capacity || work.size() < size_t(3 * capacity)) {
+    if (locked.load() || !audio || n > capacity || work.size() < size_t(5 * capacity)) {
         clear();
         return kResultOk;
     }
@@ -473,10 +476,15 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
         return kResultOk;
     }
     if (synth) {
-        synth->render(l, r, n, muted);
+        // Keep the shared destination's automation off dedicated tracks.
+        float *a=work.data()+3*capacity, *b=a+capacity;
+        std::fill_n(a,n,0.f);std::fill_n(b,n,0.f);
+        synth->render(a,b,n,muted);
         if (!muted && synth->returnMask())
-            lr_return(audio, l, r, n, rate);
+            lr_return(audio, a, b, n, rate);
+        for(int i=0;i<n;++i){l[i]+=a[i];r[i]+=b[i];}
     }
+    lr_finish_mix(audio,l,r,n);
     // Measure the instrument return before the wrapper's gain automation.
     // The Rust side copies only the two requested test windows.
     lr_measure(audio, l, r, n, rate, !running && !sendMidi && !muted && count == 0);
@@ -706,7 +714,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     }
     if ([@[
             @"open", @"save", @"sample", @"midiImport", @"readPhrase", @"scaleFile", @"partFile",
-            @"registerFile"
+            @"registerFile", @"waveFile"
         ] containsObject:m[@"method"]])
         [self fileDialog:m];
     else

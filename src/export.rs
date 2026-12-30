@@ -312,7 +312,7 @@ fn touch_events<'a>(
                     let tick = start + (span as u64 * i as u64 / count as u64) as u32;
                     edges.push((
                         tick - from,
-                        Edge::Touch(axis as u8, value(tick).round() as u8),
+                        Edge::Touch(axis as u8, value(tick).round().min(127.) as u8),
                         t,
                         Some(n),
                     ));
@@ -836,7 +836,7 @@ fn midi_stream(
                 continue;
             }
             let phase = (tick + from - n.start) as f64 / n.duration as f64;
-            let mut v = axis.value(&n.modulation, phase).round() as u8;
+            let mut v = axis.value(&n.modulation, phase).round().min(127.) as u8;
             if axis == Axis::Level {
                 if active {
                     lane.level = Some(v);

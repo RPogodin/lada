@@ -2,6 +2,17 @@
 //! make it possible to inspect retuning, accents and ghost tracks on first open.
 use crate::music::{Note, PPQ, Project, Track};
 
+/// The same opening study, voiced with editable instruments for first launch.
+pub fn wave() -> Project {
+    let mut p = study();
+    for (t, id) in p.tracks.iter_mut().zip([1, 31, 19, 7]) {
+        let v = crate::wave::preset(id).expect("factory voice");
+        t.wave = Some(v.patch);
+        t.patch_name = Some(v.name);
+    }
+    p
+}
+
 pub fn study() -> Project {
     let mut p = Project::blank();
     p.title = crate::language::label("Тёплое течение").into();

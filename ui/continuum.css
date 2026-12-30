@@ -240,3 +240,20 @@
     padding-bottom: 2px;
   }
 }
+
+#inkRadiusBox { padding: 0 7px; height:30px; gap:5px; font-size:11px; color:var(--dim); }
+#inkRadiusBox input {width:clamp(52px,7vw,107px);min-width:40px}
+#inkRadiusBox output {min-width:22px;text-align:right;font-family:var(--mono)}
+#reliefHead {position:absolute;top:0;left:0;pointer-events:none;height:1.5px;transform-origin:0 50%;background:#c9fff0a1}
+#editor.hasRelief #playhead {height:22px;bottom:auto}
+@media (max-width:1060px) {
+  #inkRadiusBox {padding:0 3px;gap:2px}
+  #inkRadiusBox span {display:none}
+  #inkRadiusBox input {width:54px}
+}
+@media (max-width:890px){
+  #inkBar.inkRaised {flex-wrap:wrap}
+  #inkBar #inkScope {max-width:88px}
+  #inkBar #inkAxis {width:94px}
+  #inkRadiusBox input {width:44px}
+}

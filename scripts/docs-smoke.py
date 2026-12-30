@@ -14,7 +14,7 @@ def main():
     source = (root / "docs/MCP.md").read_text(encoding="utf-8")
     examples = [json.loads(v) for v in re.findall(r"```json\n(.*?)\n```", source, re.S)]
     calls = [v for v in examples if "name" in v and "arguments" in v]
-    assert len(calls) == 10
+    assert len(calls) == 11
     with tempfile.TemporaryDirectory(prefix="lada-docs-") as work:
         frames = [
             {"jsonrpc": "2.0", "id": 0, "method": "initialize",
@@ -51,11 +51,14 @@ def main():
         assert [c["edits"][0]["steps"] for c in choices[:2]] == [
             "0 8:2 . 0,18@83", "0 9:2 . 0,18@83"
         ]
-        drawn = data[9]
+        studio = data[9]
+        assert studio["dry_run"] and studio["draft_id"]
+        assert studio["analysis"]["notes"] == 6
+        drawn = data[10]
         assert drawn["dry_run"] and drawn["draft_id"]
         assert drawn["analysis"]["notes"] == 7
         assert drawn["analysis"]["modulated_notes"] == 1
-    print("OK: 10 examples from docs/MCP.md, plus initialize and notifications/initialized")
+    print("OK: 11 examples from docs/MCP.md, plus initialize and notifications/initialized")
 
 
 if __name__ == "__main__":

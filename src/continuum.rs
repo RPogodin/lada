@@ -130,7 +130,11 @@ impl Stroke {
 impl Depth {
     pub(crate) fn apply(self, p: &mut Project) -> Result<()> {
         check(&self.points, p.length())?;
-        if self.points.iter().any(|pt| !(0.0..=127.).contains(&pt.1)) {
+        if self
+            .points
+            .iter()
+            .any(|pt| !(0.0..=self.axis.max()).contains(&pt.1))
+        {
             return Err("Значения глубины должны быть от 0 до 127".into());
         }
         let track = p.track_mut(self.track)?;
@@ -159,7 +163,7 @@ impl Depth {
             if path.is_empty() {
                 self.axis.write(&mut n.modulation).clear();
             } else if let Some(curve) = paint(n, self.axis, &path) {
-                if !modulation::valid(&curve) {
+                if !modulation::valid_axis(&curve, self.axis) {
                     return Err(
                         "Больше 64 точек на кривой. Сократите мазок или сгладьте линию".into(),
                     );

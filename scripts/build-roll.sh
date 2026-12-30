@@ -42,15 +42,25 @@ build_arch(){
   if [ ! -f "$lib/libsdk_hosting.a" ] || [ ! -f "$lib/libsdk.a" ] || [ "${SDK_RECONFIGURE:-0}" = 1 ]; then
     cmake --build "$tree" --target sdk sdk_hosting -j3
   fi
-  if [ "${SKIP_RUST:-0}" != 1 ]; then
+  if [ "${TRACK_HOST_ONLY:-0}" != 1 ] && [ "${SKIP_RUST:-0}" != 1 ]; then
     cargo build --locked --lib --features plugin --profile plugin --target "$sys-apple-darwin"
   fi
   flags=("-ffile-prefix-map=$sdk=vst3sdk" "-ffile-prefix-map=$PWD=." -DRELEASE -std=c++17 -arch "$arch" -mmacosx-version-min=13.0 -O2 -fvisibility=hidden -I"$sdk")
-  clang++ "${flags[@]}" "-DLADA_VERSION=\"$version\"" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/Roll.mm -o "$root/host-$arch.o"
+  clang++ "${flags[@]}" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/TrackHost.mm -o "$root/tracks-$arch.o"
   clang++ "${flags[@]}" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/VSTInstrument.mm -o "$root/vsti-$arch.o"
   clang++ "${flags[@]}" -fobjc-arc -c "$sdk/public.sdk/source/vst/hosting/module_mac.mm" -o "$root/loader-$arch.o"
+  if [ "${TRACK_HOST_ONLY:-0}" = 1 ]; then
+    clang++ "${flags[@]}" -dynamiclib -Wl,-dead_strip -Wl,-install_name,@rpath/LadaTracks.dylib \
+      "$root/tracks-$arch.o" "$root/vsti-$arch.o" "$root/loader-$arch.o" \
+      "$sdk/public.sdk/source/common/memorystream.cpp" -L"$lib" -lsdk_hosting -lsdk -lsdk_common -lbase -lpluginterfaces \
+      -framework Cocoa -framework AudioToolbox -framework AudioUnit -framework CoreAudioKit -framework Security \
+      -o "$root/tracks-$arch"
+    xcrun strip -S "$root/tracks-$arch"
+    return
+  fi
+  clang++ "${flags[@]}" "-DLADA_VERSION=\"$version\"" -fobjc-arc -Wall -Wextra -Wno-unused-parameter -c plugin/Roll.mm -o "$root/host-$arch.o"
   clang++ "${flags[@]}" -bundle -Wl,-dead_strip -Wl,-exported_symbols_list,"$sdk/public.sdk/source/main/macexport.exp" \
-    "$root/host-$arch.o" "$sdk/public.sdk/source/main/macmain.cpp" \
+    "$root/host-$arch.o" "$root/tracks-$arch.o" "$sdk/public.sdk/source/main/macmain.cpp" \
     "$sdk/public.sdk/source/vst/vstsinglecomponenteffect.cpp" \
     "$root/vsti-$arch.o" "$root/loader-$arch.o" "$sdk/public.sdk/source/common/memorystream.cpp" \
     -L"$lib" -lsdk -lsdk_hosting -lsdk_common -lbase -lpluginterfaces "$rustlib" \
@@ -66,7 +76,11 @@ if [ "${NATIVE_ONLY:-0}" = 1 ]; then
   sys=$cpu
   if [ "$cpu" = arm64 ]; then sys=aarch64; fi
   build_arch "$cpu" "$sys" target/sdk
-  cp "$root/roll-$cpu" "$c/MacOS/Lada Roll"
+  if [ "${TRACK_HOST_ONLY:-0}" = 1 ]; then
+    cp "$root/tracks-$cpu" "$root/LadaTracks.dylib"
+  else
+    cp "$root/roll-$cpu" "$c/MacOS/Lada Roll"
+  fi
 else
   host=$(uname -m)
   for cpu in x86_64 arm64; do
@@ -76,7 +90,16 @@ else
     if [ "$cpu" = arm64 ]; then sys=aarch64; fi
     build_arch "$cpu" "$sys" "$tree"
   done
-  lipo -create "$root/roll-x86_64" "$root/roll-arm64" -output "$c/MacOS/Lada Roll"
+  if [ "${TRACK_HOST_ONLY:-0}" = 1 ]; then
+    lipo -create "$root/tracks-x86_64" "$root/tracks-arm64" -output "$root/LadaTracks.dylib"
+  else
+    lipo -create "$root/roll-x86_64" "$root/roll-arm64" -output "$c/MacOS/Lada Roll"
+  fi
+fi
+if [ "${TRACK_HOST_ONLY:-0}" = 1 ]; then
+  codesign --force --sign - --timestamp=none "$root/LadaTracks.dylib"
+  codesign --verify --strict "$root/LadaTracks.dylib"
+  exit 0
 fi
 # Use the host SDK tools only, including during cross builds.
 tool="$PWD/target/sdk/bin/Release/moduleinfotool"

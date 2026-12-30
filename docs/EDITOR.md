@@ -13,15 +13,74 @@ Lada opens **Warm Current**, an eight-bar piece in 19 EDO. Press **Space** and s
 
 Lada follows your Mac’s preferred language on first launch. Choose **EN** or **RU** at the bottom right to change the interface and guide. Existing project titles, track names and markers stay as written. Finish a recording, audio transfer or export before switching languages.
 
+## Lada Wave
+
+Use **Warm Current · Wave** in the project menu to open the first-launch arrangement. Select a track and click **Wave** below its name. Try **Felt Current** for a soft attack, **Carbon 808** for bass, or **Glacial** to carry a slow bend. Play a few keys below the controls. Adjacent keys use the actual project tuning, including unequal scales. The **−** and **+** buttons move by a whole octave.
+
+![Lada Wave with the preset browser, two oscillator displays and a row of playable pitches](figures/wave.png)
+
+Choose **One note**, **Phrase** or **In the mix** beside **Play**. When notes are selected, **Selection** uses the time between the first attack and the last release. **Original** replays the same interval with the saved sound. Turn off **Auto play** to browse silently. **Apply** writes the patch to the track in a single undo step. Closing the window discards the draft.
+
+### Find a sound
+
+The 192 presets come from 48 designs across eight families. Use the family selector or type part of a name. The arrow buttons beside the name step through the filtered list. Try the same design in four versions.
+
+| Version | What to listen for |
+| --- | --- |
+| Original name | The sound as designed |
+| Focus | A single central voice with no detune, pitch drift, vibrato or time effects. Useful for hearing small tuning differences |
+| Wide | Slow stereo motion and a longer release |
+| Strike | Short attack, changed overtones and a faster decay |
+
+### Build a patch
+
+- **Oscillators** blends A and B. Pick one of 16 shapes per oscillator. Pick a second shape after the arrow to set the morph destination. **Auto** follows the next shape in the bank. Sweep **Morph A** or **Morph B** from 0 to 100 to hear the transition. B tuning is relative to A in cents. Try +1200 for an octave, then +1203 for a slowly moving octave. FM lets B modulate A even with B blend at zero.
+- **Voices** stacks up to seven copies of A. Start at one for bass. Try three with 4 cents of detune on a lead. Sub adds a centered octave below A. Noise adds a short attack texture.
+- **Envelope & filter** controls attack, decay, sustain and release. Pick low pass, high pass, band pass, notch or off. A second envelope moves the cutoff. Negative amounts sweep in the opposite direction. Key track follows pitch and Velocity changes brightness with playing strength.
+- **LFO** repeats a pattern at a free rate or in sync with tempo. Choose a shape or draw a cycle on the graph. Use the controls on the right to move the filter, morph, pitch, volume or pan. Try one cycle per bar with a low amount of tremolo. Increase the amount to hear the pattern.
+- **Pitch & space** sets the pitch offset at the attack, its glide time, drift, chorus, tempo echo and reverb. Try **Carbon 808**. Reduce Pitch attack to zero, then try +900 cents over 38 ms. The attack slides into the written pitch. Damping darkens the repeats and reverb.
+- **Harmonics / WAV** lets you paint the strengths of the first 16 partials. Drawing assigns the custom shape to A if it is unused as a source or destination. Both oscillators can share the drawing.
+
+Type a value next to a slider for precise edits. Double-click the slider to reset that setting. **Init** starts from a simple sine. Name the patch before applying it. In Lada, save a copy under **My instruments** to use it on another track. The project keeps its own copy.
+
+### Use your own wavetable
+
+For a single cycle, start with **Init**, open **Harmonics / WAV** and select **Single cycle**. For a table of consecutive cycles, pick the number of samples in each cycle. Start at 2048 if the file was made for 2048-sample frames. Click **WAV → A** and choose the file. The result appears above the controls.
+
+- Under **Oscillators**, move **Morph A** from 0 to 100. With **Table** as the destination, you hear the frames in order. Choose another destination to blend from the first frame into a built-in shape. For a single cycle, use a second shape to hear a change.
+- Load a second WAV into B and raise its level. **LFO** can sweep the position while you play. Try a slow triangle with **Morph A** at 50.
+- Use WAV files with 1–256 complete cycles. A single cycle can contain 32–8192 samples. Import mixes channels to mono, removes DC and keeps up to 16 frames across the table, with up to 64 harmonics and their phase per frame. The project and saved patch work without the original file. For a recording of a whole note, use the sample importer instead.
+
+## Track instruments
+
+Click **VST3 / AU** under the selected track in Lada or Lada Roll. Search for **Omnisphere**, choose the VST3 or Audio Unit entry and click **Connect & open**. Choose a patch in the instrument's own window. Installed instruments stay on your Mac.
+
+1. Match **Pitch bend** in Lada and the instrument. Start with ±2 semitones on both sides. A mismatch changes the tuning of every bent note. For long slides, allow a wider range on both sides.
+2. Start with **one** MIDI channel for a melody. For overlapping notes with independent bends, load the same patch on consecutive channels starting at 1 and set the channel count accordingly. A single-channel synth can cut off a conflicting voice. If the part needs a wider bend or more channels, **Use in Lada** fills the suggested values. Match them in the plug-in. If the part exceeds 16 channels or ±24 semitones, split it across tracks or use Wave.
+3. Return to **VST3 / AU → Open editor** to change the patch. Click **Save patch & routing** after making changes to keep them in the working score. Saving a **.lada** file or a DAW session also asks the plug-in for its current state. **Duplicate track** copies the current patch into an independent instance.
+4. When you open a standalone score, press **Space**, review the list and click **Connect & play**. You can also use **Reconnect** on an individual track. If a patch fails to load, use **Load without preset** and choose the sound again. **Wave** can replace a missing instrument. In Lada Roll, **Use main output** returns the track to the shared destination.
+
+Use compatible macOS VST3 instruments or Audio Unit music devices. The instrument must match the architecture of the running host, expose a usable audio output and support the desired pitch controls. Only load trusted plug-ins and projects. Instrument state is limited to 6 MiB per plug-in. Libraries, licenses and plug-in binaries stay on the original system. Send a WAV render to collaborators who do not have your instruments.
+
+## Effects
+
+Select notes in either roll and click **FX** below the track. Switch between **Notes**, **Track** and **Master**. Play the selection to check a change in isolation, then choose **In the mix**. **Original** compares with the saved mix. **Bypass** keeps the settings and disables the selected processor. **Reset** clears that processor. **Apply** commits all the scopes you changed together.
+
+![Track equalizer, compressor and stereo controls in the effects panel](figures/effects.png)
+
+Drag a point sideways to set frequency and up or down to set gain. The low and high shelves adjust broad bands. The center bell has a Q control for width. Turn Low cut to 0 Hz to disable it. The white curve shows the combined filter response. The compressor starts working above Threshold. A ratio of 1 leaves dynamics unchanged. Use Output to match loudness when comparing.
+
+A note insert processes each selected internal voice separately. Changing the note tab gives all selected notes the same settings. The track insert processes that track's combined audio. The master handles the stereo sum. With a hosted instrument's shared stereo output, the latest note controls the return, so overlapping notes can share its processing. Use separate tracks for independent returns. Audio effects cannot travel through a MIDI cable.
+
 ## Continuum Roll
 
 Press **6** or click the ribbon next to the pencil in Lada or Lada Roll. Each stroke is a note in the same project. Switch back with **6** at any time. Both views share the selection, sound, transport and undo history.
 
 1. Choose **Brush** and **Free**. Draw from left to right, dipping slightly below a pitch before returning to it. Time runs to the right. Higher lines sound higher. Try a sustained sound to hear the entire motion.
-2. Open **Parameter +** and choose **Volume**. The bright ridge shows level. Its thin outline on the front plane shows the original pitch. Pull the beginning of the ridge down to fade in, then drag along it to shape the rest.
-3. Choose **Treble EQ**. Only this parameter occupies Z. The volume curve keeps playing. Click **×** or press **Esc** to fold Z away. Now reshape the pitch while both sound curves follow the note. Press **⇧Space** to hear your selection.
+2. Click **Parameter + → Volume**. The roll tilts into a horizontal plane. Drag up at the center of a note to make it swell, then pull its tail down. The pitch stays fixed. At **80** the note plays at its original level. **0** is silence and **127** gives about 4 dB of boost.
+3. Switch to **Pan**. Start at the center (**0**). Drag down for left (−100) or up for right (+100). The volume curve continues playing. Click **×** or press **Esc** to return to the flat pitch view. Press **⇧Space** to hear the selection.
 
-![Six strokes in 24 EDO with the selected volume curve raised above its pitch outline](figures/continuum.png)
+![A volume swell above a horizontal pitch and time grid in 24 EDO](figures/continuum.png)
 
 ### Shape a stroke
 
@@ -30,17 +89,18 @@ Press **6** or click the ribbon next to the pencil in Lada or Lada Roll. Each st
 - The center line carries one pitch. Width reflects attack velocity and the volume curve. Place two center lines as close as you want. New strokes share gain near unison on the same track, with the strongest correction at identical pitches. To hear deliberate doubling, select both and choose **Assist → Disable unison balance**.
 - Under **Grid and brush**, enable pen pressure to write volume while drawing with a supported stylus. Turn down smoothing to keep a narrow vibrato. **⌘Z** undoes a gesture.
 
-### Change one sound parameter
+### Sculpt volume and pan
 
-Select volume, bass or treble EQ, compression, drive, pressure or brightness. Vertical movement sets a point. Drag across time to replace an interval. Start on the raised line or its pitch outline.
+Hold **⌘** or **Ctrl** and drag horizontally to rotate or vertically to tilt. The camera button restores the starting view. Use the radius slider or **[** and **]** to change the size of the brush. The ring marks its reach. A vertical drag lifts or lowers the center. Drag across time for a longer change. The effect tapers off at the edge.
 
 | Scope | What changes |
 | --- | --- |
-| Stroke | Only the stroke under the pointer |
-| Selection | Selected strokes that intersect your gesture |
-| Slice | All sounding strokes on this track at the chosen time, including unselected ones |
+| Area | Strokes inside the brush, weighted by distance in time and pitch |
+| Stroke | One stroke under the pointer, even in a dense chord |
+| Selection | Selected strokes within the brush |
+| Slice | All pitches on the track within the brush's time span |
 
-Use **↑** and **↓** to adjust the selected curves. Hold **⌥** for fine steps. Right-drag across a section to return it to neutral. With Z open, **Delete** resets just this parameter on the selection. The other curves and notes stay in place. The regular roll also has the same seven controls under **Curves**.
+Hold **Shift** to select. Right-drag to smooth a region back toward the neutral plane. Use **↑** and **↓** to adjust the selection or **⌥** with the arrows for finer steps. With Z open, **Delete** resets that parameter for the selection. **⌘Z** undoes a gesture. Use **H** for the full set of note curves, including pressure, brightness and the earlier tone controls. Use **FX** to edit the equalizer and dynamics.
 
 ### Zoom and snap
 
@@ -48,7 +108,7 @@ Choose **X**, **Y** or **Z** by the zoom buttons and click **+** or **−**. Scr
 
 Show or hide each grid in **Grid and brush**. Snap the ends to time separately. **Magnet** draws nearby pitches toward their rows. Use the project tuning or a fixed spacing in cents. Hold **⌥** while drawing for free positioning. **Assist** can pull the ends toward the scale or tune them by up to 22 cents to a nearby interval above the bass on another audible track. The bends between the two ends keep their shape.
 
-For exact input press **⌥6**. Time uses 960 ticks per quarter. Pitch is measured in cents from the project A4. Try 0 to 50 cents over 960 ticks for a quarter-tone glide. With Z open, enter values from 0 to 127. Equal start and end ticks place one control point. Use **H** on a selected stroke to edit its points.
+For exact input press **⌥6**. Time uses 960 ticks per quarter. Pitch is measured in cents from the project A4. Try 0 to 50 cents over 960 ticks for a quarter-tone glide. With Z open, enter volume from 0 to 127 or pan from −100 to +100. Equal start and end ticks place one control point. Use **H** on a selected stroke to edit its points.
 
 The brush rounds to one tick and 0.01 cent before smoothing. Each note stores up to 64 interior points per curve plus endpoints. A very wide or intricate path may become several adjoining notes, with a possible new attack at a boundary. Save a **.lada** copy to retain full precision and the unison setting.
 

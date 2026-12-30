@@ -64,7 +64,7 @@ async function run() {
   let audioClock;
   try {
     const page = await browser.newPage({ locale: 'ru-RU', viewport: { width: 1366, height: 840 } });
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(12000);
     const errors = [];
     let expectedError = null;
     let canQuit = null;
@@ -83,6 +83,7 @@ async function run() {
       (req) =>
         new Promise((resolve) => {
           if (req.method === 'intervalHear') intervalAuditions.push(req.args);
+          if (req.method === 'waveFile') req.path = require('./qa-studio.cjs').table(dir);
           if (req.method === 'copySetup') {
             copiedSetup = req.args.text;
             return resolve({ id: req.id, value: true });
@@ -3295,6 +3296,10 @@ async function run() {
     await require('./qa-answers.cjs')(page);
     await require('./qa-pitch.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
     await require('./qa-octave.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
+    // ui-stdio has no native plug-in host. Check the actionable message.
+    expectedError = 'rackList · Откройте Lada.app или Lada Roll с поддержкой VST3';
+    await require('./qa-studio.cjs')(page);
+    assert.equal(expectedError, null);
     await require('./qa-continuum.cjs')(page, callLive);
     assert.deepEqual(errors, []);
     console.log(

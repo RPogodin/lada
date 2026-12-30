@@ -4,6 +4,30 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-31
+
+### Added
+
+- **[Lada Wave](docs/EDITOR.md#lada-wave)** brings a polyphonic synth to the standalone editor and Lada Roll. Browse 192 presets across eight families, play the keys in your tuning and compare a patch against the original phrase before applying it.
+- Import your own WAV cycles or wavetables into either oscillator. Sweep through the frames with the morph slider or an LFO. Each patch saves up to 16 frames with 64 harmonics and their phase per frame.
+- Morph between two shapes on each oscillator, draw harmonics, detune up to seven voices and shape a pitch attack. Draw a repeating LFO for the filter, morph, vibrato, tremolo or pan. Chorus, tempo echo and reverb travel with the patch.
+- **[Track instruments](docs/EDITOR.md#track-instruments)** let you run different installed VST3 or Audio Unit synths in one project. Select a track, click **VST3 / AU**, find the instrument and choose **Connect & open**. Lada suggests a bend range and channel count for the notes on that track. Save the settings and plug-in patch with the score.
+- **[FX](docs/EDITOR.md#effects)** adds independent processing for selected notes, a track and the stereo master. Drag the EQ points or type exact frequencies and gains. Adjust the low cut, compression, drive, stereo width and output level. Compare the mix with bypass or undo all three changes together.
+- [MCP clients](docs/MCP.md#lada-wave-and-effects-for-agents) can browse Wave patches, assign or edit them, change all three FX scopes and preview a pan curve in a draft. Plug-in state stays out of the score summary.
+
+### Changed
+
+- **[Continuum Roll](docs/EDITOR.md#continuum-roll)** now lays time and pitch on a horizontal plane. Choose **Volume** or **Pan**, adjust the brush radius and drag up or down. Hold **⌘** or **Ctrl** and drag to turn or tilt the view. Press **Esc** to return to pitch.
+- The volume plane starts at **80** with room to boost. Pan starts at **0**. Pull down for left and up for right. Earlier curves keep playing and remain editable under **H**.
+- New standalone tracks start with Wave sounds. Existing sessions keep their instruments. The 1,024 classic and acoustic sounds remain available.
+- The English and Russian guides include illustrated lessons on Wave, mixing and the new brush. **Lada-Wave.zip** pairs the editable 19 EDO opening study with a stereo 24-bit WAV.
+
+### Compatibility
+
+- For scores using Wave, per-track plug-in state, pan curves or FX, use version 1.11 or newer in both editors. Save a separate copy before sharing with an older installation. Existing level curves still play at the same gain. MCP keeps 127 as unity, equivalent to 80 in the editor.
+- Hosted instruments require compatible local plug-ins, patches and licenses. Check the list on first playback after opening a standalone score, then use **Connect & play**. A dedicated instrument's stereo return follows the most recent active note. Use separate tracks for independent returns.
+- MIDI output carries performance data. To hear the audio effects, render inside Lada or the DAW. macOS 13 or later is required. Both Universal downloads are ad hoc signed without Apple notarization.
+
 ## [1.10.0] - 2026-12-30
 
 ### Added
@@ -152,7 +176,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/RPogodin/lada/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/RPogodin/lada/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/RPogodin/lada/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/RPogodin/lada/compare/v1.7.0...v1.8.0

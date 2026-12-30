@@ -93,35 +93,62 @@ module.exports = async function checkContinuum(page, mcp) {
   await axis('level');
   assert.deepEqual(await notes(), pair);
   assert.ok(await page.evaluate(() => inkDY() > 40 && $('#inkXY').hidden));
-  await vertical(1200, -340, 127, -67);
+  assert.deepEqual(await page.locator('#inkAxis option').evaluateAll(nodes=>nodes.map(n=>n.value)),['','level','pan']);
+  const angles=()=>page.evaluate(()=>[ink.yaw,ink.elevation]);
+  const home=await angles(), [pivot]=await screen([[1950,0,127]]);
+  await page.keyboard.down('Control');
+  await brush([pivot,[pivot[0]-120,pivot[1]-38]]);
+  await page.keyboard.up('Control');
+  assert.notDeepEqual(await angles(),home);
+  assert.deepEqual(await notes(),pair);
+  assert(await page.evaluate(()=>{
+    const r=inkProjected(1875,41,127),q=reliefUnproject(r.x,r.y);
+    return Math.abs(q.tick-1875)<1e-6&&Math.abs(q.cents-41)<1e-6;
+  }));
+  await page.keyboard.press('BracketLeft');
+  assert.equal(await page.inputValue('#inkRadius'),'48');
+  await page.selectOption('#inkScope','one');
+  await vertical(1200, -340, 127, -34);
   const one = await notes();
   assert.deepEqual(one[0], pair[0]);
   const curve = one[1].modulation.level;
-  assert.equal(curve?.length, 1);
-  assert.ok(Math.abs(curve[0].value - 60) < 3);
+  assert.ok(curve?.length>=6 && curve.length<=66,'soft brush shoulders');
+  assert.ok(Math.abs(Math.min(...curve.map(x=>x.value))*80/127-46)<3);
+  assert.equal(curve[0].value,127);
+  assert.equal(curve.at(-1).value,127);
   assert.deepEqual({ ...one[1], modulation: pair[1].modulation }, pair[1]);
   await page.click('#inkPoints');
   assert.equal(await page.inputValue('#curveOther'), 'level');
-  await page.fill('#bendValue', '45.5');
+  assert.equal(await page.inputValue('#bendValue'),'80');
+  await page.fill('#bendValue', '105.5');
   await page.press('#bendValue', 'Tab');
   await click('#form [type=submit]');
   const numeric = await notes();
-  assert.equal(numeric[1].modulation.level[0].value, 45.5);
-  await axis('low');
+  assert.equal(numeric[1].modulation.level.at(-1).value,105.5*127/80);
+  await click('#inkCameraHome');
+  assert.deepEqual(await angles(),home);
+  await axis('pan');
+  await page.selectOption('#inkScope','area');
+  await vertical(1450,-340,64,-25);
+  const area=await notes();
+  assert.deepEqual(area[0],numeric[0]);
+  assert.ok(Math.min(...area[1].modulation.pan.map(p=>p.value))<48);
+  await click('#undo');
+  assert.deepEqual(await notes(),numeric);
   await page.selectOption('#inkScope', 'slice');
-  await vertical(1450, 300, 0, 49);
+  await vertical(1450, 300, 64, 34);
   const slice = await notes();
   for (let i = 0; i < 2; i++) {
-    const data = slice[i].modulation.low;
-    assert.equal(data?.length, 1, 'slice across pitches');
-    assert.ok(Math.abs(data[0].value - 113) < 3);
+    const data = slice[i].modulation.pan;
+    assert.ok(data?.length>5, 'slice across pitches');
+    assert.ok(Math.abs(Math.max(...data.map(x=>x.value)) - 98) < 3);
     assert.deepEqual({ ...slice[i], modulation: numeric[i].modulation }, numeric[i]);
     assert.deepEqual(slice[i].modulation.level, numeric[i].modulation.level);
   }
   await page.waitForTimeout(360);
   if (mcp) {
     const view = (await mcp('studio')).editor.view;
-    assert.equal(view.continuum.axis, 'low');
+    assert.equal(view.continuum.axis, 'pan');
     assert.equal(view.continuum.scope, 'slice');
   }
   await page.keyboard.press('Escape');
@@ -179,7 +206,7 @@ module.exports = async function checkContinuum(page, mcp) {
   await idle();
   for (const a of ['X', 'Y', 'Z']) {
     if (a === 'Z') {
-      await axis('compress');
+      await axis('level');
       await fits();
     }
     await page.selectOption('#inkZoom', a);
@@ -257,14 +284,14 @@ module.exports = async function checkContinuum(page, mcp) {
   });
   assert.ok(local[0] && Math.abs(local[1]) < 1e-8 && Math.abs(local[2]) < 1e-8);
   assert.equal(local[3], 0.125, 'reshape keeps a small bend outside the brush');
-  await axis('compress');
+  await axis('level');
   await page.selectOption('#inkScope', 'slice');
   await page.click('#inkPoints');
   await page.fill('#inkFrom', '4100');
   await page.fill('#inkTo', '4100');
   await page.fill('#inkFromValue', '65.75');
   await click('#form [type=submit]');
-  assert.equal((await notes()).at(-1).modulation.compress[0].value, 65.75);
+  assert.equal((await notes()).at(-1).modulation.level[0].value, 65.75*127/80);
   await click('#inkFlat');
   await page.setViewportSize(size);
   await page.evaluate(() => {
@@ -295,13 +322,14 @@ module.exports = async function checkContinuum(page, mcp) {
   ]);
   const straight = (await notes()).find((n) => Math.abs(cents(n) - 250) < 4);
   assert.ok(straight);
-  await axis('high');
+  await axis('pan');
+  await page.evaluate(()=>inkSetRadius(30));
   await page.selectOption('#inkScope', 'one');
   await vertical(1490, cents(straight), 64, 33);
   const readHigh = () =>
     page.evaluate((id) => {
       const n = current().notes.find((n) => n.id === id);
-      return [1250, 1490, 1730, 2250].map((t) => inkZAt(n, (t - n.start) / n.duration, 'high'));
+      return [1250, 1490, 1730, 2250].map((t) => inkZAt(n, (t - n.start) / n.duration, 'pan'));
     }, straight.id);
   const raised = await readHigh();
   assert.ok(raised[1] > 88);
@@ -312,7 +340,7 @@ module.exports = async function checkContinuum(page, mcp) {
   ]);
   const erased = await readHigh();
   assert.ok(Math.abs(erased[0] - raised[0]) < 0.001 && Math.abs(erased[3] - raised[3]) < 0.001);
-  assert.equal(erased[2], 64);
+  assert.ok(Math.abs(erased[2]-64)<0.2);
   await click('#inkFlat');
   await click('[data-tool=select]');
   await paintLine([
@@ -322,11 +350,11 @@ module.exports = async function checkContinuum(page, mcp) {
   const moved = (await notes()).find((n) => n.id === straight.id);
   assert.ok(moved.start > straight.start + 120);
   assert.ok(Math.abs(cents(moved) - cents(straight) - 37) < 3);
-  assert.ok(moved.modulation.high?.length);
+  assert.ok(moved.modulation.pan?.length);
   // Each camera turn is a view operation, even with reduced motion.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const unchanged = await notes();
-  for (const key of ['level', 'low', 'high', 'compress', 'drive', 'pressure', 'slide']) {
+  for (const key of ['pan', 'level']) {
     await axis(key);
     assert.deepEqual(await page.evaluate(() => [ink.face, ink.axis, ink.tilt, ink.tween]), [key, key, 1, 0]);
     await fits();
@@ -335,7 +363,7 @@ module.exports = async function checkContinuum(page, mcp) {
   await page.keyboard.press('ArrowUp');
   await idle();
   const afterKey = (await notes()).find((n) => n.id === moved.id);
-  assert.equal(afterKey.modulation.slide[0].value, 80);
+  assert.equal(afterKey.modulation.level[0].value, 96*127/80);
   assert.deepEqual({ ...afterKey, modulation: moved.modulation }, moved);
   await page.keyboard.press('Backspace');
   await idle();
@@ -364,6 +392,7 @@ module.exports = async function checkContinuum(page, mcp) {
 
 async function pictures(page, en) {
   const folder = 'output/playwright/' + (en ? 'en/' : '');
+  require('node:fs').mkdirSync(folder,{recursive:true});
   await page.setViewportSize({ width: 1366, height: 840 });
   await page.mouse.move(5, 5);
   await page.evaluate(async () => {
@@ -436,11 +465,11 @@ async function pictures(page, en) {
       velocity: 92 + i * 3,
       modulation: {
         level: curve([
-          [0, 62 + i * 6],
-          [230, 107 + i * 2],
+          [0, 127],
+          [230, 181 - i * 3],
           [490, 53 + i * 6],
-          [817, 119 - i * 3],
-          [1000, 58],
+          [817, 162 + i * 3],
+          [1000, 127],
         ]).map(([time, value]) => ({ at: time / 1000, value })),
       },
     }));

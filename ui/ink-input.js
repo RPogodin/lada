@@ -17,6 +17,11 @@ function inkKeys(e) {
     return true;
   }
   if (!ink.active || !ink.axis || drag) return false;
+  if (code==='BracketLeft'||code==='BracketRight'){
+    e.preventDefault();
+    inkSetRadius(ink.radius*(code==='BracketLeft'?0.8:1.25));
+    return true;
+  }
   if (code === 'Escape') {
     e.preventDefault();
     chooseDepth('');
@@ -42,7 +47,7 @@ function inkKeys(e) {
       const notes = selNotes().map((n) => {
         const values = n.modulation?.[ink.axis];
         const src = values?.length ? values : [{ at: 0, value: neutralValue(ink.axis) }];
-        const line = src.map((b) => ({ ...b, value: clamp(inkRound(b.value + amount), 0, 127) }));
+        const line = src.map((b) => ({ ...b, value: inkNative(ink.axis,inkUnits(ink.axis,b.value)+amount) }));
         return { ...n, modulation: { ...n.modulation, [ink.axis]: line } };
       });
       revise(notes, depthLabels[ink.axis]);
@@ -60,14 +65,14 @@ function inkHover(e, x, y) {
     return false;
   }
   const pick = inkHits(x, y)[0];
-  const pos =
+  const pos = ink.axis ? reliefPoint(x,y,pick,ink.time&&!e.altKey) :
     pick ||
     inkProjected(inkTick(tickAt(x), ink.time && !e.altKey), inkPitchAt(inkCents(y), ink.pitch, e.altKey), 0);
   ink.hover = pos;
   hoverStep = nearestRow(pos.cents);
   if (intervalGuide.open) updateIntervalInfo(pos.bx, pos.by);
   const z = ink.axis;
-  roll.style.cursor =
+  roll.style.cursor = z && (e.metaKey||e.ctrlKey)?'grab':
     tool === 'hand'
       ? 'grab'
       : tool === 'erase'
@@ -127,6 +132,7 @@ function inkDown(e) {
     add: e.shiftKey,
     copy: e.altKey,
   });
+  if(ink.axis)return reliefDown(e,d,hit);
   if (e.button === 1 || tool === 'hand') {
     d.kind = 'inkPan';
     d.left = scrollXTick;
@@ -136,21 +142,6 @@ function inkDown(e) {
     return true;
   }
   if (tool === 'erase' || e.button === 2) {
-    if (ink.axis) {
-      if ((!n && ink.scope === 'one') || (!selected.size && ink.scope === 'selected')) return true;
-      d.kind = 'depth';
-      d.rub = true;
-      d.axis = ink.axis;
-      d.ids = ink.scope === 'one' ? new Set([n.id]) : ink.scope === 'selected' ? new Set(selected) : null;
-      d.start = inkTick(hit?.tick ?? tickAt(x), d.snapTime);
-      if (ink.scope === 'one') d.start = clamp(d.start, n.start, n.start + n.duration);
-      d.z0 = neutralValue(d.axis);
-      d.cents = hit?.cents ?? inkCents(y);
-      d.path = [[d.start, d.z0]];
-      d.line = true;
-      d.ordered = d.path;
-      return true;
-    }
     d.kind = 'eraseInk';
     d.erased = new Set();
     if (n) d.erased.add(n.id);
@@ -174,10 +165,6 @@ function inkDown(e) {
     }
     if (!selected.has(n.id)) select([n.id]);
     d.ns = selNotes();
-    if (ink.axis) {
-      d.kind = 'pickInk';
-      return true;
-    }
     d.edge = noteEdge(n, x);
     d.kind = d.edge ? 'stretch' : 'translate';
     d.fixed = e.altKey;
@@ -187,40 +174,6 @@ function inkDown(e) {
     d.minLength = Math.min(...d.ns.map((v) => v.duration));
     d.anchor = hit.cents;
     d.tone = inkCents(y);
-    return true;
-  }
-  if (ink.axis) {
-    if (ink.scope === 'one' && !n) {
-      select([]);
-      return true;
-    }
-    if (ink.scope === 'selected' && !selected.size) {
-      if (n) select([n.id]);
-      else {
-        toast(uiText('Сначала выделите мазки'));
-        return true;
-      }
-    }
-    d.ids = ink.scope === 'one' ? new Set([n.id]) : ink.scope === 'selected' ? new Set(selected) : null;
-    if (ink.scope === 'one') select([n.id]);
-    d.kind = 'depth';
-    d.axis = ink.axis;
-    const pos = hit && (!d.ids || d.ids.has(n.id)) ? hit : null;
-    d.start = inkTick(pos?.tick ?? tickAt(x), d.snapTime);
-    if (ink.scope === 'one') d.start = clamp(d.start, n.start, n.start + n.duration);
-    const anchor =
-      pos?.n ||
-      notesBetween(current(), d.start, d.start).find(
-        (v) => (!d.ids || d.ids.has(v.id)) && v.start <= d.start && v.start + v.duration > d.start,
-      );
-    d.cents = anchor ? inkAt(anchor, clamp((d.start - anchor.start) / anchor.duration, 0, 1)) : inkCents(y);
-    d.z0 = anchor
-      ? inkZAt(anchor, clamp((d.start - anchor.start) / anchor.duration, 0, 1))
-      : neutralValue(ink.axis);
-    d.path = [[d.start, inkZValue(d.z0, e.altKey)]];
-    d.ordered = d.path;
-    ink.hover = inkProjected(d.start, d.cents, d.z0);
-    paint();
     return true;
   }
   if (ink.nib === 'cut' || ink.nib === 'shape') {
@@ -344,6 +297,7 @@ function inkMove(e) {
   d.y = y;
   d.moved ||= Math.abs(x - d.x0) + Math.abs(y - d.y0) > 3;
   if (!d.moved) return;
+  if(['sculpt','orbit','reliefPan'].includes(d.kind))return reliefMotion(d,e);
   if (d.kind === 'inkPan') {
     scrollXTick = d.left - ((x - d.x0) * span) / viewWidth();
     ink.center = d.center + ((y - d.y0) * ink.range) / inkH();
@@ -387,21 +341,6 @@ function inkMove(e) {
       fmt(toHz(0, cents), 2) + uiText(' Гц') + '   ' + signed(fmt(cents - stepCents(step), 2)) + ' ¢',
       timeAt(tick),
     );
-  } else if (d.kind === 'depth') {
-    const step = Math.abs(x - d.x0) < 3 ? 0 : Math.round(((x - d.x0) * span) / viewWidth());
-    let t = inkTick(d.start + step, false);
-    if (ink.scope === 'one') t = clamp(t, d.n.start, d.n.start + d.n.duration);
-    const val = d.rub
-      ? d.z0
-      : inkZValue(d.z0 - (((y - d.y0) * 127) / Math.max(1, inkDY())) * (e.shiftKey ? 0.15 : 1), e.altKey);
-    inkAppend(d, [t, val]);
-    d.ordered = inkOrdered(d.path);
-    const c =
-      d.n && t >= d.n.start && t <= d.n.start + d.n.duration
-        ? inkAt(d.n, (t - d.n.start) / d.n.duration)
-        : d.cents;
-    ink.hover = inkProjected(t, c, val);
-    showRollHint(x, y, depthLabels[d.axis] + '   ' + inkValueText(d.axis, val), timeAt(t));
   } else if (d.kind === 'stretch') {
     const base = d.n.start + (d.edge === 'end' ? d.n.duration : 0);
     const move = inkTick(base + tickAt(x) - tickAt(d.x0), d.snapTime) - base;
@@ -521,34 +460,7 @@ function finishInk(e, cancel) {
   if (d.kind === 'eraseInk') return remove([...d.erased]);
   if (d.kind === 'cut') return inkCut(d);
   if (d.kind === 'splitInk') return splitNotes(d.start, [d.n]);
-  if (d.kind === 'depth') {
-    if (d.rub && (!d.moved || d.path.length === 1)) {
-      // Only a direct tap on a single stroke clears a whole lane. A slice
-      // eraser changes just this moment, just like placing a neutral handle.
-      if (d.ids && ink.scope === 'one') return inkReset([...d.ids]);
-      return edit(depthLabels[d.axis], [
-        {
-          op: 'depth',
-          track: trackID,
-          ids: d.ids ? [...d.ids] : undefined,
-          axis: d.axis,
-          points: [[d.start, d.z0]],
-        },
-      ]);
-    }
-    if (!d.moved) return inkPick(d);
-    const points = inkReduce(inkEdges(d.ordered, d.snapTime), 0.25, 56);
-    const ids = d.ids ? [...d.ids] : undefined;
-    return edit(depthLabels[d.axis], [{ op: 'depth', track: trackID, ids, axis: d.axis, points }], () => {
-      if (ink.monitor && !playing && !armed && d.ids?.size === 1 && d.track === trackID) {
-        const note = current().notes.find((n) => d.ids.has(n.id));
-        if (note) {
-          const short = inkAuditionWindow(note, points[0][0]);
-          previewMove(short, [short]);
-        }
-      }
-    });
-  }
+  if(['sculpt','orbit','reliefPan'].includes(d.kind))return finishRelief(d);
   if (!d.moved && d.n) return inkPick(d);
   if (d.kind === 'stretch' && d.draft) return revise(d.draft);
   if (d.kind === 'translate' && d.draft) return inkTranslate(d);

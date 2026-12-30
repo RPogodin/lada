@@ -70,7 +70,8 @@ pub fn score(d: &Document, q: Query) -> Result<Value> {
         "id":t.id,"name":t.name,"instrument":t.instrument,
         "tone":t.tone,
         "automation":{"expression_points":t.automation.expression.len(),"pan_points":t.automation.pan.len()},
-        "sound":t.patch_name.clone().or_else(||t.sample.as_ref().map(|s|s.name.clone())).unwrap_or_else(||if t.tone.pure{"Синус".into()}else{bank::instrument(t.instrument).name}),
+        "wave":t.wave,"fx":t.fx,"external":t.external.as_ref().map(|e|json!({"id":e.id,"name":e.name,"bend":e.bend,"channels":e.channels})),
+        "sound":t.external.as_ref().map(|e|e.name.clone()).or_else(||t.patch_name.clone()).or_else(||t.sample.as_ref().map(|s|s.name.clone())).unwrap_or_else(||if t.tone.pure{"Синус".into()}else{bank::instrument(t.instrument).name}),
         "sample":t.sample.as_ref().map(|s|json!({"root_hz":s.root_hz,"looped":s.looped,
             "recordings":t.recordings().enumerate().map(|(i,z)|json!({"index":i,"name":z.name,
             "root_hz":z.root_hz,"looped":z.looped,"seconds":z.frames as f64/48000.})).collect::<Vec<_>>()})),
@@ -104,7 +105,7 @@ pub fn score(d: &Document, q: Query) -> Result<Value> {
         "markers":p.markers,
         "tempo_changes":p.tempo.len(),"length_seconds":p.seconds(p.length()),
         "length_ticks":p.length(),"ppq":PPQ,"loop_on":p.loop_on,"loop_start":p.loop_start,"loop_end":p.loop_end,
-        "master":p.master,"space":p.space,"echo":p.echo,"tracks":tracks,"next_track":p.next_track,
+        "master":p.master,"fx":p.fx,"space":p.space,"echo":p.echo,"tracks":tracks,"next_track":p.next_track,
         "next_note":p.next_note,"matching_notes":all.len(),"notes":notes,
         "next_offset":if last<all.len() && start!=last {Some(last)}else{None}
     });

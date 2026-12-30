@@ -1,0 +1,582 @@
+#sources {
+  display: grid;
+  grid-template-columns: 1fr 1.32fr 0.62fr;
+  gap: 5px;
+}
+#sources button {
+  font-size: 12px;
+  padding: 0 4px;
+  background: var(--high);
+  border: 1px solid var(--border);
+}
+#sources button:hover {
+  background: var(--raised);
+}
+#sources button.on {
+  background: #233b36;
+  color: var(--green);
+  border-color: #447561;
+}
+#sources button.offline {
+  color: #ffd47c;
+  background: #3d3326;
+  border-color: #775832;
+}
+#channel:has(#sources) {
+  gap: 8px;
+}
+#choose .patchText {
+  min-width: 0;
+}
+#choose .patchText b,
+#choose .patchText small,
+.rackName,
+#dialog:has(.studio, #rackSheet) #modalName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#dialog:has(.studio) {
+  border-radius: 13px;
+}
+#dialog:has(.studio) .dialogHead {
+  min-height: 48px;
+  padding: 8px 14px 8px 20px;
+}
+#dialogBody:has(.studio) {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.studio {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.studioFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 11px 18px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.studioFoot button,
+.studioFoot select {
+  padding: 0 12px;
+  min-height: 34px;
+}
+.studioFoot .check {
+  margin-left: 6px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.studioFoot button.on {
+  color: var(--green);
+}
+.waveBody {
+  display: grid;
+  grid-template-columns: 219px minmax(0, 1fr);
+  min-height: 0;
+  height: min(527px, calc(92dvh - 106px));
+}
+.waveBank,
+.waveMain,
+.fxBody {
+  min-height: 0;
+  min-width: 0;
+}
+.waveBank {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 12px 0;
+  background: #191c21;
+  border-right: 1px solid var(--line);
+}
+.waveBank input,
+.waveBank select {
+  width: 100%;
+  flex-shrink: 0;
+}
+#waveResults,
+#rackList {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+#waveResults {
+  margin: 0 -4px;
+  padding-bottom: 10px;
+}
+#waveResults button,
+#rackList button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  gap: 5px;
+  padding: 6px 9px;
+  min-height: 34px;
+  font-size: 12px;
+}
+#waveResults button {
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+}
+#waveResults button small {
+  font-size: 11px;
+}
+#waveResults button.on,
+#rackList button[aria-pressed='true'] {
+  color: var(--green);
+  background: #263c39;
+}
+.waveMain,
+.fxBody {
+  padding: 14px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.waveTitle,
+.waveHead,
+.studioTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.waveTitle button,
+.waveHead button {
+  font-size: 19px;
+  min-height: 32px;
+  min-width: 30px;
+  padding: 0 8px;
+}
+.waveTitle #waveInit {
+  font-size: 12px;
+  margin-left: 8px;
+}
+.waveTitle #waveName {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  flex: 1;
+  background: transparent;
+  border-color: transparent;
+  text-overflow: ellipsis;
+}
+.waveTitle #waveName:hover,
+.waveTitle #waveName:focus {
+  border-color: var(--border);
+}
+.waveTitle #waveName.modified {
+  color: var(--green);
+}
+#waveOut {
+  flex-basis: 40%;
+  margin-left: 8px;
+}
+#waveOut .labFader {
+  grid-template-columns: auto minmax(44px, 1fr) 75px;
+}
+.wavePair,
+.labColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.wavePair {
+  margin: 14px 0 12px;
+}
+.wavePair > div {
+  background: #14171c;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.waveHead {
+  background: #262a31;
+  padding: 3px 6px;
+}
+.waveHead strong {
+  width: 26px;
+  text-align: center;
+  color: #86edc1;
+  font: 600 14px var(--mono);
+}
+.wavePair > div + div .waveHead strong {
+  color: #96bfff;
+}
+.waveHead span {
+  color: var(--dim);
+  font-size: 14px;
+}
+.waveHead select {
+  min-width: 0;
+  text-overflow: ellipsis;
+  border: none;
+  background: transparent;
+  flex: 1;
+  min-height: 26px;
+  height: 26px;
+  padding: 1px 5px;
+}
+.waveHead button {
+  min-height: 25px;
+  color: var(--dim);
+  height: 26px;
+}
+.studio canvas {
+  display: block;
+  width: 100%;
+  height: 100px;
+  border-radius: 6px;
+}
+.wavePair canvas {
+  height: clamp(62px, 13vh, 104px);
+  border-radius: 0;
+}
+.studioTabs {
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.studioTabs button {
+  border-radius: 0;
+  color: var(--dim);
+  font-weight: 500;
+  min-height: 35px;
+  font-size: 13px;
+  padding: 0 6px;
+  border-bottom: 2px solid transparent;
+}
+.studioTabs button[aria-pressed='true'] {
+  color: var(--green);
+  border-bottom-color: currentColor;
+}
+#wavePage {
+  margin: 12px 0;
+  min-height: 208px;
+}
+.waveMain {
+  display: flex;
+  flex-direction: column;
+}
+.waveMain > * {
+  flex-shrink: 0;
+}
+.waveManual {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.waveManual > button {
+  font: 17px var(--mono);
+  padding: 0 6px;
+  color: var(--dim);
+}
+#waveKeys {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+#waveKeys button {
+  border-radius: 3px;
+  flex: 1;
+  padding: 0;
+  min-width: 0;
+  height: 32px;
+  background: #30343b;
+  color: var(--green);
+}
+#waveKeys .inKey {
+  background: #454c57;
+}
+#waveKeys .root {
+  background: #315048;
+}
+#waveKeys button:hover {
+  background: #5b6976;
+}
+#waveKeys button.on {
+  background: var(--green);
+  color: #1d2722;
+}
+#wavePitch {
+  font: 11px var(--mono);
+  color: var(--dim);
+  min-width: 70px;
+  text-align: right;
+}
+@media (max-height: 690px) {
+  #wavePage {
+    min-height: 0;
+  }
+}
+#dialogBody .labColumns .row {
+  color: var(--dim);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.labColumns .row select {
+  min-width: 42%;
+  height: 29px;
+  font-size: 12px;
+}
+.labColumns h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.labFader {
+  display: grid;
+  grid-template-columns: minmax(74px, 0.92fr) minmax(52px, 1.3fr) 85px;
+  gap: 8px;
+  align-items: center;
+  min-height: 33px;
+}
+.labFader > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.labFader input[type='number'] {
+  appearance: textfield;
+  -webkit-appearance: textfield;
+  padding: 1px 3px;
+  text-align: right;
+  font: 12px var(--mono);
+  background: transparent;
+  border-color: transparent;
+  width: 100%;
+  height: 26px;
+  min-height: 0;
+  border-radius: 4px;
+}
+.labFader input[type='number']:hover,
+.labFader input[type='number']:focus {
+  background: var(--base);
+  border-color: var(--border);
+}
+.labFader input::-webkit-inner-spin-button,
+.labFader input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.labFader input[type='range'] {
+  width: 100%;
+  min-width: 24px;
+}
+.labFader > div span {
+  width: 20px;
+  flex-shrink: 0;
+}
+.labFader:has(:disabled) {
+  opacity: 0.5;
+}
+#waveEnv {
+  height: 60px;
+  margin-bottom: 7px;
+}
+#waveCycle {
+  height: 91px;
+  cursor: crosshair;
+  touch-action: none;
+  margin: 4px 0 7px;
+}
+.lfoHint {
+  display: block;
+  min-height: 32px;
+  line-height: 1.55;
+  padding-top: 5px;
+}
+.spectrum {
+  display: grid;
+  gap: 9px;
+}
+.waveImport {
+  flex-wrap: wrap;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+.waveImport label {
+  color: var(--muted);
+}
+#waveDraw,
+#eqPlot {
+  cursor: crosshair;
+  touch-action: none;
+  height: 114px;
+}
+#eqPlot {
+  margin: 12px 0 16px;
+  height: clamp(125px, 21vh, 185px);
+}
+#fxTargets {
+  border-bottom: none;
+  flex-shrink: 1;
+}
+#fxHint {
+  display: block;
+  min-height: 20px;
+  margin-top: 8px;
+  line-height: 1.55;
+}
+#eqSet .labFader:has(input[id$='_hz']) label {
+  padding-left: 12px;
+  color: var(--muted);
+}
+#eqSet label[for='lab_low'] {
+  color: #93bfff;
+}
+#eqSet label[for='lab_mid'] {
+  color: #84e9bd;
+}
+#eqSet label[for='lab_high'] {
+  color: #ffbd89;
+}
+#fxBypass.on {
+  color: #ffd47c;
+}
+#rackFit small {
+  color: #ffd47c;
+  flex: 1;
+}
+#rackFind {
+  flex: 1;
+}
+#rackSheet > .row:last-child {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  z-index: 2;
+}
+@media (max-height: 680px) {
+  #dialog:has(#rackSheet) .dialogHead {
+    padding: 5px 14px;
+    min-height: 42px;
+  }
+  #dialogBody:has(#rackSheet) {
+    padding: 8px 14px;
+  }
+  #dialogBody #rackSheet {
+    gap: 7px;
+  }
+  #rackSheet #rackList {
+    height: clamp(62px, calc(92dvh - 337px), 165px);
+  }
+  #rackSheet small {
+    line-height: 1.28;
+  }
+  #rackSheet .fields label {
+    gap: 3px;
+  }
+}
+#rackList {
+  height: clamp(110px, 29vh, 270px);
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+}
+#rackList button {
+  font-size: 13px;
+}
+#rackList button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#rackSheet small {
+  line-height: 1.5;
+}
+#rackSheet .row button {
+  flex-shrink: 0;
+}
+@media (max-width: 970px) {
+  .waveBody {
+    grid-template-columns: 172px minmax(0, 1fr);
+  }
+  .waveMain,
+  .fxBody {
+    padding: 12px;
+  }
+  .wavePair,
+  .labColumns {
+    gap: 12px;
+  }
+  .labFader {
+    grid-template-columns: minmax(72px, 1fr) minmax(44px, 1fr) 77px;
+    gap: 4px;
+  }
+  .studioTabs {
+    gap: 3px;
+  }
+  .studioTabs button {
+    font-size: 12px;
+  }
+  #waveResults button {
+    white-space: normal;
+  }
+}
+@media (max-width: 780px) {
+  .labColumns {
+    grid-template-columns: 1fr;
+  }
+  .waveBody {
+    grid-template-columns: 146px minmax(0, 1fr);
+  }
+  .studioFoot {
+    padding: 6px;
+    gap: 4px;
+  }
+  .studioFoot button {
+    padding: 0 7px;
+  }
+  #waveOut .labFader {
+    grid-template-columns: auto 70px;
+  }
+  #waveOut input[type='range'] {
+    display: none;
+  }
+  #waveOut {
+    flex-basis: auto;
+  }
+  #fxTargets {
+    gap: 0;
+  }
+}
+@media (max-height: 680px) {
+  #channel:has(#sources) {
+    gap: 4px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  #sources button {
+    min-height: 27px;
+  }
+  #channel #choose {
+    height: 45px;
+    padding: 3px 6px;
+  }
+  .labFader {
+    min-height: 30px;
+  }
+  .wavePair {
+    margin: 6px 0;
+  }
+}

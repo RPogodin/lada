@@ -217,7 +217,8 @@ struct Instance {
         int voice = -1, key = -1, onset = -1, settled = -1;
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
-        NSMutableData *right = [label hasPrefix:@"meter-"] ? [NSMutableData data] : nil;
+        const bool duet = [label hasPrefix:@"track-duet"];
+        NSMutableData *right = ([label hasPrefix:@"meter-"] || duet) ? [NSMutableData data] : nil;
         for (int i = 0; i < 97000;) {
             if (fiveKey && i == 64 * 257) {
                 check([js(web, @"dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));"
@@ -366,6 +367,20 @@ struct Instance {
             check([right writeToFile:[output stringByAppendingPathComponent:
                                                  [label stringByAppendingString:@"-right.f32"]]
                           atomically:YES], "right channel of the test pair");
+        if (duet) {
+            auto amplitude = [](NSData *buffer, int from, int to) {
+                auto p = static_cast<const float *>(buffer.bytes);
+                double sum = 0;
+                for (int i = from; i < to; ++i)
+                    sum += p[i] * p[i];
+                return sqrt(sum / (to - from));
+            };
+            auto first = amplitude(audio, 1000, 11000), before = amplitude(right, 0, 11000);
+            auto leftOn = amplitude(audio, 13500, 19000), rightOn = amplitude(right, 13500, 19000);
+            printf("Duet RMS %.6f/%.6f and %.6f/%.6f\n", first, before, leftOn, rightOn);
+            check(first > 1e-4 && before < 1e-6 && leftOn > 1e-4 && rightOn > 1e-4,
+                  "independent VST3 and AU returns");
+        }
         if ([label isEqual:@"continuum-midi"])
             check(offs==4 && notes==4 && bends>50 && levels>50 && shelves>10,"pitch, CC11 and CC80 streams");
         if (preview && midi)
@@ -565,6 +580,108 @@ static void test(NSString *which) {
     b.play(@"midi", true);
     if ([which isEqual:@"headless"])
         return;
+    if ([which isEqual:@"track-duet"]) {
+        b.show();
+        b.resize(840, 500);
+        // Keep the notes disjoint in pitch. The second instrument first
+        // sounds at sample 12000. The master has no stereo processing.
+        id linked =
+            js(b.web, @"await edit('Duet',[{op:'track',track:1,pan:-1},"
+                       "{op:'add_track',name:'Right',instrument:1},{op:'track',track:2,pan:1},"
+                       "{op:'write',track:2,notes:[{start:480,duration:2800,step:-25,velocity:110}]}]);"
+                       "for(const [track,term,type] of [[1,'Omnisphere','VST3'],[2,'DLS','AU']]){"
+                       "selectTrack(track);await rackPanel();$('#rackFind').value=term;"
+                       "$('#rackType').value=type;$('#rackFind').oninput();"
+                       "if($('#rackLink').disabled) return false;"
+                       "await $('#rackLink').onclick();await queue;"
+                       "if(!current().external?.connected)return false;"
+                       "}return p.tracks.every(t=>t.external?.connected);");
+        check([linked boolValue], "Omnisphere and DLS assigned to separate tracks");
+        spin(2.);
+        b.play(which);
+        MemoryStream doc;
+        b.save(doc);
+        b.hide();
+        a.load(doc);
+        spin(2.);
+        a.play(@"track-duet-loaded");
+        a.show();
+        check([js(a.web,
+                  @"return p.tracks.length===2&&p.tracks.every(t=>t.external?.connected)&&"
+                   "p.tracks[0].external.id.startsWith('v3-')&&p.tracks[1].external.id.startsWith('au-');")
+                  boolValue],
+              "both instruments restored");
+        check([js(a.web, @"selectTrack(2);trackPanel();await $('#duplicateTrack').onclick();await queue;"
+                          "return p.tracks.length===3&&p.tracks.every(t=>t.external?.connected)&&"
+                          "p.tracks[1].external.id===p.tracks[2].external.id&&"
+                          "p.tracks[1].external.preset!==p.tracks[2].external.preset;") boolValue],
+              "copy has its own connected instrument");
+        a.hide();
+        return;
+    }
+    if ([which hasPrefix:@"track-"]) {
+        // Start on MIDI out. A dedicated source must be audible and must not
+        // also send an extra note stream to the global destination.
+        b.show();
+        b.resize(840, 500);
+        const bool wave = [which isEqual:@"track-wave"];
+        if (wave) {
+            check([js(b.web, @"await wavePanel();$('#labAuto').checked=false;"
+                              "$('[data-voice=\"1\"]').click();"
+                              "const fits=$('#waveDesk').scrollWidth<=$('#waveDesk').clientWidth+1;"
+                              "await $('#labApply').onclick();await queue;return fits&&!!current().wave;")
+                      boolValue],
+                  "Wave on dedicated track");
+        } else {
+            const bool omni = [which containsString:@"omni"];
+            const bool vst = [which hasSuffix:@"vst"];
+            NSString *setup = [NSString
+                stringWithFormat:
+                    @"await rackPanel();$('#rackFind').value='%@';$('#rackType').value='%@';$('#rackFind').oninput();"
+                     "return [$('#rackList button')?.textContent||$('#rackList').textContent,$('#rackLink').disabled];",
+                    omni ? @"Omnisphere" : @"DLS", vst ? @"VST3" : @"AU"];
+            id list = js(b.web, setup);
+            printf("Track catalog %s\n", [list description].UTF8String);
+            check([list[0] containsString:omni ? @"Omnisphere" : @"DLS"] && ![list[1] boolValue],
+                  "track scan");
+            capture(b.web, [which stringByAppendingString:@"-scan.png"]);
+            id result = js(b.web, @"await $('#rackLink').onclick();await queue;"
+                                   "const t=current();return [!!t.external?.connected,t.external?.name||'',"
+                                   "t.external?.stored||false,$('#dialogError').textContent];");
+            printf("Track connection %s\n", [result description].UTF8String);
+            check([result[0] boolValue] && [result[2] boolValue], "connected and saved");
+            spin(2.);
+            check([js(b.web, @"const before=current().external.preset;await rackPanel();"
+                              "await $('#rackLink').onclick();await queue;"
+                              "return current().external.connected && current().external.preset!==before;")
+                      boolValue],
+                  "save current instrument state");
+        }
+        check(
+            [js(b.web,
+                @"await edit('FX',[{op:'effects',track:1,ids:[1],settings:{mid:3}},"
+                 "{op:'effects',track:1,settings:{high:2}},{op:'effects',settings:{width:88}},"
+                 "{op:'depth',track:1,ids:[1],axis:'pan',points:[[0,64],[750,90]]}]);"
+                 "toggleContinuum();select([]);focusNotes(true);chooseDepth('pan');"
+                 "await new Promise(r=>setTimeout(r,450));"
+                 "return (current().external?.connected||!!current().wave)&&ink.axis==='pan'&&ink.shapes.length===4;")
+                boolValue],
+            "track survives edits");
+        capture(b.web, [which stringByAppendingString:@"-pan.png"]);
+        b.play(which);
+        MemoryStream doc;
+        b.save(doc);
+        b.hide();
+        a.load(doc);
+        spin(1.7);
+        a.play([which stringByAppendingString:@"-loaded"]);
+        a.show();
+        check([js(a.web, @"const t=current();return (!!t.wave||t.external?.connected)&&"
+                          "t.notes[0].modulation.fx.mid===3&&t.fx.high===2&&p.fx.width===88;") boolValue],
+              "restore the dedicated instrument with all three inserts");
+        a.hide();
+        return;
+    }
     if ([which isEqual:@"ui"]) {
         {
             Instance ink;

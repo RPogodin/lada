@@ -1,6 +1,6 @@
 # Lada by Mar Zinger
 
-Lada is a **microtonal piano roll for macOS**. Write melodies in 2–600 equal divisions of the octave (EDO) or five unequal tunings. Use the standalone editor with 1,024 built-in sounds, or run **Lada Roll** as a VST3 generator in FL Studio and play your own synths.
+Lada is a **microtonal piano roll for macOS**. Write melodies in 2–600 equal divisions of the octave (EDO) or five unequal tunings. Play a built-in synthesizer or [load a VST3 or Audio Unit instrument on each track](docs/EDITOR.md#track-instruments). Use the standalone editor or run **Lada Roll** as a VST3 generator in FL Studio.
 
 [Download Lada for Mac](https://github.com/RPogodin/lada/releases/latest/download/Lada-macOS.zip) · [Download Lada Roll VST3](https://github.com/RPogodin/lada/releases/latest/download/LadaRoll-macOS.zip) · [Listen to the examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip)
 
@@ -16,9 +16,19 @@ Click **Apply**, then **Five notes** at the bottom of the window. Play a short r
 
 The [offline listening edition](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip) works in a browser with AAC support. Unzip it, open `Lada-listen.html` and try **From bar 24**. Each of the 21 pieces includes an editable score and a synchronized 12 EDO comparison.
 
+## Find a sound in Lada Wave
+
+Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/download/v1.11.0/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Play the keys below the synth or listen to the same selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 192 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
+
+![Lada Wave with two oscillator displays, voice controls and keys in the project tuning](docs/figures/wave.png)
+
+To play **Omnisphere**, select a track and click **VST3 / AU → Omnisphere → Connect & open**. Choose a patch in its window and match the pitch bend ranges. Start at ±2 semitones on both sides. [See the instrument panel](docs/figures/track-instrument.png) or [set up independent bends](docs/FL-STUDIO.md#connect-omnisphere). Use a compatible instrument installed on your Mac.
+
+Select a note and open **FX** to change its EQ and dynamics. The **Track** and **Master** tabs work on larger parts of the mix. [Learn how the three processors work](docs/EDITOR.md#effects).
+
 ## Draw pitch and sound in Continuum Roll
 
-In Lada and Lada Roll 1.10, press **6** and draw between the rows. Choose **Parameter + → Volume** and pull a stroke down to fade it in. Press **Esc** to return to pitch. Play the phrase, then reshape the slide while the fade stays in place. [Try the brush, grids and sound controls](docs/EDITOR.md#continuum-roll).
+Press **6** and draw between the rows. Choose **Parameter + → Volume** to tilt the grid into a horizontal plane. Adjust the brush radius, then lift the middle of a note. Switch to **Pan** and pull down for left or up for right. Drag with **⌘** or **Ctrl** to rotate the view. **Esc** returns to pitch and keeps both curves. [Try the brush, grids and sound controls](docs/EDITOR.md#continuum-roll).
 
 ![Continuum Roll in 24 EDO with a volume curve above each pitch line](docs/figures/continuum.png)
 
@@ -52,7 +62,7 @@ For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN /
 
 ![Lada Roll VST3 playing adjacent 24 EDO steps with the instrument and pitch bend controls above the grid](docs/figures/roll.png)
 
-Install `Lada Roll.vst3` and open the included `Lada 24 EDO.flp`. Choose your synth above the grid. Match the pitch bend range in Lada and the patch, then click **Test**. For overlapping notes with different bends, use **Channel per voice** and independent synth parts. Direct hosting is the tested route on Mac. See [host compatibility and pitch measurements](docs/ROLL-QA.md).
+Install `Lada Roll.vst3` and open the included `Lada 24 EDO.flp`. Use **VST3 / AU** to choose a synth for one track. The dropdown above the grid sets a shared destination for unassigned tracks. For overlapping notes with different bends, configure independent channels in both Lada and the synth. Direct hosting is the tested route on Mac. See [host compatibility and pitch measurements](docs/ROLL-QA.md).
 
 ## Compose with an agent
 

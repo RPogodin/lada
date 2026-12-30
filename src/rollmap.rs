@@ -354,8 +354,22 @@ fn depth_lane(
     canvas.0.resize((W * (H + 160) * 3) as usize, 0);
     canvas.rect(0, H, W, 160, [24, 26, 31]);
     canvas.rect(LEFT, TOP_Z, RIGHT - LEFT, 128, [29, 32, 38]);
-    for value in [0, 32, 64, 96, 127] {
-        let y = BOTTOM_Z - value;
+    let boosted = axis == Axis::Level
+        && base.into_iter().chain([p]).any(|score| {
+            score.tracks.iter().any(|t| {
+                t.notes.iter().any(|n| {
+                    view.includes(t, n) && n.modulation.level.iter().any(|b| b.value > 127.)
+                })
+            })
+        });
+    let ceiling = if boosted { axis.max() } else { 127. };
+    let project = |v: f64| BOTTOM_Z - (v * 127. / ceiling).round() as i32;
+    for value in if boosted {
+        [0, 64, 127, 160, 201]
+    } else {
+        [0, 32, 64, 96, 127]
+    } {
+        let y = project(value as f64);
         let tint = if value as f64 == axis.initial() {
             PALETTE[0]
         } else {
@@ -399,11 +413,11 @@ fn depth_lane(
                 for pair in points.windows(2) {
                     let (l, r) = (axes.x(pair[0].0), axes.x(pair[1].0));
                     let steps = (r - l).max(1);
-                    let mut y = BOTTOM_Z - pair[0].1.round() as i32;
+                    let mut y = (BOTTOM_Z as f64 - pair[0].1 * 127. / ceiling).round() as i32;
                     for k in 0..steps {
                         let value = pair[0].1
                             + (pair[1].1 - pair[0].1) * f64::from(k + 1) / f64::from(steps);
-                        let next = BOTTOM_Z - value.round() as i32;
+                        let next = (BOTTOM_Z as f64 - value * 127. / ceiling).round() as i32;
                         if !prior || ((l + k) / 7) % 2 == 0 {
                             canvas.rect(l + k, y.min(next) - 1, 1, (next - y).abs() + 3, color);
                         }
@@ -425,7 +439,7 @@ fn depth_lane(
             }
         }
     }
-    json!({"axis":axis,"neutral":axis.initial(),"top":TOP_Z,"bottom":BOTTOM_Z,"range":[0,127],
+    json!({"axis":axis,"neutral":axis.initial(),"top":TOP_Z,"bottom":BOTTOM_Z,"range":if boosted{json!([0,ceiling])}else{json!([0,127])},
         "curves_in_view":count,"prior_curves_in_view":prior_count,"curves":details,
         "legend":"Lower panel. Explicit curves, clipped to view. Dashed coral for comparison. First 16 current curves as [absolute tick, value]."})
 }

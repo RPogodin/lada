@@ -17,6 +17,8 @@ pub(crate) struct Preset {
     tags: String,
     instrument: u16,
     tone: Tone,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wave: Option<crate::wave::Patch>,
     sample: Option<Sample>,
     zones: Vec<Sample>,
 }
@@ -39,6 +41,7 @@ impl Preset {
             tags: String::new(),
             instrument: t.instrument,
             tone: t.tone,
+            wave: t.wave.clone(),
             sample: t.sample.clone(),
             zones: t.zones.clone(),
         }
@@ -46,13 +49,17 @@ impl Preset {
     pub fn apply(&self, t: &mut Track) {
         t.instrument = self.instrument;
         t.tone = self.tone;
+        t.external = None;
+        t.wave = self.wave.clone();
         t.sample = self.sample.clone();
         t.zones = self.zones.clone();
         t.patch_name = Some(self.name.clone());
     }
     pub fn describe(&self) -> Value {
         let base = bank::instrument(self.instrument);
-        let count = if self.sample.is_some() {
+        let count = if self.wave.is_some() {
+            0
+        } else if self.sample.is_some() {
             1 + self.zones.len()
         } else if self.tone.pure {
             0
@@ -65,7 +72,9 @@ impl Preset {
             .chain(&self.zones)
             .map(|s| s.root_hz)
             .collect::<Vec<_>>();
-        let source = if self.sample.is_some() {
+        let source = if self.wave.is_some() {
+            "wave"
+        } else if self.sample.is_some() {
             "wav"
         } else if self.tone.pure {
             "sine"
@@ -74,7 +83,7 @@ impl Preset {
         } else {
             "synth"
         };
-        json!({"name":self.name,"tags":self.tags,"source":source,"instrument":self.instrument,"base":base.name,
+        json!({"name":self.name,"tags":self.tags,"source":source,"instrument":self.instrument,"base":if self.wave.is_some(){"Lada Wave".to_owned()}else{base.name},
             "tone":self.tone,"registers":count,"roots_hz":roots})
     }
     pub fn project(&self) -> Result<Project> {

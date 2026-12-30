@@ -1,6 +1,8 @@
 // Small system adapter. State, MIDI, parsing, scheduling and synthesis are Rust.
 #import <Cocoa/Cocoa.h>
 #import "language.h"
+#import "../plugin/TrackHost.h"
+#import <dlfcn.h>
 
 bool lada_in_english(void) {
     @autoreleasepool { return LadaEnglish(); }
@@ -76,6 +78,7 @@ void lada_test_end(void *handle) {
 @property(nonatomic,assign) OSStatus audioError;
 @property(nonatomic,strong) dispatch_queue_t commands;
 @property(nonatomic,assign) BOOL closing;
+@property(nonatomic,assign) NSUInteger pendingInstruments;
 @property(nonatomic,assign) BOOL ready;
 @property(nonatomic,copy) NSString *pendingFile;
 @property(nonatomic,assign) MIDIClientRef midiClient;
@@ -288,7 +291,7 @@ void lada_test_end(void *handle) {
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
     if(getenv("LADA_SMOKE_PNG")){
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC),dispatch_get_main_queue(),^{[NSApp terminate:nil];});
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(getenv("LADA_SMOKE_TRACK")?100:15)*NSEC_PER_SEC),dispatch_get_main_queue(),^{[NSApp terminate:nil];});
     }
 }
 -(void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))handler{
@@ -317,12 +320,14 @@ void lada_test_end(void *handle) {
 -(void)handle:(NSDictionary *)message{
     NSData *encoded=[NSJSONSerialization dataWithJSONObject:message options:0 error:nil];
     NSString *raw=[[NSString alloc] initWithData:encoded encoding:NSUTF8StringEncoding];
+    BOOL hosting=[message[@"method"] hasPrefix:@"rack"] || [message[@"method"] isEqual:@"save"];
+    if(hosting)self.pendingInstruments++;
     dispatch_async(self.commands,^{
         @autoreleasepool {
             char *result=lada_command(self.state,raw.UTF8String);
             NSString *reply=[NSString stringWithUTF8String:result];
             lada_free(result);
-            dispatch_async(dispatch_get_main_queue(),^{[self send:reply];});
+            dispatch_async(dispatch_get_main_queue(),^{if(hosting)self.pendingInstruments--;[self send:reply];});
         }
     });
 }
@@ -414,7 +419,7 @@ void lada_test_end(void *handle) {
     }
     if([method isEqualToString:@"midiDevices"]||[method isEqualToString:@"midiConnect"]){[self handleMidi:m];return;}
     if([method isEqualToString:@"ready"]){self.ready=YES;[self openPendingFile];}
-    if([@[@"open",@"save",@"sample",@"midiImport",@"readPhrase",@"scaleFile",@"partFile",@"registerFile"] containsObject:method]){[self fileDialog:m];return;}
+    if([@[@"open",@"save",@"sample",@"midiImport",@"readPhrase",@"scaleFile",@"partFile",@"registerFile",@"waveFile"] containsObject:method]){[self fileDialog:m];return;}
     if([method isEqualToString:@"ready"]&&getenv("LADA_SMOKE_PNG")){
         NSPasteboard *test=[NSPasteboard pasteboardWithUniqueName];
         NSString *example=@"Lada Студия — mcp --review-only";
@@ -437,13 +442,82 @@ void lada_test_end(void *handle) {
                 if(all)[editMenu performActionForItemAtIndex:[editMenu indexOfItem:all]];
                 [self.view evaluateJavaScript:@"[selected.size,current().notes.length].join('/')" completionHandler:^(id reply,NSError *error){
                     fprintf(stderr,"Lada smoke menu selection %s\n",[(reply?:error) description].UTF8String);
-                    if(getenv("LADA_SMOKE_DAW"))[self checkPrivateOutput];
+                    if(getenv("LADA_SMOKE_TRACK"))[self checkTrackInScratch:path];
+                    else if(getenv("LADA_SMOKE_DAW"))[self checkPrivateOutput];
                     else [NSApp terminate:nil];
                 }];
             }];
         });
     }
     [self handle:m];
+}
+// The optional integration test runs only on a fresh scratch score. Use
+// the same WebKit requests and track host as the installed app.
+-(void)checkTrackInScratch:(NSString *)picture {
+    NSString *root=picture.stringByDeletingLastPathComponent;
+    NSString *session=[root stringByAppendingPathComponent:@"session"];
+    NSArray *args=NSProcessInfo.processInfo.arguments;
+    NSUInteger index=[args indexOfObject:@"--workspace"];
+    if(![root.lastPathComponent hasPrefix:@"lada-rack-test-"] || index==NSNotFound ||
+       index+1>=args.count || ![args[index+1] isEqual:session]){
+        [NSApp terminate:nil];return;
+    }
+    NSString *unit=@(getenv("LADA_SMOKE_TRACK"));
+    NSString *test=@"if(revision!==1||!current().wave)throw Error('Fresh session expected');"
+        "await rackPanel();$('#rackFind').value=mode==='dls'?'DLS':'Omnisphere';"
+        "$('#rackType').value=mode==='vst'?'VST3':'AU';$('#rackFind').oninput();"
+        "if(!$('#rackList button'))throw Error($('#rackList').textContent);"
+        "await new Promise(r=>setTimeout(r,460));"
+        "await $('#rackLink').onclick();await queue;"
+        "if(!current().external?.connected)throw Error($('#dialogError').textContent);"
+        "await new Promise(r=>setTimeout(r,1900));"
+        "await setTrack({solo:true});await queue;"
+        "await transport('play');await new Promise(r=>setTimeout(r,1050));"
+        "await transport('stop');await queue;"
+        "const saved=await rpc('rackStore',{revision,track:current().id});applyState(saved.state);"
+        "return {revision,track:current().id,name:current().external.name,stored:current().external.stored};";
+    if([unit isEqual:@"resume"]){
+        test=@"const rev=revision;"
+            "if(!current().external?.stored||current().external.connected)throw Error('Expect an offline patch');"
+            "await transport('play');"
+            "if(!$('#resumePlay'))throw Error('Missing reconnect control');"
+            "await $('#resumePlay').onclick();await queue;"
+            "if(!current().external?.connected || !playing || rev!==revision)throw Error('Reconnect failed');"
+            "await new Promise(r=>setTimeout(r,1100));"
+            "await transport('stop');await queue;"
+            "return {revision,track:current().id,name:current().external.name,stored:current().external.stored};";
+    }
+    [self.view callAsyncJavaScript:test arguments:@{@"mode":unit} inFrame:nil inContentWorld:WKContentWorld.pageWorld
+        completionHandler:^(id reply,NSError *error){
+            fprintf(stderr,"Lada track snapshot %s\n",[(reply?:error) description].UTF8String);
+            if(!reply || ![reply[@"stored"] boolValue]){[NSApp terminate:nil];return;}
+            NSDictionary *params=@{@"revision":reply[@"revision"],@"track":reply[@"track"],@"from":@0,@"to":@3840};
+            dispatch_async(self.commands,^{
+                for(NSString *fmt in @[@"lada",@"wav"]){
+                    NSMutableDictionary *a=[params mutableCopy];a[@"format"]=fmt;
+                    NSString *path=[root stringByAppendingPathComponent:[@"test." stringByAppendingString:fmt]];
+                    if([NSFileManager.defaultManager fileExistsAtPath:path])break;
+                    NSDictionary *msg=@{@"id":@1,@"method":@"save",@"args":a,@"path":path};
+                    NSString *input=[[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:msg options:0 error:nil] encoding:NSUTF8StringEncoding];
+                    char *result=lada_command(self.state,input.UTF8String);
+                    fprintf(stderr,"Lada track export %s\n",result);lada_free(result);
+                }
+                for(int attempt=0;attempt<700;attempt++){
+                    char *result=lada_command(self.state,"{\"method\":\"exportBusy\"}");
+                    bool busy=result && strstr(result,"true");lada_free(result);
+                    if(!busy)break;
+                    [NSThread sleepForTimeInterval:.1];
+                }
+                dispatch_async(dispatch_get_main_queue(),^{[NSApp terminate:nil];});
+            });
+        }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        [self.view takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image,NSError *error){
+            NSBitmapImageRep *bitmap=[NSBitmapImageRep imageRepWithData:image.TIFFRepresentation];
+            NSData *png=[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            [png writeToFile:[root stringByAppendingPathComponent:@"rack.png"] options:NSDataWritingWithoutOverwriting error:nil];
+        }];
+    });
 }
 // Optional native end-to-end test. Available only from the isolated
 // screenshot check. Connect only after the private-property readback.
@@ -484,6 +558,7 @@ void lada_test_end(void *handle) {
 -(NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app{
     if(!self.ready||self.closing)return NSTerminateNow;
     if(self.pendingQuit)return NSTerminateLater;
+    if(self.pendingInstruments)return NSTerminateCancel;
     __block BOOL busy=NO;
     dispatch_sync(self.commands,^{
         char *response=lada_command(self.state,"{\"method\":\"exportBusy\"}");
@@ -532,6 +607,17 @@ void lada_test_end(void *handle) {
 void lada_window(void *state,void *mixer,const char *html){
     @autoreleasepool {
         NSApplication *app=[NSApplication sharedApplication];
+        // The helper lives inside this app's signed bundle. There is no
+        // dynamic-library path in a score, preference or browser message.
+        NSBundle *bundle=NSBundle.mainBundle;
+        if([bundle.bundleURL.pathExtension isEqual:@"app"]){
+            NSURL *url=[bundle.privateFrameworksURL URLByAppendingPathComponent:@"LadaTracks.dylib"];
+            if(url && [url checkResourceIsReachableAndReturnError:nil]){
+                void *lib=dlopen(url.fileSystemRepresentation,RTLD_NOW|RTLD_LOCAL);
+                const LTHApi *(*getAPI)(void)=lib?dlsym(lib,"lada_track_api"):NULL;
+                if(getAPI)lr_tracks(getAPI());
+            }
+        }
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
         __attribute__((objc_precise_lifetime)) LadaWindow *delegate=[LadaWindow new];
         delegate.state=state;delegate.mixer=mixer;

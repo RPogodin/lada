@@ -81,6 +81,10 @@ pub enum Edit {
         pan: Option<f32>,
         color: Option<u8>,
     },
+    /// Wavetable patch. Choose a preset ID or supply patch fields.
+    Wave(crate::wave::Change),
+    /// Omit track for master. Add ids to process notes instead of the track.
+    Effects(crate::effects::Effects),
     RemoveTrack {
         track: u32,
     },
@@ -532,12 +536,18 @@ impl Edit {
                 }
                 set!(t, name, instrument, tone, mute, solo, gain, pan, color);
             }
+            Self::Wave(change) => change.apply(p)?,
+            Self::Effects(change) => change.apply(p)?,
             Self::RemoveTrack { track } => {
                 p.track(track)?;
                 p.tracks.retain(|t| t.id != track);
             }
             Self::CloneTrack { track, empty } => {
                 let mut t = p.track(track)?.clone();
+                if let Some(unit) = &mut t.external {
+                    // A dry run or an agent edit must not share a live audio port.
+                    unit.live = None;
+                }
                 t.id = p.next_track;
                 t.name = format!(
                     "{} · {}",

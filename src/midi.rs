@@ -30,14 +30,14 @@ pub struct Report {
 // Opt in to Lada's CC mapping only when the file explicitly declares it.
 // The payload contains no note data. Hosts can freely edit the MIDI events.
 pub(crate) const DEPTH_PROFILE: &[u8] = b"\x7dLada.Z\x01";
-const NEUTRAL_DEPTH: [u8; 5] = [127, 64, 64, 0, 0];
+const NEUTRAL_DEPTH: [u8; 6] = [127, 64, 64, 0, 0, 64];
 #[derive(Clone, Copy)]
 struct Channel {
     program: u8,
     master: f64,
     touch: [u8; 2],
     manager_touch: [u8; 2],
-    depth: [u8; 5],
+    depth: [u8; 6],
     bend: i16,
     rpn: [u8; 2],
     range: [u8; 2],
@@ -63,8 +63,8 @@ impl Default for Channel {
     }
 }
 impl Channel {
-    fn combined(&self) -> [u8; 7] {
-        let [level, low, high, compress, drive] = self.depth;
+    fn combined(&self) -> [u8; 8] {
+        let [level, low, high, compress, drive, pan] = self.depth;
         [
             self.touch[0].saturating_add(self.manager_touch[0]).min(127),
             (self.touch[1] as i16 + self.manager_touch[1] as i16 - 64).clamp(0, 127) as u8,
@@ -73,6 +73,7 @@ impl Channel {
             high,
             compress,
             drive,
+            pan,
         ]
     }
     fn detune(&self) -> f64 {

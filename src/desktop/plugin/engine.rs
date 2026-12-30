@@ -1,6 +1,11 @@
 //! The audio side owns one immutable score at a time. Publication is latest-wins.
 //! The editor reclaims all retired scores, including when a DAW suspends audio.
 mod entry;
+mod studio;
+use crate::rack::{
+    block::N,
+    plan::{key, midi, wheel},
+};
 mod probe;
 mod routing;
 mod voicing;
@@ -82,31 +87,14 @@ struct Hit {
     key: u8,
     vel: u8,
 }
-/// Choose the closest base key that can carry the entire bend, including
-/// the attack. This also covers a wide one-way slide from a detuned row.
-fn key(pitch: f64, curve: &[Bend], range: u8) -> (u8, bool) {
-    let (mut lo, mut hi) = (pitch, pitch);
-    for b in curve {
-        let p = pitch + b.cents / 100.;
-        lo = lo.min(p);
-        hi = hi.max(p)
-    }
-    let a = (hi - range as f64 - 1e-8).ceil().max(0.);
-    let b = (lo + range as f64 + 1e-8).floor().min(127.);
-    if a > b {
-        return (pitch.round().clamp(0., 127.) as u8, true);
-    }
-    (pitch.round().clamp(a, b) as u8, false)
-}
-fn midi(grid: Grid, hz: f64, step: i32, fine: f64) -> f64 {
-    69. + 12. * (hz / 440.).log2() + (grid.cents(step) + fine) / 100.
-}
 struct Alternate {
+    studio: Box<studio::Studio>,
     p: Project,
     hits: Vec<Hit>,
     variant: bool,
 }
 struct Plan {
+    studio: Box<studio::Studio>,
     p: Project,
     options: Options,
     octave: Option<Octave>,
@@ -125,6 +113,7 @@ impl Plan {
         // The original transport and its restore plan stay parked.
         if let Some(other) = &mut self.alternate {
             std::mem::swap(&mut self.hits, &mut other.hits);
+            std::mem::swap(&mut self.studio, &mut other.studio);
             std::mem::swap(&mut self.p, &mut other.p);
             other.variant = !other.variant;
         }
@@ -139,16 +128,21 @@ impl Plan {
             if !p.audible(t) || t.gain == 0. {
                 continue;
             }
-            if options.routing == Routing::Tracks && i + options.first as usize > 16 {
+            let dedicated = t.wave.is_some() || t.external.is_some();
+            if !dedicated && options.routing == Routing::Tracks && i + options.first as usize > 16 {
                 missing += t.notes.len();
                 continue;
             }
             for (j, n) in t.notes.iter().enumerate() {
                 let pitch = midi(p.grid(), p.reference_hz, n.step, n.fine);
-                let (key, clip) = key(pitch, &n.bend, options.bend);
-                clipped += usize::from(clip);
+                let (key, clip) = key(
+                    pitch,
+                    &n.bend,
+                    t.external.as_ref().map_or(options.bend, |e| e.bend),
+                );
+                clipped += usize::from(clip && t.wave.is_none());
                 let gain = t.gain as f64 / 0.8 * t.automation.at(Lane::Expression, n.start);
-                if gain <= 0. {
+                if gain <= 0. && !dedicated {
                     continue;
                 }
                 hits.push(Hit {
@@ -159,7 +153,11 @@ impl Plan {
                     note: j,
                     pitch,
                     key,
-                    vel: (n.velocity as f64 * gain).round().clamp(1., 127.) as u8,
+                    vel: if dedicated {
+                        n.velocity
+                    } else {
+                        (n.velocity as f64 * gain).round().clamp(1., 127.) as u8
+                    },
                 });
             }
         }
@@ -170,6 +168,7 @@ impl Plan {
             h.through = until;
         }
         Self {
+            studio: studio::Studio::new(&p),
             octave: (options.run == Run::Octave).then(|| Octave::new(p.grid(), p.tonic, &p.scale)),
             p,
             options,
@@ -237,6 +236,10 @@ pub struct ScaleRun {
 
 // Each owned allocation reserves one recycling slot before being posted.
 // Only the editor frees memory, including on panic, replacement and bypass.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "The audio thread moves gestures into preallocated recycling slots without allocating"
+)]
 enum Finished {
     Tap(Gesture),
     Scale(ScaleRun),
@@ -338,6 +341,7 @@ impl Editor {
             warning = warning.or_else(|| routing::check(&first));
             plan.alternate = Some(Box::new(Alternate {
                 p: first.p,
+                studio: first.studio,
                 hits: first.hits,
                 variant: true,
             }));
@@ -523,6 +527,9 @@ enum Source {
 #[derive(Clone, Copy, Default)]
 struct Voice {
     source: Source,
+    track: u8,
+    local: bool,
+    range: u8,
     channel: u8,
     key: u8,
     velocity: u8,
@@ -530,11 +537,12 @@ struct Voice {
     until: u64,
     end: u32,
     serial: u64,
-    controls: [u8; 7],
+    controls: [u8; 8],
     tone: dsp::Processor,
     depth: dsp::Smoother,
     last: f32,
     moving: bool,
+    moves_channel: bool,
     phase: f64,
     speed: f64,
     amplitude: f32,
@@ -669,11 +677,6 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
         },
     )
 }
-fn wheel(pitch: f64, key: u8, bend: u8) -> u16 {
-    (8192. + (pitch - key as f64) * 8192. / bend as f64)
-        .round()
-        .clamp(0., 16383.) as u16
-}
 fn phase_step(pitch: f64, rate: f64) -> f64 {
     (440. * ((pitch - 69.) / 12.).exp2() / rate).min(0.48)
 }
@@ -684,18 +687,35 @@ impl Engine {
             return;
         }
         let ch = v.channel;
-        port.message(0x80, ch, v.key, 0);
+        self.plan.studio.release(i);
+        self.plan.studio.message(v.track, port, 0x80, ch, v.key, 0);
         let reset = v.controls;
+        let local = v.local;
+        let track = v.track;
         self.release += v.last;
         v.source = Source::Idle;
         v.moving = false;
+        v.moves_channel = false;
         if let Some(gesture) = self.gestures[i].take() {
             let _ = self.recycle.push(Finished::Tap(gesture));
         }
-        if !self
-            .voices
-            .iter()
-            .any(|x| x.source != Source::Idle && x.channel == ch)
+        if local {
+            self.plan
+                .studio
+                .restore(i, track, port.offset, &self.voices);
+            for axis in [Axis::Pressure, Axis::Slide] {
+                if reset[axis as usize] != axis.initial() as u8 {
+                    self.plan
+                        .studio
+                        .control(track, port, axis, ch, axis.initial() as u8);
+                }
+            }
+        }
+        if !local
+            && !self
+                .voices
+                .iter()
+                .any(|x| x.source != Source::Idle && !x.local && x.channel == ch)
         {
             for axis in Axis::ALL {
                 if reset[axis as usize] != axis.initial() as u8 {
@@ -713,7 +733,9 @@ impl Engine {
         for i in 0..self.voices.len() {
             let v = self.voices[i];
             if v.source != Source::Idle && (all || matches!(v.source, Source::Score(_))) {
-                used |= 1 << v.channel;
+                if !v.local {
+                    used |= 1 << v.channel;
+                }
                 self.end(i, port);
             }
         }
@@ -722,7 +744,7 @@ impl Engine {
                 && !self
                     .voices
                     .iter()
-                    .any(|v| v.source != Source::Idle && v.channel == c)
+                    .any(|v| v.source != Source::Idle && !v.local && v.channel == c)
             {
                 port.message(0xe0, c, 0, 64)
             }
@@ -738,6 +760,29 @@ impl Engine {
     }
     fn channel(&self, track: u8) -> u8 {
         let o = self.plan.options;
+        if let Some(unit) = self
+            .plan
+            .p
+            .tracks
+            .get(track as usize)
+            .and_then(|t| t.external.as_ref())
+        {
+            let count = unit.channels.max(1);
+            return (0..count)
+                .find(|&c| {
+                    !self
+                        .voices
+                        .iter()
+                        .any(|v| v.source != Source::Idle && v.track == track && v.channel == c)
+                })
+                .unwrap_or_else(|| {
+                    self.voices
+                        .iter()
+                        .filter(|v| v.track == track && v.source != Source::Idle)
+                        .min_by_key(|v| v.serial)
+                        .map_or(0, |v| v.channel)
+                });
+        }
         let base = o.first - 1;
         match o.routing {
             Routing::Single => base,
@@ -745,7 +790,11 @@ impl Engine {
             Routing::Voices => {
                 let mut occupied = 0u32;
                 let mut first = (u64::MAX, base);
-                for v in self.voices.iter().filter(|v| v.source != Source::Idle) {
+                for v in self
+                    .voices
+                    .iter()
+                    .filter(|v| v.source != Source::Idle && !v.local)
+                {
                     occupied |= 1 << v.channel;
                     if v.serial < first.0 {
                         first = (v.serial, v.channel)
@@ -767,20 +816,46 @@ impl Engine {
             until,
         } = attack;
         let ch = self.channel(track);
-        let bend = wheel(pitch, key, self.plan.options.bend);
-        let (end, moving) = if let Source::Score(h) = src {
+        // A preview can address a MIDI part without a score lane.
+        let t = self.plan.p.tracks.get(track as usize);
+        let wave = t.is_some_and(|t| t.wave.is_some());
+        let external = t.and_then(|t| t.external.as_ref());
+        let local = wave || external.is_some();
+        let range = external.map_or(self.plan.options.bend, |u| u.bend);
+        let exclusive = external.map_or(self.plan.options.routing == Routing::Voices, |u| {
+            u.channels > 1
+        });
+        let fx = match src {
+            Source::Score(h) => {
+                let hit = self.plan.hits[h];
+                self.plan.p.tracks[hit.track].notes[hit.note].modulation.fx
+            }
+            _ => gesture
+                .as_ref()
+                .map(|g| g.modulation.fx)
+                .unwrap_or_default(),
+        };
+        let bend = wheel(pitch, key, range);
+        let (end, moving, moves_channel) = if let Source::Score(h) = src {
             let hit = self.plan.hits[h];
             let n = &self.plan.p.tracks[hit.track].notes[hit.note];
-            (hit.end, !n.bend.is_empty() || n.modulation.has_controls())
+            let moving = !n.bend.is_empty() || n.modulation.has_controls();
+            let midi = if external.is_some() {
+                crate::rack::moves_channel(n)
+            } else {
+                moving
+            };
+            (hit.end, moving, midi)
         } else {
-            (u32::MAX, gesture.is_some() || src == Source::Preview(BRUSH))
+            let moving = gesture.is_some() || src == Source::Preview(BRUSH);
+            (u32::MAX, moving, moving)
         };
         // Compatible static notes can share one part. A conflicting wheel
         // must never retune a held note: explicitly release the old voice.
         let next = Pitch {
             key,
             wheel: bend,
-            moving,
+            moving: moves_channel,
         };
         let mut free = None;
         let mut oldest = (u64::MAX, 0);
@@ -788,12 +863,15 @@ impl Engine {
             let v = self.voices[i];
             if v.source != Source::Idle
                 && v.channel == ch
-                && (self.plan.options.routing == Routing::Voices
+                && !wave
+                && local == v.local
+                && (!local || v.track == track)
+                && (exclusive
                     || next
                         .conflict(Pitch {
                             key: v.key,
                             wheel: v.wheel,
-                            moving: v.moving,
+                            moving: v.moves_channel,
                         })
                         .is_some())
             {
@@ -815,6 +893,9 @@ impl Engine {
         self.gestures[i] = gesture;
         self.voices[i] = Voice {
             source: src,
+            track,
+            local,
+            range,
             channel: ch,
             key,
             velocity: vel,
@@ -823,14 +904,21 @@ impl Engine {
             end,
             serial: self.serial,
             moving,
+            moves_channel,
             controls: Axis::ALL.map(|a| a.initial() as u8),
             speed: phase_step(pitch, port.rate),
             amplitude: vel as f32 / 127. * 0.17,
             ..Default::default()
         };
         self.expires = self.expires.min(until);
-        port.message(0xe0, ch, (bend & 127) as u8, (bend >> 7) as u8);
-        port.message(0x90, ch, key, vel);
+        self.plan.studio.start(i, &self.voices[i], fx, port);
+        self.plan
+            .studio
+            .message(track, port, 0xe0, ch, (bend & 127) as u8, (bend >> 7) as u8);
+        self.plan.studio.message(track, port, 0x90, ch, key, vel);
+        self.plan
+            .studio
+            .depth(i, track, port.offset, dsp::UNITY, Some(fx));
         if moving {
             self.expression(i, port, true)
         }
@@ -862,10 +950,20 @@ impl Engine {
             _ => return,
         };
         let pitch = base + bend_at(bend, phase) / 100.;
-        let value = wheel(pitch, v.key, self.plan.options.bend);
+        let value = wheel(pitch, v.key, v.range);
+        if v.local {
+            v.speed = phase_step(pitch, port.rate);
+        }
         if v.wheel != value {
             v.wheel = value;
-            port.message(0xe0, v.channel, (value & 127) as u8, (value >> 7) as u8);
+            self.plan.studio.message(
+                v.track,
+                port,
+                0xe0,
+                v.channel,
+                (value & 127) as u8,
+                (value >> 7) as u8,
+            );
             v.speed = phase_step(pitch, port.rate)
         }
         if modulation.has_controls() {
@@ -876,10 +974,15 @@ impl Engine {
                 if v.controls[idx] != next
                     || (initial && idx >= 2 && !axis.read(modulation).is_empty())
                 {
-                    port.control(axis, v.channel, next);
+                    self.plan
+                        .studio
+                        .control(v.track, port, axis, v.channel, next);
                     v.controls[idx] = next;
                 }
             }
+            self.plan
+                .studio
+                .depth(i, v.track, port.offset, dsp::from_controls(raw), None);
             v.depth.set(
                 dsp::from_controls(raw),
                 if initial {
@@ -1127,7 +1230,6 @@ impl Engine {
             Command::Chord(v) => self.chord(v, port),
             Command::Brush(cents) => {
                 let pitch = 69. + 12. * (self.plan.p.reference_hz / 440.).log2() + cents / 100.;
-                let range = self.plan.options.bend;
                 let Some(v) = self
                     .voices
                     .iter_mut()
@@ -1135,6 +1237,7 @@ impl Engine {
                 else {
                     return;
                 };
+                let range = v.range;
                 // Do not retrigger envelopes for each pointer event. Cross a
                 // MIDI key boundary only when the configured range runs out.
                 let next_key = if (pitch - f64::from(v.key)).abs() > f64::from(range) {
@@ -1145,16 +1248,27 @@ impl Engine {
                 let next = wheel(pitch, next_key, range);
                 let key_changed = v.key != next_key;
                 if key_changed {
-                    port.message(0x80, v.channel, v.key, 0);
+                    self.plan
+                        .studio
+                        .message(v.track, port, 0x80, v.channel, v.key, 0);
                     v.key = next_key;
                 }
                 if key_changed || v.wheel != next {
-                    port.message(0xe0, v.channel, (next & 127) as u8, (next >> 7) as u8);
+                    self.plan.studio.message(
+                        v.track,
+                        port,
+                        0xe0,
+                        v.channel,
+                        (next & 127) as u8,
+                        (next >> 7) as u8,
+                    );
                     v.wheel = next;
                 }
                 v.speed = phase_step(pitch, port.rate);
                 if key_changed {
-                    port.message(0x90, v.channel, v.key, v.velocity);
+                    self.plan
+                        .studio
+                        .message(v.track, port, 0x90, v.channel, v.key, v.velocity);
                 }
             }
             Command::Off(token) => {
@@ -1180,7 +1294,14 @@ impl Engine {
                 } else {
                     &[]
                 };
-                let k = key(pitch, curve, self.plan.options.bend).0;
+                let range = self
+                    .plan
+                    .p
+                    .tracks
+                    .get(track as usize)
+                    .and_then(|t| t.external.as_ref())
+                    .map_or(self.plan.options.bend, |u| u.bend);
+                let k = key(pitch, curve, range).0;
                 let pitch = pitch + bend_at(curve, 0.) / 100.;
                 self.start(
                     port,
@@ -1215,7 +1336,10 @@ impl Engine {
             if routing {
                 self.gate = None;
             }
-            self.silence(port, routing);
+            self.silence(
+                port,
+                routing || self.plan.studio.separate() || next.studio.separate(),
+            );
             let old = std::mem::replace(&mut self.plan, next);
             // Single producer and slots()>0 ensure the push succeeds.
             let _ = self.retire.push(old);
@@ -1229,6 +1353,7 @@ impl Engine {
             self.locate(self.time, port);
             reset |= routing;
         }
+        self.plan.studio.setup(&self.plan.p, clock.rate, bpm);
         let follow = clock.playing != 0 && self.plan.options.run == Run::Song && !self.bypassed;
         if self.plan.excerpt.is_some()
             && (follow
@@ -1245,6 +1370,7 @@ impl Engine {
         self.expected = ppq + n as f64 * rate;
         if reset || self.follows != follow || follow && discontinuity {
             self.silence(port, true);
+            self.plan.studio.reset();
             if self.follows != follow || discontinuity {
                 self.muted = false;
             }
@@ -1297,6 +1423,7 @@ impl Engine {
         }
         if panic {
             self.command(Command::Stop(0), port);
+            self.plan.studio.reset();
             let o = self.plan.options;
             let count = match o.routing {
                 Routing::Single => 1,
@@ -1391,6 +1518,7 @@ impl Engine {
                 if p.loop_on && self.time + half >= p.loop_end as f64 {
                     let start = p.loop_start as f64 + (self.time - p.loop_end as f64);
                     self.plan.next_pass();
+                    self.plan.studio.setup(&self.plan.p, clock.rate, bpm);
                     self.locate(start, &mut port)
                 } else if self.time + half >= length {
                     self.silence(&mut port, false);
@@ -1409,36 +1537,36 @@ impl Engine {
                 self.time += inc;
             }
             self.frame = self.frame.wrapping_add(1);
-            let mut value = 0.;
-            if clock.tone != 0 && !self.bypassed {
+            self.plan.studio.setup(&self.plan.p, clock.rate, bpm);
+            let monitor = clock.tone != 0 && !self.bypassed;
+            if monitor {
                 self.release *= 0.986;
                 if self.release.abs() < 1e-8 {
-                    self.release = 0.
+                    self.release = 0.;
                 }
-                value = self.release;
-                for v in &mut self.voices {
-                    if v.source != Source::Idle {
-                        v.phase += v.speed;
-                        if v.phase >= 1. {
-                            v.phase -= 1.
-                        }
-                        v.level += (v.amplitude - v.level) * 0.024;
-                        let dry = v.last_sample();
-                        let depth = v.depth.frame();
-                        v.last = if depth == dsp::UNITY {
-                            dry
-                        } else {
-                            v.tone.run([dry, 0.], depth, 48000. / port.rate as f32)[0]
-                        };
-                        value += v.last
-                    }
-                }
-                value = value.clamp(-0.95, 0.95)
             } else {
-                self.release = 0.
+                self.release = 0.;
             }
-            left[i] = value;
-            right[i] = value
+            let [l, r] = self.plan.studio.frame(
+                &mut self.voices,
+                monitor,
+                &self.plan.p,
+                self.time.max(0.) as u32,
+                i % 32 == 0,
+            );
+            left[i] = (l + self.release).clamp(-0.95, 0.95);
+            right[i] = (r + self.release).clamp(-0.95, 0.95);
+            let first = i / N * N;
+            if i + 1 == n || i + 1 == first + N {
+                let beat = self.time / PPQ as f64 - (i + 1 - first) as f64 * bpm / 60. / clock.rate;
+                self.plan.studio.flush(
+                    &mut left[first..=i],
+                    &mut right[first..=i],
+                    beat,
+                    self.frame as f64 - (i + 1 - first) as f64,
+                    self.plan.p.master,
+                );
+            }
         }
         self.status.bpm.store((bpm * 100.).round() as u32, Relaxed);
         self.status

@@ -304,6 +304,16 @@ impl Mixer {
         }
     }
     fn switch(&mut self, next: Option<Play>) {
+        if let Some(new) = next.as_ref() {
+            for p in self
+                .active
+                .iter_mut()
+                .chain(&mut self.fading)
+                .chain(&mut self.previews)
+            {
+                p.render.hand_off_to(&new.render)
+            }
+        }
         if self.fade == FADE {
             // Seeking while editing or Stop followed immediately by Play.
             // We haven't rendered the intervening plan at all, so retain
@@ -401,7 +411,15 @@ impl Mixer {
                         self.cut_preview(p);
                     }
                 }
-                Command::Preview(play) => {
+                Command::Preview(mut play) => {
+                    // A preview may replace an older preview on the same
+                    // instrument. Transport always retains its live instance.
+                    if let Some(song) = &self.active {
+                        play.render.hand_off_to(&song.render);
+                    }
+                    for old in self.previews.iter_mut().chain(&mut self.fading) {
+                        old.render.hand_off_to(&play.render);
+                    }
                     if self.previews.len() == PREVIEWS {
                         // Prefer the oldest release tail. An active output
                         // to a DAW should survive a flurry of key presses.

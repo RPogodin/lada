@@ -77,6 +77,8 @@ function plotPartials(canvas, info, accent, focus = -1) {
 }
 
 async function timbrePanel() {
+  if (current().wave) return wavePanel();
+  if (current().external) return rackPanel();
   if (window.LADA_VST) return vstPanel();
   if (armed) finishRecord();
   await queue;

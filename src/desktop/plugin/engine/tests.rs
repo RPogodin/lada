@@ -1,5 +1,6 @@
 mod dialogs;
 mod routing;
+mod studio;
 mod voicing;
 use super::*;
 use crate::{temperament::Temperament, tuning};

@@ -163,6 +163,7 @@ impl Bridge<'_> {
         };
         let mut out = Modulation {
             blend: a.blend || b.blend,
+            fx: a.fx,
             ..Default::default()
         };
         for axis in modulation::Axis::ALL {

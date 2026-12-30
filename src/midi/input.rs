@@ -114,7 +114,7 @@ impl Port {
                 self.touch(tick, 1)
             }
             MidiMessage::Controller { controller, .. } if controller.as_int() == 121 => {
-                for i in 0..7 {
+                for i in 0..8 {
                     self.touch(tick, i);
                 }
             }
@@ -198,7 +198,7 @@ impl Input {
                 11 if self.depth == 1 || self.depth == 2 && self.ports[c].manager.is_some() => {
                     Some(2)
                 }
-                80..=83 => Some(3 + usize::from(cc - 80)),
+                80..=84 => Some(3 + usize::from(cc - 80)),
                 _ => None,
             };
             if let Some(index) = axis {

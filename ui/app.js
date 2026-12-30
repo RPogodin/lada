@@ -276,6 +276,9 @@ window.ladaMenu = (name) => {
       if (!ink.active) toggleContinuum();
       roll.focus();
     },
+    wave: wavePanel,
+    rack: rackPanel,
+    effects: effectsPanel,
     instruments: instrumentPanel,
     presets: presetPanel,
     timbre: timbrePanel,
@@ -462,7 +465,7 @@ function paintTracks() {
       return uiText`<div class="track ${chosen ? 'chosen' : ''} ${mute ? 'muted' : ''}" style="--tc:${color(v)}" data-id="${v.id}">
       <span class="bar"></span>
       <button class="pick" title="${esc(v.name)} · двойной щелчок для настройки">${bars(v.instrument, 24)}
-        <span class="tText"><span class="trackName">${esc(v.name)}</span><span class="trackSound">${esc(v.patch_name || v.sample?.name || (v.tone.pure ? uiText('Синус') : inst.registers ? inst.name.split(' · ')[0] : inst.family))} · ${v.notes.length}</span></span>
+        <span class="tText"><span class="trackName">${esc(v.name)}</span><span class="trackSound">${v.external&&!v.external.connected?lab('Offline · ','Откл. · '):''}${esc(v.external?.name || v.patch_name || v.sample?.name || (v.tone.pure ? uiText('Синус') : inst.registers ? inst.name.split(' · ')[0] : inst.family))} · ${v.notes.length}</span></span>
       </button>
       <button class="icon mute ${v.mute ? 'on' : ''}" title="Заглушить ${esc(v.name)}" aria-pressed="${v.mute}">M</button>
       <button class="icon solo ${v.solo ? 'on' : ''}" title="Соло ${esc(v.name)}" aria-pressed="${v.solo}">S</button>
@@ -474,11 +477,12 @@ function paintTracks() {
   $('#channel').style.setProperty('--fill', color(t));
   $('#patchMark').innerHTML = bars(t.instrument, 32);
   $('#patchMark').style.color = color(t);
-  $('#timbre').hidden = !!t.sample;
+  $('#timbre').hidden = !!t.sample || !!t.external || !!t.wave;
+  studioControls(t);
   on('#timbre', customTone(t.tone));
   $('#choose b').textContent =
-    t.patch_name || t.sample?.name || (t.tone.pure ? uiText('Синус') : ins.registers ? ins.name : ins.family);
-  $('#choose small').textContent = t.sample
+    t.external?.name || t.patch_name || t.sample?.name || (t.tone.pure ? uiText('Синус') : ins.registers ? ins.name : ins.family);
+  $('#choose small').textContent = (t.wave || t.external) ? lab('Browse instrument library','Открыть библиотеку звуков') : t.sample
     ? t.zones?.length
       ? uiText('WAV · регистров ') + (t.zones.length + 1)
       : 'WAV · ' + fmt(t.sample.root_hz, 2) + uiText(' Гц')
@@ -586,6 +590,7 @@ function updateHead() {
     paint();
   }
   const x = xAt(tick);
+  reliefPlayhead(tick);
   if (ink.active) inkPlayhead(tick);
   else illuminatePlayback(tick);
   $('#playhead').hidden = x < KEYS - 1 || x > KEYS + viewWidth()+2;
@@ -601,6 +606,7 @@ async function transport(action, pos, details) {
     fail(uiText('Не удалось открыть аудиовыход macOS. Проверьте устройство вывода и перезапустите Lada'));
     return;
   }
+  if (action === 'play' && !dialog.open && showOfflineTracks(()=>transport(action,pos,details)))return;
   if (['stop', 'pause'].includes(action)) releaseKeys(true);
   try {
     const r =
@@ -747,6 +753,7 @@ function addTrack() {
         name: uiText('Дорожка ') + (ix + 1),
         instrument: [1, 103, 361, 261, 806, 412, 707, 918][ix % 8],
       },
+      ...(window.LADA_VST?[]:[{op:'wave', track:id, preset:[1, 8, 19, 25, 14, 4, 37, 31][ix % 8]}]),
     ],
     () => {
       selectTrack(id);
@@ -793,6 +800,9 @@ function bindApp() {
     addTrack,
     arrange: arrangePanel,
     choose: instrumentPanel,
+    waveOpen: wavePanel,
+    rackOpen: rackPanel,
+    fxOpen: effectsPanel,
     timbre: timbrePanel,
     editTrack: trackPanel,
     sound: soundPanel,

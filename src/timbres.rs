@@ -147,6 +147,8 @@ fn measure_in(track: &Track, cache: &mut Cache, load: &Loader, edo: i32) -> Resu
     let t = &mut p.tracks[0];
     t.instrument = track.instrument;
     t.tone = track.tone;
+    t.wave = track.wave.clone();
+    t.external = track.external.clone();
     t.sample = track.sample.clone();
     t.zones = track.zones.clone();
     t.notes.push(Note {

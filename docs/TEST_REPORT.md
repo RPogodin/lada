@@ -9,7 +9,10 @@ Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) bef
 | Playback | Tempo changes, looping, voice limits, MIDI input, bends, pressure and CC74 |
 | Editor | Window sizing, selection, transport, 50,000 notes in 600 EDO and concurrent MCP clients |
 | Continuum | Both languages at 840 × 500, freehand and reverse drawing, Z locking, region erasing, cuts, pen pressure samples, exact values, per-axis zoom and reduced motion |
-| Expression | Seven independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
+| Expression | Eight independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
+| Lada Wave | Render all 192 patches, check finite peaks and distinct output, compare pitch offsets on a custom partial and verify the pitch transient, LFO and stereo motion |
+| Inserts | Boost and bypass on individual notes, the track and the master, note selection, undo, project recall, hard pan and a frequency response graph |
+| Hosted instruments | Separate Wave, Apple DLS, Omnisphere AU and VST3 cases, live editors, stereo return, local MIDI ownership, state recall and 24-bit WAV bounce |
 | Agent drafts | Execute the ten MCP examples, inspect the clipped depth plot, listen to the draft and check the score revision |
 | English | Patch and tuning names, dialog labels, guide search and preservation of user text |
 | MCP | Direct and review-only schemas, dry runs, proposal acceptance, media responses and stale drafts |

@@ -39,13 +39,37 @@ impl Engine {
     // Check the route that is active now, including keys held since the
     // editor posted this message. Never steal one to play a preview.
     fn chord_size(&self, v: &Voicing) -> usize {
-        let o = self.plan.options;
+        let track = self.plan.p.tracks.get(v.track as usize);
+        let external = track.and_then(|t| t.external.as_ref());
+        let mut o = self.plan.options;
+        if let Some(unit) = external {
+            o.routing = if unit.channels > 1 {
+                Routing::Voices
+            } else {
+                Routing::Single
+            };
+            o.channels = unit.channels;
+            o.bend = unit.bend;
+            o.first = 1;
+        }
         let mut free = self
             .voices
             .iter()
             .filter(|n| n.source == Source::Idle)
             .count();
-        let held = || self.voices.iter().filter(|n| n.source != Source::Idle);
+        if track.is_some_and(|t| t.wave.is_some()) {
+            return v.len.min(free);
+        }
+        let held = || {
+            self.voices.iter().filter(|n| {
+                n.source != Source::Idle
+                    && if external.is_some() {
+                        n.local && n.track == v.track
+                    } else {
+                        !n.local
+                    }
+            })
+        };
         if o.routing == Routing::Voices {
             let used = held().fold(0u32, |mask, n| mask | (1 << n.channel));
             let base = o.first - 1;
@@ -85,7 +109,7 @@ impl Engine {
                                 .conflict(Pitch {
                                     key: n.key,
                                     wheel: n.wheel,
-                                    moving: n.moving,
+                                    moving: n.moves_channel,
                                 })
                                 .is_some()
                     })

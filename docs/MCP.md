@@ -338,9 +338,35 @@ These ten objects are the **params** for successive `tools/call` requests. Run t
 }
 ```
 
+## Lada Wave and effects for agents
+
+10. Read `score` and use the actual revision, track and note IDs. Call `instruments` with `{"source":"wave","query":"carbon"}`. Fetch a complete patch with `{"source":"wave","id":8}`. Wave uses its own 1–192 preset IDs. The following draft sets Carbon 808, cuts a mid frequency on one note, narrows the track and reduces master gain.
+
+```json
+{
+  "name": "edit",
+  "arguments": {
+    "revision": 3,
+    "dry_run": true,
+    "diagnose": true,
+    "edits": [
+      {"op":"wave","track":1,"preset":8},
+      {"op":"effects","track":1,"ids":[1],"settings":{"mid":-3,"mid_hz":850,"q":1.2}},
+      {"op":"effects","track":1,"settings":{"width":89,"ratio":2.5,"threshold":-16}},
+      {"op":"effects","settings":{"cut":32,"trim":-1}}
+    ]
+  }
+}
+```
+
+- Use either `preset` or `patch` in a `wave` edit. A patch replaces the sound. To preserve other settings, start with the returned object and change individual fields. For example, set `tune` to 1200.5 cents. `a` and `b` index the returned shapes from 0. `to_a` and `to_b` set the morph destinations, with 16 for automatic. `draw` takes 16 harmonic levels from 0 to 100. Use `lfo:5` and 16 values from −100 to 100 in `cycle` for custom modulation.
+- A source value of 16 selects the wavetable imported in that oscillator. Keep the corresponding `table_a` or `table_b` string unchanged when editing a patch. Destination 16 sweeps its frames. A destination of 0–15 blends from the first frame to that shape.
+- In `effects`, `track` plus `ids` targets individual notes. A track alone selects the bus. Omit both for the master. Each edit replaces a strip. Use `settings:{}` to reset. For bypass, copy `fx` and change only `bypass`. Inspect the result with `score`, `levels` and `preview` using the draft ID and the same revision.
+- A hosted instrument appears in the track's `external` summary. Its private state and editor stay in the local host. The MCP process cannot load third-party code or render disconnected plug-ins. Preview a Wave draft or use the desktop export with the plug-in connected.
+
 ## Continuum Roll for agents
 
-10. Continue the disposable example by drawing a stroke in the empty third bar. Bring it up in volume and brighten just the middle. Both sound edits apply to all strokes intersecting their range on track 1. This draft leaves revision 3 intact.
+11. Continue the disposable example by drawing a stroke in the empty third bar. Raise the volume and pan the middle of the stroke to the right. Both sound edits apply to all strokes intersecting their range on track 1. This draft leaves revision 3 intact.
 
 ```json
 {
@@ -352,14 +378,14 @@ These ten objects are the **params** for successive `tools/call` requests. Run t
     "edits": [
       {"op":"stroke","track":1,"points":[[7680,0],[8160,53.75],[8640,50]],"tolerance":0},
       {"op":"depth","track":1,"axis":"level","points":[[7680,45],[8000,127],[8640,72]]},
-      {"op":"depth","track":1,"axis":"high","points":[[7920,64],[8400,85]]}
+      {"op":"depth","track":1,"axis":"pan","points":[[7920,64],[8400,99]]}
     ]
   }
 }
 ```
 
 - `stroke` takes 2–4,096 pairs of absolute ticks and cents from project A4 (−6,000 to +4,800). Ticks must increase. `tolerance` is the maximum simplification error in cents, default 0.5, range 0–25. The optional `fit_bass` adjusts the ends by at most 22 cents. New strokes use velocity 96 and `blend:true` for nearby unisons. Set `replace` to an existing note ID to keep its velocity and modulation unless overridden. A long bend can require adjoining notes. The first retains the ID. Read back the score before targeting a segment.
-- `depth` uses absolute ticks and values from 0 to 127. Specify one `axis` per edit. Neutral values are 127 for `level`, 64 for `low`, `high` and `slide`, and 0 for `compress`, `drive` and `pressure`. Supply `ids` for a stroke or selection. Omit them for the whole track at those ticks. A single point sets a handle, two or more replace the painted interval, and an empty array clears this axis on explicit IDs only. At a shared boundary a single point without IDs belongs to the new attack.
+- `depth` uses absolute ticks and one `axis` per edit. In the editor's 3D view, `level` and `pan` are scaled for musicians. For the API, use 0–201.6125 for `level` with 127 at unity (displayed as 80). For `pan`, use 0 left, 64 center, 127 right. All other axes use 0–127. Neutral values are 64 for `low`, `high` and `slide`, and 0 for `compress`, `drive` and `pressure`. Supply `ids` for a stroke or selection. Omit them for the whole track at those ticks. A single point sets a handle, two or more replace the painted interval, and an empty array clears this axis on explicit IDs only. At a shared boundary a single point without IDs belongs to the new attack.
 - The underlying note stores `modulation` as arrays of `{at,value}` per axis, where `at` is a fraction of duration from 0 to 1. Allow up to 64 internal points plus endpoints per curve. A compact `score` lists these under `modulation_by_id`.
 - Use the returned `draft_id` and revision with `preview` and `piano_roll`. Add `"axis":"level"` to the latter for a plot and up to 16 visible curves in `depth.curves`, clipped to the requested tick window. Omit the axis for pitch only. In a linked desktop session, `studio.editor.view.continuum` reports pitch range, snap settings, scope and the active axis. To work with a DAW instance, transfer a **.lada** file. The desktop session does not control the DAW's plug-in window.
 

@@ -184,6 +184,9 @@ pub struct PreparedSound {
     pub pcm: Vec<u8>,
 }
 impl Workspace {
+    pub fn open_desktop(root: PathBuf) -> Result<Self> {
+        Self::open_with(root, demo::wave)
+    }
     pub fn open(root: PathBuf) -> Result<Self> {
         Self::open_with(root, demo::study)
     }

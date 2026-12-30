@@ -18,6 +18,60 @@ fn tool(w: &Workspace, name: &str, a: Value) -> Result<Value, String> {
     }
     Ok(r["structuredContent"].clone())
 }
+#[test]
+fn agent_can_find_a_wave_patch_and_audition_all_scopes_without_writing() {
+    let dir = std::env::temp_dir().join(unique());
+    let w = Workspace::open_desktop(dir.clone()).unwrap();
+    let list = tool(
+        &w,
+        "instruments",
+        json!({"source":"wave","query":"carbon","limit":2}),
+    )
+    .unwrap();
+    assert_eq!(list["total"], 4);
+    let id = list["instruments"][0]["id"].clone();
+    let voice = tool(&w, "instruments", json!({"source":"wave","id":id})).unwrap();
+    assert_eq!(voice["shapes"][15], "Draw");
+    let mut patch = voice["instruments"][0]["patch"].clone();
+    patch["tune"] = json!(1199.8);
+    let start = w.read().unwrap();
+    let n = &start.project.tracks[0].notes[0];
+    let edits = json!([
+        {"op":"wave","track":1,"patch":patch,"name":"Carbon micro"},
+        {"op":"effects","track":1,"ids":[n.id],"settings":{"mid":-3.5,"q":1.1}},
+        {"op":"effects","track":1,"settings":{"width":89}},
+        {"op":"effects","settings":{"cut":32}},
+        {"op":"depth","track":1,"ids":[n.id],"axis":"pan","points":[[n.start,4],[n.end(),110]]},
+        {"op":"depth","track":1,"ids":[n.id],"axis":"level","points":[[n.start,170],[n.end(),126]]}
+    ]);
+    let r = tool(
+        &w,
+        "edit",
+        json!({"revision":1,"dry_run":true,"edits":edits}),
+    )
+    .unwrap();
+    let id = &r["draft_id"];
+    let draft = tool(&w, "score", json!({"revision":1,"draft_id":id})).unwrap();
+    assert_eq!(draft["tracks"][0]["sound"], "Carbon micro");
+    assert_eq!(draft["fx"]["cut"], 32.);
+    let pic = tool(
+        &w,
+        "piano_roll",
+        json!({"axis":"level","track":1,"from":0,"to":3840,"revision":1,"draft_id":id}),
+    )
+    .unwrap();
+    assert_eq!(pic["depth"]["range"][1], 201.6125);
+    tool(
+        &w,
+        "preview",
+        json!({"track":1,"from":0,"to":960,"revision":1,"draft_id":id}),
+    )
+    .unwrap();
+    assert_eq!(w.read().unwrap().project, start.project);
+    drop(w);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 fn make(w: &Workspace, title: &str) -> String {
     let r = tool(
         w,

@@ -11,7 +11,10 @@ const ink = {
   center: 0,
   range: 1200,
   nib: 'brush',
-  scope: 'one',
+  scope: 'area',
+  yaw: 11,
+  elevation: 33,
+  radius: 60,
   pitch: 'free',
   time: false,
   showX: true,
@@ -30,6 +33,7 @@ const ink = {
 };
 const depthLabels = {
   level: uiText('Громкость'),
+  pan: uiText('Панорама'),
   low: uiText('Низкие'),
   high: uiText('Высокие'),
   compress: uiText('Компрессия'),
@@ -42,6 +46,7 @@ function continuumView() {
   return {
     axis: ink.axis || 'pitch',
     scope: ink.scope,
+    ...(ink.axis ? {radius:ink.radius,camera:[ink.yaw,ink.elevation],unity:ink.axis==='level'?80:0}:{}),
     cents: [ink.center - ink.range / 2, ink.center + ink.range / 2],
     snap: { time: ink.time, pitch: ink.pitch, cents: ink.spacing, depth: ink.zStep },
   };
@@ -57,6 +62,7 @@ function toggleContinuum() {
   ink.shapes = [];
   liveKeyStamp = '~';
   $('#editor').classList.toggle('inkOpen', ink.active);
+  $('#editor').classList.remove('hasRelief');
   $('#inkToggle').setAttribute('aria-pressed', String(ink.active));
   $('#inkBar').hidden = !ink.active;
   on('#inkToggle', ink.active);
@@ -77,7 +83,7 @@ function inkStopTilt() {
   ink.face = ink.axis;
 }
 function chooseDepth(axis) {
-  if (axis && !depthNames.includes(axis)) return;
+  if (axis && !['level','pan'].includes(axis)) return;
   if (drag) endDrag(null, true);
   if (ink.axis === axis) return;
   ink.axis = axis;
@@ -118,8 +124,7 @@ function routedAxis() {
     window.LADA_VST &&
     typeof vstUnit !== 'undefined' &&
     vstUnit?.depth?.length &&
-    ink.axis &&
-    !touchNames.includes(ink.axis) &&
+    ink.axis==='level' && !current().external && !current().wave &&
     /^(au|v3)-/.test(vstUnit.id)
   );
 }
@@ -128,6 +133,9 @@ function inkControls() {
   const z = !!ink.axis;
   $('#inkAxis').value = ink.axis;
   $('#inkXY').hidden = z;
+  $('#inkRadiusBox').hidden = $('#inkCameraHome').hidden = !z;
+  $('#editor').classList.toggle('hasRelief',z);
+  $('#inkScope').value=ink.scope;
   $('#inkScope').hidden = $('#inkClear').hidden = $('#inkFlat').hidden = !z;
   $('#inkZoom option:last-child').disabled = !z;
   $('#inkRoute').hidden = !routedAxis();
@@ -142,7 +150,7 @@ function inkControls() {
   $('#inkNib').classList.toggle('inactive', tool !== 'draw');
   $('#inkBar').classList.toggle('inkRaised', z);
   const label = z
-    ? uiText('Высота заблокирована. Тяните вверх или вниз. Esc закрывает параметр.')
+    ? lab('Drag up or down to sculpt. Hold ⌘ or Ctrl and drag to rotate. Esc closes the plane.','Тяните вверх или вниз. Для поворота зажмите ⌘ или Ctrl и тяните. Esc закроет плоскость.')
     : uiText('Проведите мазок. Shift выделяет, Alt отключает привязку.');
   $('#inkBar').title = label;
   let route = '';
@@ -154,7 +162,7 @@ function inkControls() {
   }
   $('#inkReadout').textContent =
     route ||
-    (z ? uiText('Высота закреплена') : tool === 'draw' ? uiText('Shift · выделить') : uiText('1 · кисть'));
+    (z ? lab('⌘ drag · rotate','⌘ мышь · поворот') : tool === 'draw' ? uiText('Shift · выделить') : uiText('1 · кисть'));
 }
 function bindContinuum() {
   $('#inkToggle').onclick = toggleContinuum;
@@ -174,8 +182,18 @@ function bindContinuum() {
     roll.focus();
   };
   $('#inkSettings').onclick = inkSettings;
+  inkSetRadius(ink.radius);
+  $('#inkScope [value=area]').textContent=lab('Area','Область');
+  const radius=$('#inkRadius');
+  radius.title=lab('Brush radius · [ ]','Радиус кисти · [ ]');
+  radius.setAttribute('aria-label',radius.title);
+  radius.oninput=()=>inkSetRadius(+radius.value);
+  radius.ondblclick=()=>inkSetRadius(60);
+  $('#inkCameraHome').title=lab('Reset camera · ⌘ or Ctrl + drag rotates','Сброс камеры · ⌘ или Ctrl + мышь поворачивает');
+  $('#inkCameraHome').setAttribute('aria-label',$('#inkCameraHome').title);
+  $('#inkCameraHome').onclick=()=>{ink.yaw=11;ink.elevation=33;ink.zZoom=1;ink.hover=null;roll.focus();paint();};
   $('#inkAxis').innerHTML =
-    opt('', uiText('Параметр +')) + depthNames.map((key) => opt(key, depthLabels[key])).join('');
+    opt('', uiText('Параметр +')) + ['level','pan'].map((key) => opt(key, depthLabels[key])).join('');
   $('#inkAxis').onchange = (e) => chooseDepth(e.target.value);
   $('#inkScope').onchange = (e) => {
     ink.scope = e.target.value;
@@ -345,10 +363,10 @@ function inkExact() {
   const start = axis && !slice && anchor ? clamp(tick, anchor.start, anchor.start + anchor.duration) : tick;
   const end = axis ? start : Math.min(tickTotal(), start + noteLen());
   const amount =
-    axis && anchor ? inkZAt(anchor, clamp((start - anchor.start) / anchor.duration, 0, 1), axis) : 0;
-  const y = axis ? inkRound(amount) : inkRound(ink.active ? ink.center : stepCents(centerStep));
-  const a = axis ? 0 : -6000,
-    b = axis ? 127 : 4800;
+    axis && anchor ? inkZAt(anchor, clamp((start - anchor.start) / anchor.duration, 0, 1), axis) : neutralValue(axis);
+  const y = axis ? inkRound(inkUnits(axis,amount)) : inkRound(ink.active ? ink.center : stepCents(centerStep));
+  const a = axis ? axis==='pan'?-100:0 : -6000,
+    b = axis ? axis==='pan'?100:127 : 4800;
   const title = axis
     ? (slice ? uiText('Срез') : uiText('Выбор')) + ' · ' + depthLabels[axis]
     : uiText('Новый мазок');
@@ -382,7 +400,7 @@ function inkExact() {
             ];
       if (axis) {
         const ids = slice ? undefined : notes.map((n) => n.id);
-        return edit(title, [{ op: 'depth', track: trackID, axis, ids, points }]);
+        return edit(title, [{ op: 'depth', track: trackID, axis, ids, points:points.map(([t,v])=>[t,inkNative(axis,v)]) }]);
       }
       await inkApply(
         title,
@@ -403,7 +421,7 @@ function inkExact() {
   }
   function update() {
     const [from, to, l, r] = read();
-    const text = (c) => (axis ? inkValueText(axis, c) : fmt(toHz(0, c), 2) + uiText(' Гц'));
+    const text = (c) => (axis ? inkValueText(axis, inkNative(axis,c)) : fmt(toHz(0, c), 2) + uiText(' Гц'));
     $('#inkToValue').disabled = !!axis && from === to;
     $('#inkPair').textContent =
       timeAt(from) + ' · ' + text(l) + (from === to ? '' : '   →   ' + timeAt(to) + ' · ' + text(r));

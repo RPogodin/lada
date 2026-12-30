@@ -7,6 +7,9 @@ function commandActions() {
     ['keys', uiText('Лад и тоника'), '', scalePanel, false, uiText('ступени scale mos')],
     ['keys', uiText('Пять нот'), '', fivePanel, p.edo < 5, uiText('пентатоника простой режим five notes easy pentatonic')],
     ['ribbon','Continuum Roll','6',toggleContinuum,false,'brush depth paint Z кисть глубина мазок холст'],
+    ['wave',lab('Lada Wave · Edit synth','Lada Wave · Синтезатор'),'',wavePanel,false,'synth preset oscillator гармоники осциллятор тембр пресеты'],
+    ['wave',lab('Track instrument · VST3 / AU','Инструмент дорожки · VST3 / AU'),'',rackPanel,false,'Omnisphere plugin host audio unit плагин синтезатор'],
+    ['wave',lab('FX · Notes, track and master','FX · Ноты, дорожка и мастер'),'',effectsPanel,false,'EQ equalizer compressor insert mix stereo эквалайзер компрессор обработка стерео'],
     ['depth',uiText('Параметры мазков'),'',()=>{if(!ink.active)toggleContinuum();inkSettings();},false,'continuum sound snap settings'],
     ['variations',uiText('Помощники для мазков'),'',inkAssist,false,'continuum assist align'],
     [

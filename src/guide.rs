@@ -6,6 +6,13 @@ use serde_json::{Value, json};
 
 const FIGURES: &[(&str, &[u8])] = &[
     ("editor", include_bytes!("../docs/figures/editor.png")),
+    ("wave", include_bytes!("../docs/figures/wave.png")),
+    ("wave-ru", include_bytes!("../docs/figures/wave-ru.png")),
+    ("effects", include_bytes!("../docs/figures/effects.png")),
+    (
+        "effects-ru",
+        include_bytes!("../docs/figures/effects-ru.png"),
+    ),
     ("continuum", include_bytes!("../docs/figures/continuum.png")),
     (
         "continuum-ru",
@@ -205,6 +212,8 @@ mod tests {
             );
             for name in [
                 "continuum",
+                "wave",
+                "effects",
                 "five",
                 "variations",
                 "insert-after",

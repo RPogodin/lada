@@ -59,6 +59,10 @@ function bendPanel(initialAxis='pitch') {
   let axis = 'pitch';
   const pitch = () => axis === 'pitch';
   const base = () => neutralValue(axis);
+  const low = ()=>axis==='pan'?-100:0;
+  const high = ()=>axis==='pan'?100:127;
+  const shown = b => inkUnits(axis,b.cents+base());
+  const native = v => inkNative(axis,v)-base();
   const accent = () => (pitch() ? color(current()) : axis === 'pressure' ? '#9dbaff' : '#f6b3db');
   const editedControls = () => {
     lines[axis] = points;
@@ -75,7 +79,7 @@ function bendPanel(initialAxis='pitch') {
     <button type="button" class="action on" data-curve="pitch">Высота</button>
     <button type="button" class="action" data-curve="pressure">Давление</button>
     <button type="button" class="action" data-curve="slide">Яркость</button>
-    <select id="curveOther" aria-label="${uiText('Звук ноты')}">${opt('',uiText('Ещё…'))}${depthNames.slice(0,5).map(key=>opt(key,depthLabels[key])).join('')}</select>
+    <select id="curveOther" aria-label="${uiText('Звук ноты')}">${opt('',uiText('Ещё…'))}${depthNames.filter(k=>!touchNames.includes(k)).map(key=>opt(key,depthLabels[key])).join('')}</select>
     <span class="spacer"></span><button id="bendBefore" class="action" type="button">Было</button>
     <button id="bendPlay" class="withText action" type="button">${icon('play', 14)}Слушать</button>
     <button id="bendStop" type="button" aria-label="Остановить" title="Остановить">${icon('stop', 14)}</button>
@@ -129,7 +133,7 @@ function bendPanel(initialAxis='pitch') {
   const y = (b) =>
     pitch()
       ? (top + bottom) / 2 - (b.cents * (bottom - top)) / (2 * range)
-      : bottom - ((bottom - top) * (b.cents + base())) / 127;
+      : bottom - (bottom-top)*(shown(b)-low())/(high()-low());
   const decimals = (x, n = 4) => Number(x.toFixed(n));
   const inside = () => points.filter((b) => b.at > 0 && b.at < 1).length;
   const controls = () => {
@@ -140,7 +144,7 @@ function bendPanel(initialAxis='pitch') {
     $('#bendAdd').disabled = inside() >= 64;
     const b = points[pick] || { at: 0, cents: 0 };
     $('#bendTime').value = decimals(b.at * 100, 6);
-    $('#bendValue').value = decimals(b.cents + base(), 6);
+    $('#bendValue').value = decimals(shown(b),6);
     $('#bendReadout').textContent = pitch()
       ? fmt(toHz(n.step, n.fine + b.cents), 2) +
         uiText(' Гц · ') +
@@ -148,7 +152,7 @@ function bendPanel(initialAxis='pitch') {
         uiText(' шага')
       : axis === 'pressure'
         ? uiText('Усиление ×') + fmt(1 + (0.75 * b.cents) / 127, 2)
-        : inkValueText(axis,b.cents+base()) + ' · '+fmt(b.cents+base(),1)+' / 127';
+        : inkValueText(axis,b.cents+base());
     $('#bendReadout').style.color = accent();
     for (const button of $$('[data-curve]'))
       button.classList.toggle('edited', changed.has(button.dataset.curve));
@@ -175,10 +179,10 @@ function bendPanel(initialAxis='pitch') {
         : Array.from({ length: 9 }, (_, i) => ((i - 4) * range) / 4);
     c.textAlign = 'right';
     if (!pitch()) {
-      for (const v of [0, 16, 32, 48, 64, 80, 96, 112, 127]) {
-        const pos = y({ cents: v - base() });
-        line(left, pos, right, pos, v === base() ? '#737f91' : '#31353d');
-        c.fillStyle = v === base() ? '#ffffff' : '#acb4c3';
+      for (const v of axis==='pan'?[-100,-75,-50,-25,0,25,50,75,100]:[0, 16, 32, 48, 64, 80, 96, 112, 127]) {
+        const pos = y({ cents: native(v) });
+        line(left, pos, right, pos, v === inkUnits(axis,base()) ? '#737f91' : '#31353d');
+        c.fillStyle = v === inkUnits(axis,base()) ? '#ffffff' : '#acb4c3';
         c.fillText(v, left - 7, pos);
       }
     } else
@@ -230,8 +234,8 @@ function bendPanel(initialAxis='pitch') {
     let at = clamp((px - left) / (right - left), 0, 1);
     if (!e.shiftKey && Math.abs(at * 16 - Math.round(at * 16)) < 0.14) at = Math.round(at * 16) / 16;
     if (!pitch()) {
-      const value = clamp((127 * (bottom - py)) / (bottom - top), 0, 127);
-      return { at: decimals(at, 6), cents: (e.shiftKey ? decimals(value, 4) : Math.round(value)) - base() };
+      const value = clamp(low()+(high()-low())*(bottom-py)/(bottom-top),low(),high());
+      return { at: decimals(at, 6), cents: native(e.shiftKey ? decimals(value, 4) : Math.round(value)) };
     }
     let cents = (1 - (2 * (py - top)) / (bottom - top)) * range;
     if ($('#bendSnap').checked && !e.shiftKey) {
@@ -250,7 +254,7 @@ function bendPanel(initialAxis='pitch') {
     changed.add(axis);
     points[pick] = {
       at: clamp(b.at, min, max),
-      cents: pitch() ? clamp(b.cents, -1200, 1200) : clamp(b.cents, -base(), 127 - base()),
+      cents: pitch() ? clamp(b.cents, -1200, 1200) : clamp(b.cents, -base(), controlMax(axis)-base()),
     };
     if (pitch()) range = Math.max(range, extent());
     draw();
@@ -263,9 +267,9 @@ function bendPanel(initialAxis='pitch') {
       a.checkValidity() &&
       b.checkValidity() &&
       (decimals(points[pick].at * 100, 6) !== +a.value ||
-        decimals(points[pick].cents + base(), 6) !== +b.value)
+        decimals(shown(points[pick]),6) !== +b.value)
     )
-      change({ at: +a.value / 100, cents: +b.value - base() });
+      change({ at: +a.value / 100, cents: native(+b.value) });
   }
   function insert(b) {
     const near = points.findIndex((p) => Math.abs(p.at - b.at) < 1e-6);
@@ -343,11 +347,11 @@ function bendPanel(initialAxis='pitch') {
     for (const id of ['#curveRise', '#curveFall', '#curveWave', '#touchHint']) $(id).hidden = pitch();
     $('#bendSnap').parentElement.hidden = !pitch();
     const label = pitch() ? uiText('Высота, ¢') : depthLabels[axis];
-    $('#curveOther').value=depthNames.slice(0,5).includes(axis)?axis:'';
+    $('#curveOther').value=depthNames.filter(k=>!touchNames.includes(k)).includes(axis)?axis:'';
     on('#curveOther',!!$('#curveOther').value);
     const value = $('#bendValue');
-    value.min = pitch() ? -1200 : 0;
-    value.max = pitch() ? 1200 : 127;
+    value.min = pitch() ? -1200 : low();
+    value.max = pitch() ? 1200 : high();
     value.parentElement.firstChild.textContent = label;
     canvas.setAttribute('aria-label', label + uiText('. Выберите точку ниже для ввода с клавиатуры.'));
     $('#curveHint').textContent =
@@ -359,18 +363,18 @@ function bendPanel(initialAxis='pitch') {
         : axis === 'pressure'
           ? uiText('Давление усиливает голос до 175%')
           : axis==='slide' ? uiText('Яркость смягчает или подчёркивает верхние частоты')
-          : depthLabels[axis]+'  ·  0…127') +
+          : depthLabels[axis]+'  ·  '+low()+'…'+high()) +
       ' · ' +
       fmt(noteSeconds(n), 2) +
       uiText(' с');
     $('#touchHint').textContent =
       axis === 'pressure' ? uiText('0 сохраняет силу ноты') : axis==='slide' ? uiText('64 сохраняет исходный тембр') :
-      uiText('Без обработки')+' · '+base();
+      uiText('Без обработки')+' · '+inkUnits(axis,base());
     draw();
   }
   $$('[data-curve]').forEach((button) => (button.onclick = () => switchAxis(button.dataset.curve)));
   function contour(pressure, slide) {
-    preset((axis === 'pressure' ? pressure : slide).map(([at, value]) => ({ at, cents: value - base() })));
+    preset((axis === 'pressure' ? pressure : slide).map(([at, value]) => ({ at, cents: native(axis==='pan'?value*200/127-100:value) })));
   }
   $('#curveRise').onclick = () =>
     contour(

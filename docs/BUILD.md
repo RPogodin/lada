@@ -85,6 +85,16 @@ node scripts/guide-smoke.cjs dist/Lada-guide.html
 
 Use `LADA_ONLY_APP=1 scripts/package-mac.sh` to skip rendering examples. `LADA_LANG=ru target/debug/edo guide > Lada-guide-ru.html` writes the Russian help as a self-contained file. For the VST3 wrapper, SDK and plug-in host tests see [Build Lada Roll](../plugin/BUILD.md).
 
+### Include per-track VST3 and AU hosting
+
+Set `VST3_SDK` to the complete [SDK checkout](../plugin/BUILD.md) and put CMake on PATH before packaging. The app builds, signs and embeds the Universal `LadaTracks.dylib` helper in its Frameworks directory. A bare Cargo binary or a development app built without the SDK still supports Wave and FX. Use the official app archive for the full instrument selector.
+
+```sh
+python3 scripts/qa-track-mac.py dist/Lada.app dls
+```
+
+This optional GUI check opens Apple DLS in a disposable score, stores a patch and verifies a stereo PCM24 bounce. Use `vst` or `au` in place of `dls` to test an installed, licensed copy of Omnisphere. Add `--lang ru` for the Russian interface.
+
 ## Assemble a release from a commit
 
 The release command reads **Git HEAD** and builds in a temporary directory. Uncommitted files stay out of the packages. Set up the [VST3 SDK](../plugin/BUILD.md) and acoustic bank first. For a new release, update the package version in `Cargo.toml`, refresh `Cargo.lock`, increment the app build number in `native/Info.plist` and commit a dated entry in [CHANGELOG.md](../CHANGELOG.md). The bundle scripts read the product version from Cargo.

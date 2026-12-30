@@ -1,8 +1,8 @@
 // Orthographic projection. Each point has a unique unprojected (time, pitch)
 // coordinate. Only the active expression curve supplies the third coordinate.
-const inkDY = () => Math.max(0, BOTTOM - TOP) * 0.29 * ink.zZoom * ink.tilt;
-const inkDX = () => Math.min(inkDY() * 0.52, W * 0.095);
-const inkH = () => Math.max(1, BOTTOM - TOP - inkDY());
+const inkDY = () => ink.face ? reliefCamera().height : 0;
+const inkDX = () => 0;
+const inkH = () => Math.max(1, BOTTOM - TOP);
 const inkY = (cents) => BOTTOM - (0.5 + (cents - ink.center) / ink.range) * inkH();
 const inkCents = (y) => clamp(ink.center + ((BOTTOM - y) / inkH() - 0.5) * ink.range, -6000, 4800);
 const inkRound = (value) => Math.round(value * 100) / 100;
@@ -57,10 +57,15 @@ function inkFit(all) {
   paint();
 }
 function inkZoomBy(axis, factor, point = {}) {
+  if(ink.face && point.x!=null && point.y!=null){
+    const pos=inkHits(point.x,point.y)[0]||reliefUnproject(point.x,point.y);
+    point={x:xAt(pos.tick),y:inkY(pos.cents)};
+  }
+  ink.hover=null;
   if (axis === 'X') return zoom(factor, clamp(point.x ?? KEYS + viewWidth() / 2, KEYS, KEYS + viewWidth()));
   if (axis === 'Z') ink.zZoom = clamp(ink.zZoom / factor, 0.4, 2.1);
   if (axis === 'Y') {
-    const y = clamp(point.y ?? BOTTOM - inkH() / 2, TOP + inkDY(), BOTTOM);
+    const y = clamp(point.y ?? BOTTOM - inkH() / 2, TOP, BOTTOM);
     const anchor = (BOTTOM - y) / inkH() - 0.5,
       before = ink.range;
     ink.range = clamp(ink.range * factor, 12, 10800);
@@ -119,15 +124,21 @@ function inkPitchAt(c, mode = ink.pitch, bypass = false) {
   }
   return clamp(inkRound(target), -6000, 4800);
 }
-function inkZValue(v, free = false) {
+function inkZValue(v,free=false) {
   const step = free ? 0 : ink.zStep;
-  if (step) v = v > 127 - Math.min(step / 2, 8) ? 127 : Math.round(v / step) * step;
-  return clamp(inkRound(v), 0, 127);
+  const max=ink.axis==='pan'?100:127;
+  if(step)v=Math.abs(v)>max-Math.min(step/2,8)?Math.sign(v)*max:Math.round(v/step)*step;
+  return clamp(inkRound(v),ink.axis==='pan'?-100:0,max);
 }
 function inkValueText(key, value) {
   // A routed VST control can have arbitrary units, including a logarithmic
   // scale. Show our normalized MIDI value, never a fictitious shelf gain.
   if (key === ink.axis && routedAxis() && vstUnit.depth[depthNames.indexOf(key)] !== -2) return fmt(value, 1);
+  if (key === 'level') return fmt(inkUnits(key,value),1);
+  if (key === 'pan') {
+    const v=inkUnits(key,value);
+    return Math.abs(v)<0.05?lab('Center','Центр')+' 0':(v<0?lab('L ','Л '):lab('R ','П '))+fmt(Math.abs(v),1);
+  }
   if (key === 'low' || key === 'high')
     return signed(fmt((12 * (value - 64)) / (value < 64 ? 64 : 63), 1)) + ' dB';
   if (key === 'pressure' || key === 'slide') return (key === 'slide' ? 'CC74 · ' : '') + fmt(value, 1);
@@ -145,9 +156,9 @@ function inkZAt(n, at, axis = ink.face) {
   return value;
 }
 function inkProjected(tick, cents, z) {
-  const x = xAt(tick),
-    y = inkY(cents);
-  return { x: x + (inkDX() * z) / 127, y: y - (inkDY() * z) / 127, bx: x, by: y, tick, cents, z };
+  if(ink.face)return reliefProject(tick,cents,z);
+  const x=xAt(tick),y=inkY(cents);
+  return {x,y,bx:x,by:y,tick,cents,z};
 }
 function inkSample(path, t) {
   let lo = 0,

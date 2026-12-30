@@ -87,7 +87,7 @@ async function presetPanel() {
     search = el('Search');
   const active = () => dialog.open && sheet.isConnected;
   const voiceLabel = (i) =>
-    i.info.source === 'wav'
+    i.info.source==='wave'?'Lada Wave':i.info.source==='external'?'VST3 / AU':i.info.source === 'wav'
       ? uiText`WAV · ${i.info.registers} рег.`
       : i.info.source === 'sine'
         ? uiText('Синус')

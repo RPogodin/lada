@@ -1,11 +1,8 @@
-// The front plane is the unchanged score. The back plane is full-scale Z.
-// Keep the camera parallel so equal time and equal cents always look equal.
+// Time and pitch share the same stroke geometry in both camera positions.
 function inkBackdrop(t, accent, heldSteps) {
   const x = KEYS,
     w = viewWidth(),
-    dx = inkDX(),
-    dy = inkDY(),
-    y = TOP + dy;
+    y = TOP;
   box(0, TOP, W, BOTTOM - TOP, '#14171c');
   box(0, TOP, x, BOTTOM - TOP, '#1d2027');
   label('Hz', 10, TOP / 2, '#b3bdc7', fs(11));
@@ -18,40 +15,6 @@ function inkBackdrop(t, accent, heldSteps) {
     'right',
   );
   crop(0, TOP, W - 9, BOTTOM - TOP);
-  if (dy > 0) {
-    ctx.beginPath();
-    for (const [a, b] of [
-      [x, y],
-      [x + dx, TOP],
-      [x + dx + w, TOP],
-      [x + dx + w, BOTTOM - dy],
-      [x + w, BOTTOM],
-      [x, BOTTOM],
-    ])
-      ctx.lineTo(a, b);
-    ctx.closePath();
-    ctx.fillStyle = '#192025';
-    ctx.fill();
-    if (ink.showZ) {
-      let unit = ink.zStep || 32;
-      while ((unit * dy) / 127 < 16 && unit < 128) unit *= 2;
-      for (let j = unit; j < 124; j += unit) {
-        const a = x + (dx * j) / 127,
-          top = y - (dy * j) / 127;
-        line(a, top, a + w, top, '#4152557d');
-        line(a + w, top, a + w, top + inkH(), '#4152557d');
-      }
-      line(x + dx, TOP + 0.5, x + w + dx, TOP + 0.5, '#47565a');
-      line(x + dx + w, TOP, x + dx + w, BOTTOM - dy, '#47565a');
-      line(x + w, BOTTOM, x + w + dx, BOTTOM - dy, '#47565a');
-      for (let tick = Math.ceil(scrollXTick / ppq) * ppq; tick < scrollXTick + span; tick += ppq) {
-        if ((viewWidth() * ppq) / span < 16 && tick % (p.beats_per_bar * ppq)) continue;
-        if ((viewWidth() * p.beats_per_bar * ppq) / span < 8) break;
-        const a = xAt(tick);
-        line(a, y, a + dx, TOP, '#495a5d78');
-      }
-    }
-  }
   box(x, y, w, inkH(), '#171b21');
   const top = ink.center + ink.range / 2,
     bottom = top - ink.range;
@@ -65,7 +28,6 @@ function inkBackdrop(t, accent, heldSteps) {
       const col = root ? accent + '51' : inKey ? accent + '21' : custom ? '#aebbcc13' : '#aebbcc1b';
       if (inKey && !root && (inkH() * 1200) / p.edo / ink.range > 18) box(x, at - 3, w, 6, accent + '06');
       line(x, at, x + w, at, active ? accent + '70' : col);
-      if (ink.showZ && dy > 0) line(x + w, at, x + w + dx, at - dy, col);
     }
     line(x - 6, at, x, at, active || root ? accent : '#656e78');
     return { s, c, at, root, active, inKey, custom };
@@ -113,37 +75,6 @@ function inkBackdrop(t, accent, heldSteps) {
     label(fmt(hz, hz >= 1000 ? 0 : 1), 8, at, tint, fs(10), 'left', x * 0.43);
     label(text, x - 10, at, tint, fs(10), 'right', x * 0.43);
   }
-  if (dy > 5) {
-    ctx.globalAlpha = ink.tilt;
-    line(x, y, x + dx, TOP, accent + 'c0', 1.25);
-    const showValue = ink.axis && ink.hover && (ink.hover.n || drag?.kind === 'depth');
-    const focusY = showValue ? clamp(y - (dy * ink.hover.z) / 127, TOP + 8, y - 7) : 0;
-    const percent = inkValueText(ink.face, 127).endsWith('%');
-    const middle = percent ? 63.5 : 64;
-    for (const j of [0, middle, 127]) {
-      const a = x + (dx * j) / 127,
-        b = y - (dy * j) / 127;
-      if (j === middle && dy < 64) continue;
-      line(a - 4, b, a + 4, b, accent);
-      const by = clamp(b, TOP + 8, y - 7);
-      if (!showValue || Math.abs(by - focusY) > 15)
-        label(
-          percent ? (100 * j) / 127 + '%' : inkValueText(ink.face, j),
-          a - 8,
-          by,
-          accent,
-          fs(10),
-          'right',
-        );
-    }
-    if (showValue) {
-      const a = x + (dx * ink.hover.z) / 127,
-        b = y - (dy * ink.hover.z) / 127;
-      inkDot(a, b, 3, accent, '#171b21');
-      label(inkValueText(ink.axis, ink.hover.z), a - 8, focusY, '#f4faf9', fs(11), 'right');
-    }
-    if (x > 88 || dx > 42) label('Z', 10, TOP + 14, accent, fs(12));
-  }
   ctx.restore();
 }
 function inkDot(x, y, r, fill, border) {
@@ -164,30 +95,7 @@ function inkTrace(path, base, color, width) {
   ctx.lineWidth = width;
   ctx.stroke();
 }
-function inkDepthPreview(n, d) {
-  if (!d?.ink || d.kind !== 'depth' || !d.moved || (d.ids && !d.ids.has(n.id))) return n;
-  const path = d.ordered,
-    left = Math.max(path[0][0], n.start),
-    right = Math.min(path.at(-1)[0], n.start + n.duration);
-  if (right < left || (right === left && (path.length > 1 || (!d.ids && left === n.start + n.duration))))
-    return n;
-  const pos = (t) => (t - n.start) / n.duration;
-  const curve = n.modulation?.[ink.axis] || [];
-  const items = curve.filter((b) => b.at < pos(left) - 1e-10);
-  if (left < right && left > n.start && (!items.length || items.at(-1).at < pos(left - 1)))
-    items.push({ at: pos(left - 1), value: inkZAt(n, pos(left - 1)) });
-  items.push({ at: pos(left), value: inkSample(path, left) });
-  if (right > left) {
-    for (const [t, v] of path) if (t > left && t < right) items.push({ at: pos(t), value: v });
-    items.push({ at: pos(right), value: inkSample(path, right) });
-    if (right < n.start + n.duration && !curve.some((b) => b.at > pos(right) && b.at <= pos(right + 1)))
-      items.push({ at: pos(right + 1), value: inkZAt(n, pos(right + 1)) });
-  }
-  items.push(...curve.filter((b) => b.at > pos(right) + 1e-10));
-  return { ...n, modulation: { ...n.modulation, [ink.axis]: items } };
-}
-function inkStrokePoints(original) {
-  const n = inkDepthPreview(original, drag);
+function inkStrokePoints(n) {
   const keys = new Set([0, 1]);
   for (const b of n.bend || []) keys.add(b.at);
   if (ink.face) for (const b of n.modulation?.[ink.face] || []) keys.add(b.at);
@@ -211,27 +119,10 @@ function inkRibbon(path, tint, sel, ghost = false, live = false) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   if (ghost) ctx.globalAlpha = 0.27;
-  if (ink.tilt > 0 && !ghost) {
-    const paint = ctx.createLinearGradient(0, a.by, inkDX(), a.by - inkDY());
-    paint.addColorStop(0, tint + '07');
-    paint.addColorStop(1, tint + (sel ? '57' : '32'));
-    ctx.beginPath();
-    for (const p of path) ctx.lineTo(p.x, p.y);
-    for (let i = path.length - 1; i >= 0; i--) ctx.lineTo(path[i].bx, path[i].by);
-    ctx.closePath();
-    ctx.fillStyle = paint;
-    ctx.fill();
-    inkTrace(path, true, tint + '73', 1.4);
-    let last = -Infinity;
-    for (const pt of path) {
-      if (pt !== b && pt.bx - last < 38) continue;
-      line(pt.bx, pt.by, pt.x, pt.y, tint + (pt === a || pt === b ? '8a' : '33'), 1);
-      last = pt.bx;
-    }
-  }
+  if (ink.tilt > 0 && !ghost) reliefRidge(path,tint,sel);
   if (!ghost) inkTrace(path, false, '#0e111779', 6);
   // A small taper indicates direction. Only the hairline carries pitch.
-  if (path.length > 1 && b.bx - a.bx > 5) {
+  if (path.length > 1 && Math.hypot(b.bx-a.bx,b.by-a.by)>5) {
     const left = [],
       right = [];
     for (let i = 0; i < path.length; i++) {
@@ -260,27 +151,6 @@ function inkRibbon(path, tint, sel, ghost = false, live = false) {
   }
   ctx.restore();
 }
-function inkSlice(tick, z, accent) {
-  const x = xAt(tick),
-    y = TOP + inkDY(),
-    dx = inkDX(),
-    dy = inkDY();
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + dx, TOP);
-  ctx.lineTo(x + dx, BOTTOM - dy);
-  ctx.lineTo(x, BOTTOM);
-  ctx.closePath();
-  ctx.fillStyle = accent + '14';
-  ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = accent + '78';
-  ctx.stroke();
-  const a = x + (dx * z) / 127,
-    b = y - (dy * z) / 127;
-  line(a, b, a, b + inkH(), accent + 'cf', 1.25);
-  inkDot(a, b, 3, accent);
-}
 function inkScene(t, accent, notes, dense) {
   const d = drag,
     now = performance.now();
@@ -298,7 +168,7 @@ function inkScene(t, accent, notes, dense) {
     if (!ghost && !live) ink.shapes.push({ n, path });
     if (dense && !sel) inkTrace(path, false, tint + (ghost ? '44' : 'bd'), 2.4);
     else inkRibbon(path, tint, sel, ghost, live);
-    if (sel && ink.axis && !dense && !d) {
+    if (sel && ink.axis && !dense && !d && tool==='select') {
       for (const b of n.modulation?.[ink.axis] || []) {
         const pt = inkProjected(n.start + n.duration * b.at, inkAt(n, b.at), b.value);
         inkDot(pt.x, pt.y, 2.1, '#19242a', tint);
@@ -351,16 +221,13 @@ function inkScene(t, accent, notes, dense) {
     line(a + w, TOP, a + w, BOTTOM, '#ffa987');
   }
   const pos = ink.hover;
-  if (pos && ink.axis && ink.scope === 'slice') inkSlice(pos.tick, pos.z, accent);
   if (pos && (d?.ink || !d) && tool !== 'hand' && !intervalGuide.listen) {
-    if (ink.axis) {
-      line(pos.bx, pos.by, pos.x, pos.y, accent + 'ce', 1.25);
-      inkDot(pos.bx, pos.by, 2.4, '#1b2025', accent);
-    } else if (!d || d.kind === 'stroke' || d.kind === 'reshape') {
+    if (ink.axis) return reliefCursor(pos,accent);
+    if (!d || d.kind === 'stroke' || d.kind === 'reshape') {
       line(KEYS, pos.y, pos.x - 5, pos.y, accent + '55');
       line(pos.x, TOP, pos.x, pos.y - 5, accent + '40');
     }
-    if (!d || ['stroke', 'reshape', 'depth'].includes(d.kind)) inkDot(pos.x, pos.y, 4, '#1a2024', '#f4f9fa');
+    if (!d || ['stroke', 'reshape'].includes(d.kind)) inkDot(pos.x, pos.y, 4, '#1a2024', '#f4f9fa');
   }
   if (!notes.length && !t.notes.length && !d && !ink.axis) {
     label(
@@ -380,7 +247,7 @@ function inkHits(x, y, foot = true) {
   for (const { n, path } of ink.shapes) {
     const first = path[0].bx,
       last = path.at(-1).bx;
-    if (x < first - 10 || x > last + inkDX() + 10) continue;
+    if (!ink.face&&(x < first - 10 || x > last + 10)) continue;
     let best;
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1],

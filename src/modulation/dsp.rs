@@ -2,15 +2,15 @@
 //! the standalone and the plug-in monitor use mid/side pairs here.
 use super::{Axis, Modulation};
 
-pub(crate) type Values = [f32; 7];
-pub(crate) const UNITY: Values = [0., 0., 1., 0., 0., 0., 0.];
+pub(crate) type Values = [f32; 8];
+pub(crate) const UNITY: Values = [0., 0., 1., 0., 0., 0., 0., 0.];
 
 pub(crate) fn values(m: &Modulation, phase: f64) -> Values {
     let v = |a: Axis| a.value(m, phase);
     from_controls(Axis::ALL.map(v))
 }
 
-pub(crate) fn from_controls(raw: [f64; 7]) -> Values {
+pub(crate) fn from_controls(raw: [f64; 8]) -> Values {
     let v = |a: Axis| raw[a as usize];
     // Gains interpolate linearly between dB handles. A value of 64
     // bypasses the shelf. Endpoints are -12 and +12 dB.
@@ -26,6 +26,7 @@ pub(crate) fn from_controls(raw: [f64; 7]) -> Values {
         shelf(v(Axis::High)),
         (v(Axis::Compress) / 127.) as f32,
         (v(Axis::Drive) / 127.) as f32,
+        ((v(Axis::Pan) - 64.) / if v(Axis::Pan) < 64. { 64. } else { 63. }) as f32,
     ]
 }
 
@@ -40,7 +41,7 @@ pub(crate) struct Processor {
 impl Processor {
     #[inline]
     pub(crate) fn run(&mut self, mut sample: [f32; 2], controls: Values, scale: f32) -> [f32; 2] {
-        let [pressure, slide, level, low, high, amount, drive] = controls;
+        let [pressure, slide, level, low, high, amount, drive, pan] = controls;
         let tilt = if slide < 0. { slide } else { slide * 1.6 };
         for (i, x) in sample.iter_mut().enumerate() {
             self.tilt[i] += 0.15 * (*x - self.tilt[i]);
@@ -68,6 +69,13 @@ impl Processor {
             0.
         };
         let gain = level * (1. - reduction);
+        if pan != 0. {
+            let [m, s] = sample;
+            let (r, l) = ((pan + 1.) * std::f32::consts::FRAC_PI_4).sin_cos();
+            let a = (m + s) * l * std::f32::consts::FRAC_1_SQRT_2;
+            let b = (m - s) * r * std::f32::consts::FRAC_1_SQRT_2;
+            sample = [a + b, a - b];
+        }
         sample.map(|x| x * gain)
     }
 }

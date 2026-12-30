@@ -24,5 +24,7 @@ bool lr_load(LRControl *, const uint8_t *, size_t);
 bool lr_process(LRAudio *, const LRClock *, float *, float *, size_t, const LRInput *, size_t, void *,
                 LRSink, uint32_t);
 void lr_return(LRAudio *, float *, float *, size_t, double);
+void lr_rate(LRControl *, double);
+void lr_finish_mix(LRAudio *,float *,float *,size_t);
 void lr_measure(LRAudio *, const float *, const float *, size_t, double, bool);
 }

@@ -29,10 +29,16 @@ The check uses two short audio windows from this instance only. It never uses th
 
 ## Connect Omnisphere
 
-1. In the strip above the grid, switch **Test tone** to an installed **Omnisphere** under Audio Units or VST3. Open its interface with **Open AU** or **Open VST3**.
+1. Select the track in the left column. Under its name, click **VST3 / AU**. Enter **Omnisphere**, select **VST3** or **Audio Unit**, then click **Connect & open**. The patch browser opens inside the instrument's own window.
 2. Start with one sustained patch, standard tuning and A4 at 440 Hz. Turn off pitch modulation for this check.
-3. On MAIN, set **BEND UP** and **DOWN** to 2 semitones in magnitude. Set **Bend ±2** in Lada. Check the [patch bend settings](https://support.spectrasonics.net/manual/Omnisphere/main/controls/page04.html) again after loading a new sound.
-4. Choose **Single channel**, send channel 1 to Part 1 and press **Test**. Then play your phrase. For long slides, allow enough bend range for both the tuning correction and the slide.
+3. On MAIN, set **BEND UP** and **DOWN** to 2 semitones in magnitude. Set **Pitch bend ±2** in the track's instrument panel. Check the [patch bend settings](https://support.spectrasonics.net/manual/Omnisphere/main/controls/page04.html) again after loading a new sound.
+4. Choose one receiving channel and play the phrase. For independent bends, load matching parts on successive channels from 1. Set the number on the track. Use **Save patch & routing** after changing the patch. For long slides, allow enough bend range for both the tuning correction and the slide.
+
+Try **Wave** on a second track. Its [built-in synthesizer](EDITOR.md#lada-wave) follows each pitch directly. Assign another installed instrument on a third track if you like. All three play through this instance's stereo output. Open [FX](EDITOR.md#effects) for the note, track or master processor. For independent FL Studio mixer channels, use separate Lada Roll instances.
+
+### Share one destination
+
+The dropdown above the grid serves tracks with no individual instrument. Change **Test tone** to a hosted synth, **Open AU** or **Open VST3**, then choose the channel layout below. Only the master strip acts on a synth shared by multiple tracks. Use **VST3 / AU** on the individual track to hear its own note and track inserts. A track with its own sound shows that instrument at the top. Click its name and choose **Use main output** to share the destination again.
 
 ![Synth and MIDI settings for host transport, routing and pitch bend](figures/routing.png)
 
@@ -54,7 +60,7 @@ Click the suggested layout to fill the routing form. Check that the synth receiv
 | Channel per voice | Chords and overlapping releases | One copy of the same patch per channel, all with the same bend range |
 | Channel per track | Several timbres | Assign a separate part to each track in order |
 
-For a four-note chord in Omnisphere, set first channel 1 and voice count 4. In a Multi, give Parts 1–4 the same patch on [MIDI channels 1–4](https://support.spectrasonics.net/manual/Omnisphere2/25/en/topic/part-number-and-midi-channel). Disable Stack and Live while checking the routing. Omnisphere has eight Parts. Use separate Lada Roll instances for distinct plug-ins or FL mixer channels.
+For a four-note chord in Omnisphere, set first channel 1 and voice count 4. In a Multi, give Parts 1–4 the same patch on [MIDI channels 1–4](https://support.spectrasonics.net/manual/Omnisphere2/25/en/topic/part-number-and-midi-channel). Disable Stack and Live while checking the routing. Omnisphere has eight Parts. Use the track selector for distinct plug-ins and additional instances of Lada Roll for separate FL mixer channels.
 
 ## Play with the host
 
@@ -79,19 +85,13 @@ Use **MIDI panic** to release notes, reset bend and clear counters. If previews 
 
 ## Route Continuum Roll to a synth
 
-Use the ribbon button beside the pencil or **6**. [Draw a stroke](EDITOR.md#continuum-roll), then choose **Parameter +**. For a first check with Omnisphere, use a sustained patch and a short slide within the configured bend range. Choose **Volume**, drag the bright edge down and listen. Press **Esc**. The fade keeps playing while you edit pitch.
+Press **6**, [draw a stroke](EDITOR.md#continuum-roll) and choose **Parameter + → Volume**. Use a sustained patch and a slide within the configured bend range. Pull down for a dip, or switch to **Pan** and pull up to move right. Hold **⌘** or **Ctrl** and drag to turn the camera. **Esc** returns to pitch. Both curves stay active.
 
-Click the plug beside the parameter to choose a destination for volume, bass EQ, treble EQ, compression or drive.
+- **Wave** processes every note independently. The volume plane at 80 plays at unity. There is about 4 dB of headroom above it.
+- **A dedicated plug-in** returns stereo audio for the track. The most recent note controls that return. Use separate tracks to isolate overlapping gestures.
+- **The shared destination** has a plug button beside Volume. Choose the stereo return, MIDI CC11 or an exposed VST3 parameter. The stereo return averages active channel values. Each automatable parameter has one assignment. A MIDI receiver or parameter reaches its maximum at the neutral volume level. Higher values apply only to internal audio processing. Start quietly.
 
-| Destination | What the instrument receives |
-| --- | --- |
-| Stereo return | Lada applies the effect after the instrument. A single line follows its curve. Polyphonic parts share the average of active channel values. |
-| MIDI | Lada sends CC11, CC80, CC81, CC82 or CC83, respectively. Assign the controller in the synth. For independent voices choose **Channel per voice** and a receiver with independent channel responses. |
-| Named VST3 parameter | Choose a control exposed for automation by the hosted VST3. Type part of its name or its numeric ID. Values 0–127 span its normalized range. This control is shared by the instance. |
-
-Start quietly. Mapping volume to another control sends its full value of 127 when the curve is neutral. Each VST3 target can have one assignment. Some instruments expose only a few controls. An Audio Unit offers the stereo and MIDI paths. Pressure and brightness use channel pressure and CC74. Their sound depends on the patch and the receiver's controller mappings.
-
-The **.flp** saves the hosted instrument and its routing. A **.lada** file carries notes and curves between the two editors. The standalone synth processes each voice independently. A MIDI file carries controller values and pitch bends. For precise recall keep the project file.
+**H** opens the note curves including earlier tone controls. Existing mappings remain in saved sessions. Pressure and brightness travel as channel pressure and CC74 when routed to a synth. Check the patch's controller assignments. Controller data alone cannot apply an audio processor to a remote synth.
 
 ## Edit a phrase
 
@@ -109,12 +109,12 @@ Choose one of the 24 EDO buttons, enter 2–600 manually or choose an [unequal g
 
 ## Other instruments and MIDI output
 
-The direct route supports one AU MusicDevice or a compatible VST3 instrument with 32-bit processing, note input and main audio output. A VST3 synth must expose pitch bend via `IMidiMapping`. Pressure and CC74 support depend on the instrument and patch. Additional audio outputs are unavailable. Sample, patch, tempo map and mixer previews use Lada’s internal sound bank. Check final sound with the host playing.
+Each instrument slot supports an AU MusicDevice or a compatible VST3 instrument with 32-bit processing, note input and main audio output. A VST3 synth must expose pitch bend via `IMidiMapping`. Pressure and CC74 support depend on the instrument and patch. Additional audio outputs are unavailable. Sample, patch, tempo map and mixer previews use Lada’s internal sound bank. Check final sound with the host playing.
 
 For separate FL channels, select **MIDI → FL channel** and match Lada’s wrapper Output port to the synth wrapper Input port. Try **Test** before writing a song. **This path was silent in FL Studio 20.0.5.91 on the test Mac.** Direct AU and VST3 hosting worked there. See the [host test notes](ROLL-QA.md).
 
 ## Save and reopen
 
-Save the **FL Studio project** to retain the score, route, bend range and nested synth state. Reopening requires the same plug-ins and banks. Save a separate **.lada** file for the standalone editor and MCP workflows. It stores the score and editor data. The third-party synth state remains in the FL project.
+Save the **FL Studio project** to retain the score, route, bend range and nested synth state. Reopening requires the same plug-ins and banks. Save a separate **.lada** file for the standalone editor and MCP workflows. It includes Wave patches, the three FX scopes and the available state of dedicated track instruments. Reconnect those instruments after opening a standalone file. The shared destination and its state stay in the FL project. Sound libraries and licenses remain local.
 
 The distribution includes a test-tone example. It contains no commercial synth patches, installers or licenses. Build instructions live in [the plug-in developer guide](../plugin/BUILD.md).

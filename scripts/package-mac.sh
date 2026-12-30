@@ -21,6 +21,14 @@ if [ "${REBUILD_ICON:-0}" = "1" ] || [ ! -f native/Lada.icns ]; then
     "$build/draw-icon" "$build/Lada.iconset"
     iconutil -c icns "$build/Lada.iconset" -o native/Lada.icns
 fi
+sdk=${VST3_SDK:-"$PWD/.research/vst3sdk"}
+if [ -f "$sdk/public.sdk/source/main/macmain.cpp" ]; then
+    mkdir -p "$contents/Frameworks"
+    TRACK_HOST_ONLY=1 ROLL_BUILD="$PWD/target/tracks" VST3_SDK="$sdk" scripts/build-roll.sh
+    cp target/tracks/LadaTracks.dylib "$contents/Frameworks/"
+    lipo "$contents/Frameworks/LadaTracks.dylib" -verify_arch x86_64 arm64
+    cp "$sdk/LICENSE.txt" "$contents/Resources/Steinberg-MIT.txt"
+fi
 cp native/Lada.icns LICENSE "$contents/Resources/"
 cp README.md CHANGELOG.md "$contents/Resources/"
 cp -R docs "$contents/Resources/"

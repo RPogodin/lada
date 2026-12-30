@@ -358,7 +358,8 @@ function draw() {
   const heldSteps = new Set([...held.values()].map((v) => v.step));
   if (window.LADA_VST) for (const step of vstHeldSteps) heldSteps.add(step);
   if (keysOpen) illuminateBoard(heldSteps);
-  if(ink.active) inkBackdrop(t,accent,heldSteps);
+  if(ink.active && ink.face) inkFloor(accent,heldSteps);
+  else if(ink.active) inkBackdrop(t,accent,heldSteps);
   else drawStepRows(t,accent,heldSteps);
   laneHeader(accent);
   label(uiText('Обзор'), 12, END + 12, '#acb3be', '11px -apple-system,sans-serif');
@@ -378,7 +379,7 @@ function draw() {
     box(l, 0, r - l, TOP, '#493724');
     box(l, 0, r - l, 3, '#ffca88');
   }
-  const gridTop=ink.active ? ink.showX ? TOP+inkDY() : BOTTOM : TOP;
+  const gridTop=ink.active ? ink.showX&&!ink.face ? TOP : BOTTOM : TOP;
   let unit = grid() === 1 ? 240 : grid();
   while ((unit * viewWidth()) / span < 6 && unit < ppq) unit *= 2;
   for (let tick = Math.floor(scrollXTick / unit) * unit; tick <= scrollXTick + span; tick += unit) {

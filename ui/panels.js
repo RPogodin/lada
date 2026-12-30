@@ -103,6 +103,7 @@ function projectItems(showExamples = true) {
       ? [
           null,
           ['note', uiText('Открыть пример'), '19 EDO', () => replaceProject('demo')],
+          ['wave', lab('Warm Current · Wave','Тёплое течение · Wave'), '19 EDO', () => replaceProject('demo', {wave:true})],
           ['wave', uiText('Акустический квартет'), '19 EDO', () => replaceProject('demo', { acoustic: true })],
           ['layers', uiText('Пока горит окно'), '12 → 31 EDO', () => replaceProject('demo', { window: true })],
         ]
@@ -134,7 +135,7 @@ async function replaceProject(method, args = {}) {
   });
 }
 function newProject() {
-  return replaceProject('new');
+  return replaceProject('new',{wave:!window.LADA_VST});
 }
 function openProject() {
   return replaceProject('open', { format: 'lada' });
@@ -232,7 +233,14 @@ function trackPanel() {
   $('#duplicateTrack').onclick = () => {
     const id = p.next_track;
     close();
-    edit(uiText('Копия дорожки'), [{ op: 'clone_track', track: t.id }], () => selectTrack(id));
+    if (t.external?.connected) {
+      return enqueue(async () => {
+        const next = p.next_track;
+        applyState(await rpc('rackCopy', {revision, track: t.id}));
+        selectTrack(next);
+      });
+    }
+    return edit(uiText('Копия дорожки'), [{ op: 'clone_track', track: t.id }], () => selectTrack(id));
   };
 }
 let favorites = new Set();
@@ -255,7 +263,7 @@ async function instrumentPanel(suggested) {
     : loop
       ? p.loop_end
       : Math.min(tickTotal(), from + 4 * p.beats_per_bar * ppq);
-  const original = t.sample?.name || (t.tone.pure ? uiText('Синус') : bank[t.instrument - 1].name);
+  const original = t.external?.name || t.patch_name || t.sample?.name || (t.tone.pure ? uiText('Синус') : bank[t.instrument - 1].name);
   const passage = selection.length ? uiText('Выделение') : loop ? uiText('Петля') : uiText('Начало партии');
   const suggestedPatch = Number.isInteger(suggested) && bank[suggested - 1];
   let category = !suggestedPatch && bank[t.instrument - 1].registers && !t.sample ? uiText('Акустика') : uiText('Все'),
@@ -458,7 +466,7 @@ async function instrumentPanel(suggested) {
   mark();
   function pick() {
     if (revision !== started) return fail(uiText('Партитура обновлена. Откройте библиотеку заново'));
-    if (!t.sample && !t.patch_name && choice === t.instrument && !customTone(t.tone)) return close();
+    if (!t.sample && !t.wave && !t.external && !t.patch_name && choice === t.instrument && !customTone(t.tone)) return close();
     setTrack({ instrument: choice }, uiText('Тембр'), t.id);
     close();
   }

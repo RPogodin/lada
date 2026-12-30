@@ -29,6 +29,10 @@ pub struct Modulation {
     pub compress: Vec<Control>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub drive: Vec<Control>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pan: Vec<Control>,
+    #[serde(skip_serializing_if = "crate::effects::Strip::empty")]
+    pub fx: crate::effects::Strip,
     /// Soften unisons on this track during playback. Never bake into the score.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub blend: bool,
@@ -45,10 +49,11 @@ pub enum Axis {
     High,
     Compress,
     Drive,
+    Pan,
 }
 
 impl Axis {
-    pub const ALL: [Axis; 7] = [
+    pub const ALL: [Axis; 8] = [
         Axis::Pressure,
         Axis::Slide,
         Axis::Level,
@@ -56,13 +61,17 @@ impl Axis {
         Axis::High,
         Axis::Compress,
         Axis::Drive,
+        Axis::Pan,
     ];
+    pub fn max(self) -> f64 {
+        if self == Axis::Level { MAX_GAIN } else { 127. }
+    }
     pub fn initial(self) -> f64 {
-        [0., 64., 127., 64., 64., 0., 0.][self as usize]
+        [0., 64., 127., 64., 64., 0., 0., 64.][self as usize]
     }
     /// Pressure is channel aftertouch. Other axes use per-channel controllers.
     pub fn cc(self) -> u8 {
-        [0, 74, 11, 80, 81, 82, 83][self as usize]
+        [0, 74, 11, 80, 81, 82, 83, 84][self as usize]
     }
     pub fn read(self, m: &Modulation) -> &[Control] {
         match self {
@@ -73,6 +82,7 @@ impl Axis {
             Axis::High => &m.high,
             Axis::Compress => &m.compress,
             Axis::Drive => &m.drive,
+            Axis::Pan => &m.pan,
         }
     }
     pub fn write(self, m: &mut Modulation) -> &mut Vec<Control> {
@@ -84,6 +94,7 @@ impl Axis {
             Axis::High => &mut m.high,
             Axis::Compress => &mut m.compress,
             Axis::Drive => &mut m.drive,
+            Axis::Pan => &mut m.pan,
         }
     }
     pub fn value(self, m: &Modulation, phase: f64) -> f64 {
@@ -110,14 +121,20 @@ pub fn value_at(line: &[Control], initial: f64, at: f64) -> f64 {
         a.value
     }
 }
+// The score keeps unity at 127 for old files. In the sculpting view
+// unity is 80, leaving positive headroom up to 127 on the display.
+pub const MAX_GAIN: f64 = 127. * 127. / 80.;
 pub fn valid(line: &[Control]) -> bool {
+    valid_axis(line, Axis::Slide)
+}
+pub fn valid_axis(line: &[Control], axis: Axis) -> bool {
     line.len()
         <= BEND_POINTS
             + usize::from(line.first().is_some_and(|p| p.at == 0.))
             + usize::from(line.last().is_some_and(|p| p.at == 1.))
         && line
             .iter()
-            .all(|p| (0.0..=1.0).contains(&p.at) && (0.0..=127.0).contains(&p.value))
+            .all(|p| (0.0..=1.0).contains(&p.at) && (0.0..=axis.max()).contains(&p.value))
         && line.windows(2).all(|p| p[1].at - p[0].at >= 1e-10)
 }
 // Reuse the same piecewise-linear geometry as pitch. Encoding relative
@@ -134,13 +151,13 @@ pub(crate) fn absolute(line: &[Bend], initial: f64) -> Vec<Control> {
     line.iter()
         .map(|p| Control {
             at: p.at,
-            value: (p.cents + initial).clamp(0., 127.),
+            value: (p.cents + initial).clamp(0., if initial == 127. { MAX_GAIN } else { 127. }),
         })
         .collect()
 }
 impl Modulation {
     pub fn is_empty(&self) -> bool {
-        !self.blend && !self.has_controls()
+        !self.blend && self.fx.empty() && !self.has_controls()
     }
     pub fn has_controls(&self) -> bool {
         Axis::ALL.into_iter().any(|a| !a.read(self).is_empty())
@@ -149,7 +166,8 @@ impl Modulation {
         Axis::ALL.into_iter().map(|a| a.read(self).len()).sum()
     }
     pub fn validate(&self) -> Result<()> {
-        if Axis::ALL.into_iter().any(|a| !valid(a.read(self))) {
+        self.fx.check()?;
+        if Axis::ALL.into_iter().any(|a| !valid_axis(a.read(self), a)) {
             return Err("Для каждого параметра укажите до 64 внутренних точек на кривую. Позиции 0–1 по возрастанию, значения 0–127".into());
         }
         Ok(())
@@ -169,6 +187,7 @@ impl Modulation {
         };
         let mut out = Self {
             blend: self.blend,
+            fx: self.fx,
             ..Default::default()
         };
         for axis in Axis::ALL {

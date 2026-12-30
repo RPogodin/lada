@@ -1,6 +1,6 @@
 [package]
 name = "edo"
-version = "1.10.0"
+version = "1.11.0"
 authors = ["Mar Zinger"]
 license = "MIT"
 repository = "https://github.com/RPogodin/lada"

@@ -2,6 +2,10 @@
 
 Lada runs on Intel and Apple Silicon Macs with macOS 13 or later. Unzip the app and move it to Applications. This build has an ad hoc signature and no Apple notarization. The [release page](https://github.com/RPogodin/lada/releases/latest) has checksums, examples and the separate Lada Roll VST3 for FL Studio.
 
+## Pick a sound
+
+Click a track and look below its name. **Wave** opens the built-in synth. **VST3 / AU** opens installed instruments. Select Omnisphere, click **Connect & open** and match its pitch bend range to the value in Lada. **FX** offers separate note, track and master controls. Press **6** to draw a free pitch line. Choose **Parameter +** for a volume swell or a pan move.
+
 ## First five minutes
 
 1. Open Lada and press **Space**. You are hearing *Warm Current* in 19 EDO. Use **M** or **S** on a track to mute or solo it.

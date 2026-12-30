@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a local release from one Git commit, preserving other distributions."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -10,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import wave
 import zipfile
 
 
@@ -26,6 +28,32 @@ def pack(output, files):
     with zipfile.ZipFile(output, 'x', zipfile.ZIP_DEFLATED) as archive:
         for path in files:
             archive.write(path, path.name)
+
+
+def wave_edition(exe, source, output, env):
+    """Export the first-launch score and render that exact saved project."""
+    folder = source / 'target/wave-demo'
+    folder.mkdir()
+    args = [exe, '--workspace', folder / 'session']
+    request = {'method': 'demo', 'args': {'revision': 1, 'wave': True}, 'id': 1}
+    reply = run(*args, 'ui-stdio', cwd=source, env=env, input=json.dumps(request) + '\n',
+                capture_output=True, text=True)
+    if 'value' not in json.loads(reply.stdout):
+        raise ValueError('Could not load the Wave demo')
+    score = folder / 'Warm Current - Lada Wave.lada'
+    audio = score.with_suffix('.wav')
+    run(*args, 'export', score, cwd=source, env=env)
+    project = json.loads(score.read_bytes())['project']
+    if len(project['tracks']) != 4 or any('wave' not in t or 'external' in t for t in project['tracks']):
+        raise ValueError('Wave demo must use four internal patches')
+    run(*args, 'render', score, audio, '--lufs', '-14', '--peak', '-1', '--limit-db', '0',
+        cwd=source, env=env)
+    with wave.open(str(audio)) as stream:
+        if (stream.getnchannels(), stream.getsampwidth(), stream.getframerate()) != (2, 3, 48000):
+            raise ValueError('Expected stereo 48 kHz PCM24')
+        if stream.getnframes() < 48000 * 10 or len(set(stream.readframes(96000))) < 128:
+            raise ValueError('Empty or short Wave render')
+    pack(output / 'Lada-Wave.zip', [score, audio])
 
 
 def audit(folder, version, bank_hash):
@@ -55,6 +83,9 @@ def audit(folder, version, bank_hash):
                     raise ValueError(f'Wrong product version in {path.name}')
                 archive.getinfo(base + 'Resources/assets/acoustic/bank.pcm')
                 archive.getinfo(base + 'MacOS/' + plist['CFBundleExecutable'])
+                if path.name == APP:
+                    archive.getinfo(base + 'Frameworks/LadaTracks.dylib')
+                    archive.getinfo(base + 'Resources/Steinberg-MIT.txt')
                 if path.name == ROLL:
                     # Steinberg's tool emits trailing commas. Check both the module
                     # version and the class version exported by the factory.
@@ -84,6 +115,7 @@ def build(source, output, sdk, version, commit):
         dist / 'Lada-listen.html', cwd=source, env=env)
     run(sys.executable, '-I', 'scripts/release-smoke.py', cwd=source, env=env)
     output.mkdir()
+    wave_edition(exe, source, output, env)
     for name in (APP, ROLL, 'Lada-examples.zip'):
         shutil.copyfile(dist / name, output / name)
     pack(output / 'Lada-guides.zip', [dist / 'Lada-guide.html', dist / 'Lada-guide-ru.html'])

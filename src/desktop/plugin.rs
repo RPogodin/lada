@@ -106,9 +106,10 @@ impl Control {
     }
     fn encode(&self) -> Result<String> {
         let mut data = Vec::new();
-        self.desk
-            .workspace
-            .bundle(&self.desk.doc.project, &mut data)?;
+        self.desk.workspace.bundle(
+            &crate::rack::snapshot(&self.desk.doc.project, false)?,
+            &mut data,
+        )?;
         Ok(format!(
             r#"{{"version":1,"options":{},"sheet":{}}}"#,
             serde_json::to_string(&self.options).map_err(|e| e.to_string())?,
@@ -139,6 +140,13 @@ impl Control {
         self.desk.audition = None;
         self.desk.seek = 0;
         self.desk.doc = d;
+        for t in &mut self.desk.doc.project.tracks {
+            if let Some(ext) = &mut t.external {
+                ext.live = crate::rack::native::Instance::connect(ext, self.desk.rack_rate)
+                    .ok()
+                    .map(|x| x.0);
+            }
+        }
         self.desk.modified = None;
         self.options = options;
         self.editor.entry.listen(0);
@@ -161,7 +169,10 @@ impl Control {
             .iter()
             .position(|t| t.id == id)
             .ok_or_else(|| format!("Нет дорожки #{id}"))?;
-        comparisons::check_channel(self.options, index)?;
+        let t = &self.desk.doc.project.tracks[index];
+        if t.wave.is_none() && t.external.is_none() {
+            comparisons::check_channel(self.options, index)?;
+        }
         Ok(index as u8)
     }
     fn host_bpm(&self) -> f64 {
@@ -456,7 +467,7 @@ impl Control {
                 self.desk.dispatch(req, &mut instrument)?
             }
         };
-        if self.desk.doc.revision != old {
+        if self.desk.doc.revision != old || matches!(method, "rackResume" | "rackConnect") {
             self.publish()
         }
         if method == "boot" {
@@ -587,6 +598,34 @@ unsafe extern "C" fn lr_load(c: *mut Control, state: *const u8, len: usize) -> b
     guarded(|| unsafe { (*c).restore(std::slice::from_raw_parts(state, len)).is_ok() })
 }
 type Sink = extern "C" fn(*mut c_void, u32, u8, u8, u8);
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_rate(c: *mut Control, rate: f64) {
+    guarded(|| unsafe {
+        let c = &mut *c;
+        if !(8000.0..=384000.).contains(&rate) || rate == c.desk.rack_rate {
+            return;
+        }
+        c.desk.rack_rate = rate;
+        for t in &mut c.desk.doc.project.tracks {
+            if let Some(ext) = &mut t.external
+                && let Some(live) = &ext.live
+                && live.call(json!({"op":"setup","rate":rate})).is_err()
+            {
+                ext.live = None;
+            }
+        }
+        c.publish()
+    })
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn lr_finish_mix(audio: *mut Audio, l: *mut f32, r: *mut f32, n: usize) {
+    guarded(|| unsafe {
+        (*audio).engine.finish_mix(
+            std::slice::from_raw_parts_mut(l, n),
+            std::slice::from_raw_parts_mut(r, n),
+        )
+    })
+}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn lr_measure(
     audio: *mut Audio,

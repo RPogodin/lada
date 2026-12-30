@@ -1,15 +1,17 @@
 // Internally share the pitch editor's relative coordinates. Conversions
 // here keep MIDI's neutral slide at 64 and pressure at zero.
 const touchNames = ['pressure', 'slide'];
-const depthNames = ['level','low','high','compress','drive',...touchNames];
-const neutralValue = (name) => name==='level' ? 127 : ['slide','low','high'].includes(name) ? 64 : 0;
+const depthNames = ['level','low','high','compress','drive',...touchNames,'pan'];
+const controlMax = axis => axis==='level' ? 127*127/80 : 127;
+const neutralValue = (name) => name==='level' ? 127 : ['slide','low','high','pan'].includes(name) ? 64 : 0;
 const relativeCurve = (points, name) =>
   (points || []).map((b) => ({ at: b.at, cents: b.value - neutralValue(name) }));
 const absoluteCurve = (points, name) =>
-  (points || []).map((b) => ({ at: b.at, value: clamp(b.cents + neutralValue(name), 0, 127) }));
+  (points || []).map((b) => ({ at: b.at, value: clamp(b.cents + neutralValue(name), 0, controlMax(name)) }));
 function mapControls(modulation, transform) {
   if (!modulation) return;
   const result = {};
+  if (modulation.fx) result.fx={...modulation.fx};
   if (modulation.blend) result.blend=true;
   for (const axis of depthNames) {
     if (!modulation[axis]?.length) continue;

@@ -66,7 +66,9 @@ fn decode_sample(data: &[u8], kind: u16, bits: u16) -> Result<f32> {
     }
     Ok(x.clamp(-8., 8.))
 }
-pub fn decode(data: &[u8]) -> Result<Vec<f32>> {
+/// Read mono samples without resampling. A wavetable's frame boundaries
+/// are sample offsets. Resampling to the playback rate would shift them.
+fn read_mono(data: &[u8], cycles: bool) -> Result<(Vec<f32>, u32)> {
     if data.len() < 44 || data.len() > MAX_BYTES || &data[..4] != b"RIFF" || &data[8..12] != b"WAVE"
     {
         return Err("Нужен WAV до 80 МиБ".into());
@@ -105,7 +107,11 @@ pub fn decode(data: &[u8]) -> Result<Vec<f32>> {
         return Err("Проверьте разрядность, число каналов и частоту WAV (8–192 кГц)".into());
     }
     let len = audio.len() / align;
-    if len < (rate as usize).div_ceil(100) || len > rate as usize * 180 {
+    if cycles {
+        if !(32..=1_048_576).contains(&len) {
+            return Err("Для таблицы Wave нужно от 32 до 1 048 576 отсчётов".into());
+        }
+    } else if len < (rate as usize).div_ceil(100) || len > rate as usize * 180 {
         return Err("Допускается звук от 10 мс до 180 с".into());
     }
     let mut mono = Vec::with_capacity(len);
@@ -116,6 +122,13 @@ pub fn decode(data: &[u8]) -> Result<Vec<f32>> {
         }
         mono.push(v / channels as f32);
     }
+    Ok((mono, rate))
+}
+pub(crate) fn cycles(data: &[u8]) -> Result<Vec<f32>> {
+    Ok(read_mono(data, true)?.0)
+}
+pub fn decode(data: &[u8]) -> Result<Vec<f32>> {
+    let (mono, rate) = read_mono(data, false)?;
     let mut mono = crate::resample::convert(mono, rate, RATE);
     let len = mono.len();
     if len > MAX_FRAMES {

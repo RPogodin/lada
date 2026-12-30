@@ -131,7 +131,12 @@ fn run() -> Result<()> {
         }
         _ => {}
     }
-    let w = Workspace::open(match dir {
+    let open = if cmd == "gui" {
+        Workspace::open_desktop
+    } else {
+        Workspace::open
+    };
+    let w = open(match dir {
         Some(d) => d,
         None => home()?,
     })?;

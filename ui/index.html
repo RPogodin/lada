@@ -40,6 +40,7 @@
     <section id="channel">
       <div class="row"><h3 id="channelName"></h3><button data-icon="wave" id="timbre" title="Изменить звучание инструмента · ⇧T"></button><button data-icon="settings" id="editTrack" title="Настройки дорожки"></button></div>
       <button id="choose" title="Выбрать инструмент · ⇧I"><span id="patchMark"></span><span class="patchText"><b></b><small></small></span><i data-icon="right"></i></button>
+      <div id="sources"><button id="waveOpen">Wave</button><button id="rackOpen">VST3 / AU</button><button id="fxOpen">FX</button></div>
       <div class="ctl"><label for="gain">Громкость</label><input id="gain" type="range" min="0" max="150"><output id="gainO"></output></div>
       <div class="ctl"><label for="pan">Панорама</label><input id="pan" type="range" min="-100" max="100"><output id="panO"></output></div>
     </section>
@@ -103,7 +104,13 @@
         <select id="inkAxis" aria-label="Параметр звука" title="Добавить или сменить параметр. Кривые сохраняются"></select>
         <button id="inkFlat" data-icon="close" title="Закрыть параметр и вернуться к высоте · Esc" hidden></button>
       </div>
+      <div id="inkRadiusBox" class="inkGroup" hidden>
+        <span aria-hidden="true">◯</span>
+        <input type="range" min="6" max="240" value="60" id="inkRadius"><output for="inkRadius">60</output>
+      </div>
+      <button id="inkCameraHome" data-icon="depth" hidden></button>
       <select id="inkScope" aria-label="Область правки звучания" hidden>
+        <option value="area"></option>
         <option value="one">Мазок</option>
         <option value="selected">Выбор</option>
         <option value="slice">Срез</option>
@@ -135,6 +142,7 @@
       <canvas id="roll" tabindex="0" role="application" aria-label="Редактор нот. Стрелки перемещают выделенные ноты, клавиша вопроса открывает справку."></canvas>
       <div id="playLights" aria-hidden="true"></div>
       <div id="playhead"></div>
+      <div id="reliefHead" hidden></div>
       <div id="rendering" hidden>
         <div><span id="jobTitle" role="status"></span><progress id="jobProgress" value="0" max="100" aria-label="Ход экспорта"></progress></div>
         <button id="cancelExport" data-icon="close" title="Остановить экспорт"></button>

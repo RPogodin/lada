@@ -2,6 +2,7 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=native/window.m");
+    println!("cargo:rerun-if-changed=plugin/TrackHost.h");
     println!("cargo:rerun-if-changed=native/language.h");
     println!("cargo:rerun-if-changed=native/midi_output.h");
     println!("cargo:rerun-if-changed=native/midi_input.h");

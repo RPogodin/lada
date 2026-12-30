@@ -27,6 +27,16 @@ scripts/package-source.sh
 
 В `dist/` появятся `Lada.app`, `Lada-macOS.zip`, `Lada-source.zip`, `Lada-guide.html`, `lada.mcp.json` и `lada-review.mcp.json`. В файлах настроек записан абсолютный путь к локальной сборке. Скрипт упаковки вызывает `lipo` и `codesign` с локальной подписью ad hoc, затем проверяет подпись. Готовая иконка находится в `native/Lada.icns`. Для её пересоздания из `native/icon.m` запустите `REBUILD_ICON=1 scripts/package-mac.sh`.
 
+### Поддержка VST3 и Audio Unit на дорожках
+
+Перед сборкой укажите полный путь к [VST3 SDK](../../plugin/BUILD.md) в `VST3_SDK` и добавьте CMake в PATH. Скрипт упаковки соберёт и подпишет Universal-библиотеку `LadaTracks.dylib` в папке Frameworks. В исполняемом файле Cargo и в сборке без SDK доступны Wave и FX. Для подключения внешних инструментов используйте полную сборку приложения.
+
+```sh
+python3 scripts/qa-track-mac.py dist/Lada.app dls --lang ru
+```
+
+Эта дополнительная проверка откроет Apple DLS во временном проекте, сохранит состояние плагина и проверит стерео WAV 24 бит. Для проверки установленного и активированного Omnisphere вместо `dls` используйте `vst` или `au`.
+
 ## Сборка выпуска из коммита
 
 Скрипт собирает **Git HEAD** в отдельной временной папке. Незакоммиченные правки остаются за пределами сборки. Подготовьте [VST3 SDK](../../plugin/BUILD.md) и акустический банк. Перед выпуском задайте версию пакета в `Cargo.toml`, обновите `Cargo.lock`, увеличьте номер сборки в `native/Info.plist` и добавьте датированную запись в [CHANGELOG.md](../../CHANGELOG.md). Сохраните изменения в Git. Приложение и плагин получат версию из Cargo.

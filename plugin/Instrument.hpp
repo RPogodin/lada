@@ -49,7 +49,7 @@ struct Hosted {
     std::array<int64_t,5> links{-2,-2,-2,-2,-2};
     virtual NSArray *targets() const { return @[]; }
     uint32_t returnMask() const {
-        uint32_t mask = 0;
+        uint32_t mask = 1u << 5; // Pan always follows the audio return.
         for (size_t i = 0; i < links.size(); ++i)
             if (links[i] == -2)
                 mask |= 1u << i;

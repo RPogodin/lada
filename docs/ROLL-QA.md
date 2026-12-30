@@ -2,6 +2,16 @@
 
 The test system was an Intel Mac running macOS 26.2. The Universal bundle also contains an arm64 slice. These measurements describe the specific host, plug-ins and sounds tested. Patch modulation and the receiver’s bend implementation can change the results.
 
+## Dedicated instruments in 1.11
+
+With the shared destination set to MIDI, the native test host assigned one instrument to a 24 EDO track. The four runs used **Lada Wave**, **Apple DLS**, **Omnisphere VST3** and **Omnisphere Audio Unit**. Each run checked note, track and master inserts, a pan curve, a non-silent stereo render and state recall in a second instance. The dedicated parts sent no duplicate note stream to the shared destination.
+
+In a two-instrument test, Omnisphere VST3 played on the left. Apple DLS entered on the right after 12,000 samples at 48 kHz. The host measured silence on the right before its entry, then activity on both channels. A second instance reproduced the same routing from saved state.
+
+The standalone checks used the installed DLS, VST3 and AU instruments in isolated workspaces. They opened the instrument from a track, saved a patch and exported a stereo 48 kHz, 24-bit WAV. The archives contain no third-party plug-ins or presets.
+
+Use the [host test modes](../plugin/BUILD.md#test-and-package) and [standalone test](BUILD.md#include-per-track-vst3-and-au-hosting) to repeat these cases. The native test host exercises the actual VST3 binary. The FL Studio 20 observations below apply to earlier versions.
+
 ## Continuum Roll in the 1.10 test host
 
 The native VST3 test host loaded Lada Roll with Apple DLS, Omnisphere VST3 and Omnisphere Audio Unit. For each receiver it opened the compact editor, changed a sound curve, rendered audio, saved state and reloaded the instance. The restored state produced a finite, non-silent signal in each case.

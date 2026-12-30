@@ -12,14 +12,21 @@ pub(super) fn resolve<'a>(
 ) -> Result<(Preset, Option<&'a Archive>)> {
     let id = source["id"].as_str().unwrap_or_default();
     let track = || parse::<u32>(&source["track"]);
+    let from = |t: &Track| {
+        if t.external.is_some() {
+            Err("Сохраните звук плагина через VST3 / AU на дорожке".to_owned())
+        } else {
+            Ok(Preset::from_track(t))
+        }
+    };
     match source["kind"].as_str() {
         Some("saved") => Ok((presets::load(w, id)?, None)),
-        Some("track") => Ok((Preset::from_track(project.track(track()?)?), None)),
+        Some("track") => Ok((from(project.track(track()?)?)?, None)),
         Some("file") => {
             let src = archive
                 .filter(|s| s.id == id)
                 .ok_or("Откройте файл заново")?;
-            Ok((Preset::from_track(src.project.track(track()?)?), Some(src)))
+            Ok((from(src.project.track(track()?)?)?, Some(src)))
         }
         _ => Err("Выберите инструмент".into()),
     }
@@ -39,7 +46,7 @@ impl Desktop {
                 100,
             )?;
             list["tracks"]=json!(self.doc.project.tracks.iter().map(|t|
-                 json!({"track":t.id,"name":t.name,"voice":Preset::from_track(t).describe()})).collect::<Vec<_>>());
+                 json!({"track":t.id,"name":t.name,"voice":if let Some(e)=&t.external{json!({"source":"external","name":e.name,"instrument":t.instrument,"base":"VST3 / AU","tone":t.tone,"registers":0,"roots_hz":[]})}else{Preset::from_track(t).describe()}})).collect::<Vec<_>>());
             return Ok(list);
         }
         if method == "presetArchive" {

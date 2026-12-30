@@ -158,6 +158,12 @@ pub struct Track {
     pub id: u32,
     pub name: String,
     pub instrument: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wave: Option<crate::wave::Patch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external: Option<crate::rack::External>,
+    #[serde(default, skip_serializing_if = "crate::effects::Strip::empty")]
+    pub fx: crate::effects::Strip,
     /// Descriptive name of a copied voice. Never a reference to a library.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub patch_name: Option<String>,
@@ -183,6 +189,9 @@ impl Track {
             id,
             name,
             instrument,
+            wave: None,
+            external: None,
+            fx: Default::default(),
             patch_name: None,
             tone: Tone::default(),
             gain: 0.80,
@@ -203,12 +212,16 @@ impl Track {
         self.sample.iter_mut().chain(&mut self.zones)
     }
     pub fn clear_wav(&mut self) {
+        self.wave = None;
+        self.external = None;
         self.patch_name = None;
         self.sample = None;
         self.zones.clear();
     }
     pub fn insert_wav(&mut self, sample: Sample, append: bool) -> Result<()> {
         self.patch_name = None;
+        self.wave = None;
+        self.external = None;
         if !append {
             self.clear_wav();
         }
@@ -269,6 +282,8 @@ pub struct Project {
     /// Sorted pitch classes above tonic. Empty means the full grid.
     pub scale: Vec<i32>,
     pub master: f32,
+    #[serde(default, skip_serializing_if = "crate::effects::Strip::empty")]
+    pub fx: crate::effects::Strip,
     pub space: f32,
     pub echo: f32,
     pub tracks: Vec<Track>,
@@ -297,6 +312,7 @@ impl Project {
             tonic: 0,
             scale: vec![],
             master: 0.82,
+            fx: Default::default(),
             space: 0.22,
             echo: 0.08,
             tracks: vec![Track::new(1, crate::language::label("Мелодия").into(), 1)],
@@ -393,6 +409,7 @@ impl Project {
                 "В проекте должно быть 1–{MAX_TRACKS} дорожки и до {MAX_NOTES} нот"
             ));
         }
+        self.fx.check()?;
         let mut tracks = HashSet::new();
         let mut sample_keys = HashSet::new();
         let mut frames = 0usize;
@@ -405,6 +422,16 @@ impl Project {
             return Err("Неверный счётчик нот".into());
         }
         for t in &self.tracks {
+            t.fx.check()?;
+            if let Some(w) = &t.wave {
+                w.check()?
+            }
+            if let Some(e) = &t.external {
+                e.check()?
+            }
+            if t.wave.is_some() as u8 + t.external.is_some() as u8 + t.sample.is_some() as u8 > 1 {
+                return Err("Выберите один источник звука для дорожки".into());
+            }
             controls += t.automation.validate(self.length())?;
             if controls > crate::automation::PROJECT_LIMIT {
                 return Err("В проекте больше 65 536 точек автоматизации".into());

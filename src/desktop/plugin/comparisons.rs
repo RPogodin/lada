@@ -32,7 +32,9 @@ impl PreviewOutput for Instrument<'_> {
         // Never offer a silent or partial comparison when routing runs out.
         if self.options.routing == engine::Routing::Tracks {
             for (i, t) in p.tracks.iter().enumerate() {
-                if p.audible(t)
+                if t.wave.is_none()
+                    && t.external.is_none()
+                    && p.audible(t)
                     && t.gain > 0.
                     && t.notes.iter().any(|n| n.start < to && n.end() > r.from)
                 {

@@ -7,6 +7,7 @@ pub(super) struct Pass {
     events: Vec<Event>,
     carry: Vec<Event>,
     variant: bool,
+    hosted: Vec<crate::rack::part::Part>,
 }
 
 impl Render {
@@ -32,6 +33,9 @@ impl Render {
         let controls = self.controls.len();
         for e in other.events.iter_mut().chain(&mut other.carry) {
             e.channel += channels;
+            if let Some(effect) = &mut e.effect {
+                *effect += self.effects.len();
+            }
             e.motion.0 += bends;
             e.motion.1 += bends;
             e.controls.0 += controls;
@@ -41,14 +45,19 @@ impl Render {
             lane.span.start += channels;
             lane.span.end += channels;
         }
+        for part in &mut other.hosted {
+            part.channel += channels;
+        }
         self.channels.append(&mut other.channels);
         self.automation.append(&mut other.automation);
         self.ramps.append(&mut other.ramps);
         self.controls.append(&mut other.controls);
+        self.effects.append(&mut other.effects);
         self.alternate = Some(Box::new(Pass {
             events: other.events,
             carry: other.carry,
             variant: false,
+            hosted: other.hosted,
         }));
         Ok(())
     }
@@ -56,6 +65,7 @@ impl Render {
     pub(super) fn next_pass(&mut self) {
         if let Some(ref mut pass) = self.alternate {
             std::mem::swap(&mut self.events, &mut pass.events);
+            std::mem::swap(&mut self.hosted, &mut pass.hosted);
             std::mem::swap(&mut self.carry, &mut pass.carry);
             pass.variant = !pass.variant;
         }

@@ -9,6 +9,7 @@ mod library;
 pub mod plugin;
 mod presets;
 mod preview;
+mod studio;
 use preview::PreviewOutput;
 mod registers;
 mod repeats;
@@ -43,7 +44,9 @@ pub fn html() -> String {
                 "\n",
                 include_str!("../ui/manual.css"),
                 "\n",
-                include_str!("../ui/continuum.css")
+                include_str!("../ui/continuum.css"),
+                "\n",
+                include_str!("../ui/studio.css")
             ),
         )
         .replace(
@@ -58,6 +61,8 @@ pub fn html() -> String {
                 include_str!("../ui/modulation.js"),
                 include_str!("../ui/continuum.js"),
                 include_str!("../ui/ink-model.js"),
+                include_str!("../ui/relief.js"),
+                include_str!("../ui/sculpt.js"),
                 include_str!("../ui/ink-scene.js"),
                 include_str!("../ui/ink-input.js"),
                 include_str!("../ui/piano.js"),
@@ -84,6 +89,10 @@ pub fn html() -> String {
                 include_str!("../ui/mixer.js"),
                 include_str!("../ui/expression.js"),
                 include_str!("../ui/voice.js"),
+                include_str!("../ui/studio.js"),
+                include_str!("../ui/wave.js"),
+                include_str!("../ui/channel-fx.js"),
+                include_str!("../ui/rack.js"),
                 include_str!("../ui/transcribe.js"),
                 include_str!("../ui/arrange.js"),
                 include_str!("../ui/counterline.js"),
@@ -126,6 +135,7 @@ pub struct Desktop {
     player: Player,
     monitor: crate::monitor::Settings,
     cache: Cache,
+    rack_rate: f64,
     modified: Option<(SystemTime, u64)>,
     last_poll: Instant,
     client_check: Option<Instant>,
@@ -174,6 +184,7 @@ impl Desktop {
             player,
             monitor,
             cache: Cache::default(),
+            rack_rate: 48000.,
             modified,
             last_poll: Instant::now(),
             client_check: None,
@@ -192,8 +203,17 @@ impl Desktop {
     }
     fn state(&self) -> Value {
         let d = &self.doc;
+        let mut project = serde_json::to_value(&d.project).expect("score");
+        for (i, t) in d.project.tracks.iter().enumerate() {
+            if let Some(unit) = &t.external {
+                let target = &mut project["tracks"][i]["external"];
+                target.as_object_mut().unwrap().remove("data");
+                target["connected"] = json!(unit.live.is_some());
+                target["stored"] = json!(!unit.data.is_empty());
+            }
+        }
         json!({"revision":d.revision,"can_undo":!d.undo.is_empty(),"can_redo":!d.redo.is_empty(),
-            "by":d.author,"label":d.label,"p":d.project,
+            "by":d.author,"label":d.label,"p":project,
             "supports_variations":crate::five::supports_variations(d.project.grid()),
             "supports_neighbors":crate::five::supports_neighbors(&d.project),
             "octave":crate::keyboard::Octave::new(d.project.grid(),d.project.tonic,&d.project.scale),
@@ -336,7 +356,8 @@ impl Desktop {
         }
         Ok(())
     }
-    fn changed(&mut self, doc: Document) -> Result<Value> {
+    fn changed(&mut self, mut doc: Document) -> Result<Value> {
+        crate::rack::attach(&mut doc.project, &self.doc.project);
         let changed = doc.revision != self.doc.revision;
         self.doc = doc;
         self.modified = None;
@@ -512,6 +533,27 @@ impl Desktop {
                 "binary":std::env::current_exe().ok(),"version":env!("CARGO_PKG_VERSION")}),
             ),
             "ready" => Ok(json!(true)),
+            "rackList" | "rackPlan" | "rackConnect" | "rackResume" | "rackRemove" | "rackStore"
+            | "rackShow" | "rackInfo" | "rackCopy" => self.rack_action(method, a),
+            "waveList" => Ok(
+                json!({"presets":crate::wave::catalog(),"shapes":crate::wave::SHAPES,"init":crate::wave::Patch::default(),"strip":crate::effects::Strip::default()}),
+            ),
+            "eqCurve" => {
+                let fx: crate::effects::Strip = parse(&a["settings"])?;
+                fx.check()?;
+                Ok(json!(fx.response(self.rack_rate as f32)))
+            }
+            "waveFile" => {
+                let data = workspace::read_limit(file(req)?, wav::MAX_BYTES as u64)?;
+                let table = crate::wave::Table::read(&data, parse(&a["cycle"])?)?;
+                Ok(json!({"frames":table.frames(),"data":table}))
+            }
+            "waveShape" => {
+                let patch: crate::wave::Patch = parse(&a["patch"])?;
+                patch.check()?;
+                Ok(json!(patch.waveforms()))
+            }
+            "hearSound" => self.hear_sound(a, out),
             "duplexStart" => {
                 self.duplex
                     .start(w, &mut self.player, a["id"].as_str().unwrap_or_default())
@@ -706,13 +748,21 @@ impl Desktop {
                         return crate::showpiece::score();
                     }
                     Ok(if method == "demo" {
-                        if a["acoustic"] == true {
+                        if a["wave"] == true {
+                            demo::wave()
+                        } else if a["acoustic"] == true {
                             demo::chamber()
                         } else {
                             demo::study()
                         }
                     } else {
-                        Project::blank()
+                        let mut p = Project::blank();
+                        if a["wave"] == true {
+                            let v = crate::wave::preset(1)?;
+                            p.tracks[0].wave = Some(v.patch);
+                            p.tracks[0].patch_name = Some(v.name);
+                        }
+                        p
                     })
                 })?;
                 self.playing = false;
@@ -1214,6 +1264,9 @@ impl Desktop {
                 t.gain = source.gain;
                 t.pan = source.pan;
                 t.tone = source.tone;
+                t.wave = source.wave.clone();
+                t.external = source.external.clone();
+                t.fx = source.fx;
                 t.sample = source.sample.clone();
                 t.zones = source.zones.clone();
                 if let Some(id) = a.get("instrument") {
@@ -1303,9 +1356,13 @@ impl Desktop {
                     if self.job.is_some() {
                         return Err("Уже идёт экспорт. Дождитесь окончания или отмените его".into());
                     }
+                    let mut frozen = self.doc.clone();
+                    if matches!(format, Format::Wav | Format::Stems) {
+                        frozen.project = crate::rack::snapshot(&self.doc.project, true)?;
+                    }
                     let job = crate::bounce::Job::spawn(
                         w,
-                        &self.doc,
+                        &frozen,
                         path,
                         format,
                         region,
@@ -1315,7 +1372,12 @@ impl Desktop {
                     self.job = Some(job);
                     return Ok(json!({"job":state}));
                 }
-                export::write_output(w, &self.doc.project, path, format, region, true)?;
+                let project = if matches!(format, Format::Lada) {
+                    crate::rack::snapshot(&self.doc.project, false)?
+                } else {
+                    self.doc.project.clone()
+                };
+                export::write_output(w, &project, path, format, region, true)?;
                 Ok(json!({"path":path}))
             }
             "cancelExport" => {
