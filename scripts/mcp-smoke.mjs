@@ -550,6 +550,23 @@ try {
     assert.equal(busy.isError, true);
     assert.deepEqual(await call('score', pairBase), answer);
     console.log('MCP repeat · independent copy in a child draft, occupied range rejected');
+    const request = { ...base, selection: { track: 1, ids: [3] }, next_unit: 480 };
+    for (const bad of [{ revision: undefined }, { revision: revision + 1 }, { selection: undefined },
+      { next_unit: 0 }, { tonic: 1 }, { selection: { track: 1, ids: [1] } }]) {
+      assert.equal((await client.callTool({ name: 'tuning', arguments: { ...request, ...bad } })).isError, true);
+    }
+    const { next } = (await call('tuning', request)).five_notes;
+    assert.deepEqual(next.context, [1, 2, 3]);
+    assert.equal(next.at, 720);
+    const color = next.choices.find(c => c.id === 'color');
+    assert.equal(color.cents, 150);
+    const more = await call('edit', { ...base, dry_run: true, edits: color.edits });
+    const melody = await call('score', { revision, draft_id: more.draft_id });
+    assert.deepEqual(melody.notes.map(({ note }) => [note.step, note.start]), [
+      [0, 0], [0, 240], [0, 480], [3, 720],
+    ]);
+    assert.equal((await call('score', base)).matching_notes, 3);
+    console.log('MCP next note · draft pulse and color, stale or incomplete requests rejected');
     assert.deepEqual((await call('score', base)).notes.map(({ note }) => note.step), [0, 0, 0]);
     assert.equal((await call('score', { revision })).matching_notes, 0);
     console.log('MCP neighbor tone · one quarter tone, original draft and score unchanged');

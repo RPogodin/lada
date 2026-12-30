@@ -20,8 +20,12 @@ pub(super) fn choices(doc: &Document, a: &Value, host_bpm: Option<f64>) -> Resul
     let tonic = parse(&a["tonic"])?;
     let mut sets = json!(crate::five::choices(p.grid(), tonic)?);
     if let Some(s) = parse::<Option<crate::five::Selection>>(&a["selection"])? {
-        s.compare_at(p, tonic, &phrase_clock(p, host_bpm)?)?
-            .attach(&mut sets);
+        if let Some(unit) = parse::<Option<u32>>(&a["next_unit"])? {
+            sets["next"] = json!(s.next(p, unit)?);
+        } else {
+            s.compare_at(p, tonic, &phrase_clock(p, host_bpm)?)?
+                .attach(&mut sets);
+        }
         if let Some(bpm) = host_bpm {
             sets["host_bpm"] = json!(bpm);
         }
@@ -44,7 +48,21 @@ pub(super) fn phrase_preview(
         return Err("Дорожка не звучит в миксе. Включите её или выберите соло".into());
     }
     let after: Option<u32> = parse(&a["after"])?;
-    let other = if let Some(at) = after {
+    let next_unit: Option<u32> = parse(&a["next_unit"])?;
+    let other = if let Some(unit) = next_unit {
+        if after.is_some() || a["alternate"] == true {
+            return Err("Проверьте выделение".into());
+        }
+        let next = selection.next(p, unit)?;
+        let option = next
+            .choices
+            .into_iter()
+            .find(|c| c.id == id)
+            .ok_or("Этот вариант недоступен для выбранных нот")?;
+        selection.ids = next.context;
+        selection.ids.push(p.next_note);
+        crate::edit::edited(p, parse(&json!(option.edits))?)?
+    } else if let Some(at) = after {
         let answer = crate::five::Repeat {
             track: selection.track,
             ids: selection.ids.clone(),

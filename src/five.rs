@@ -7,6 +7,7 @@ mod approach;
 mod bass;
 mod focus;
 mod neighbor;
+mod next;
 mod phrase;
 mod repeat;
 pub(crate) use neighbor::supports_neighbors;

@@ -3288,6 +3288,9 @@ async function run() {
     }
     await require('./qa-five.cjs')(page);
     await require('./qa-variations.cjs')(page);
+    expectedError = 'fiveNotes · После выделения уже есть нота. Выберите конец фразы';
+    await require('./qa-next.cjs')(page);
+    assert.equal(expectedError, null);
     await require('./qa-chords.cjs')(page);
     await require('./qa-answers.cjs')(page);
     await require('./qa-pitch.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);

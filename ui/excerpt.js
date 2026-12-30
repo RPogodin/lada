@@ -6,6 +6,8 @@ function showPick(state) {
   const same = (pickPlayback?.key ?? null) === (state?.key ?? null);
   if (same && pickPlayback?.variant === state?.variant) return;
   const stop = $('#varStop');
+  const next = $('#nextStop');
+  if (next) next.disabled = !state || state.key !== next.dataset.key;
   if (stop) {
     stop.disabled = !state || state.key !== stop.dataset.key;
     const ab = !stop.disabled && typeof state.variant === 'boolean';

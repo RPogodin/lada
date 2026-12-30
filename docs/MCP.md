@@ -101,6 +101,14 @@ Use `repeat` to copy only the selected IDs to a free span on their track. For ex
 - Use `original`, a returned `variations[].id`, or `approach` or `neighbor` when offered. Pass the same `tonic`, `bass_track` and `focus_id` used for the comparison. Omit `host_bpm` to use the project tempo map. Lada Roll supplies its audition tempo here.
 - The selected notes keep their relative timing and expression, including pitch curves. The variation is calculated at the source. Preview both statements in the mix to check the destination harmony. An unavailable choice or an overlap rejects the transaction.
 
+### Offer one more note
+
+Call `tuning` with `{"revision":7,"selection":{"track":1,"ids":[3]},"next_unit":240}`, using current IDs and revision. Add `draft_id` for an unsaved take. The grid is in ticks from 1 to 3840. Use the project's tuning, tonic and reference. Pass only `track` and `ids` in the selection.
+
+Read `five_notes.next`. The last selected note is `anchor`. The `context` array lists the lead-in IDs. The new note begins at `at` and lasts `duration` ticks. Each item in `choices` has an `id` (`up`, `down`, `color` or `home`), a row `step`, signed `cents` from the last release, `hz` and ready-to-apply `edits`. Search by ID because the order and available choices vary.
+
+To compare endings, pass each choice's complete `edits` to `edit` with `dry_run:true` on the same parent. A settings edit may extend the score. Compare the two child drafts in `preview` and check for a single addition in `piano_roll` against the parent. Offer the two drafts for review with `propose`. A stale revision or an occupied destination requires a fresh selection.
+
 ## Compare two versions
 
 Pass `compare_to: "score"` to hear the current score first, or pass a draft ID from this session and revision. This is A. B is the usual preview target, such as a new draft, edits on top of a draft, or a proposed take. The [worked example](#worked-example) uses the current score and one temporary edit. The same `compare_to` in `piano_roll` shows changes relative to A, including when both drafts contain tracks absent from the saved score.

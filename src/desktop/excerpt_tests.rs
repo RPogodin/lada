@@ -278,6 +278,72 @@ fn check_frames(mixer: &mut realtime::Mixer, reference: &mut Render, blocks: usi
 }
 
 #[test]
+fn hear_the_next_note_beyond_the_saved_loop_without_changing_the_score() {
+    let dir = std::env::temp_dir().join(crate::workspace::unique());
+    let (player, mut mixer) = realtime::pair();
+    let mut gui = Desktop::new(Workspace::open(dir.clone()).unwrap(), player).unwrap();
+    let rev = gui.doc.revision;
+    let p = crate::edit::edited(
+        &Project::blank(),
+        parse(&json!([
+            {"op":"settings","bars":1,"bpm":120.,"edo":24,"reference_hz":432.},
+            {"op":"phrase","track":1,"at":2400,"unit":480,"steps":[0,0,0],"gate":0.875},
+            {"op":"add_track","name":"Bass","instrument":2},
+            {"op":"write","track":2,"notes":[{"start":1560,"duration":2280,"step":-48}]}
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    gui.doc.project = p.clone();
+    gui.seek = 881;
+    let mut args =
+        json!({"revision":rev,"selection":{"track":1,"ids":[3]},"tonic":0,"next_unit":960});
+    let reply = gui
+        .command(&json!({"method":"fiveNotes","args":args}))
+        .unwrap();
+    let next = &reply["next"];
+    assert_eq!(next["context"], json!([1, 2, 3]));
+    assert_eq!(next["at"], 3840);
+    let color = next["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "color")
+        .unwrap();
+    assert_eq!(color["step"], 3);
+    args["choice"] = "color".into();
+    args["mix"] = true.into();
+    let pass = gui
+        .command(&json!({"method":"fivePlay","args":args}))
+        .unwrap()["audition"]
+        .clone();
+    assert_eq!(pass["from"], 1440);
+    assert_eq!(pass["to"], 5220);
+    assert_eq!(pass["notes"], 4);
+    let mut expected = crate::edit::edited(&p, parse(&color["edits"]).unwrap()).unwrap();
+    expected.loop_on = false;
+    assert_eq!(expected.bars, 2);
+    let mut reference = Render::new(
+        &expected,
+        Region {
+            from: 1440,
+            to: Some(5220),
+            ..Default::default()
+        },
+        &mut Cache::default(),
+        &|_| unreachable!(),
+    )
+    .unwrap();
+    check_frames(&mut mixer, &mut reference, 365);
+    gui.command(&json!({"method":"finishExcerpt","args":{"key":pass["key"]}}))
+        .unwrap();
+    assert_eq!(gui.seek, 881);
+    assert_eq!(gui.doc.project, p);
+    assert_eq!(gui.doc.revision, rev);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn hear_original_then_answer_in_the_mix_beyond_the_end_of_the_saved_project() {
     let dir = std::env::temp_dir().join(crate::workspace::unique());
     let (player, mut mixer) = realtime::pair();

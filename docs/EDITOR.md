@@ -77,6 +77,18 @@ Try a call and response in 24 EDO. Set the grid to **1/16**, draw three eighth n
 
 The destination on this track must be clear, including rests between notes. If it is occupied, the message identifies the first overlap. Other tracks keep playing. If the answer extends the project, Lada adds whole bars and extends a loop ending at the old project boundary.
 
+## Hear the next note
+
+Select the last note of a phrase and press **⌥N**. Or choose **Next note** from the note editing menu. Try three evenly spaced A4s in 24 EDO with the full grid. Compare **Up** with **Color**. With no backing, one rises 200 cents and the other 150. The rhythm stays the same.
+
+![Four endings on the same timeline. Color adds a pitch between semitones with the interval measured from the preceding bend.](figures/next-note.png)
+
+1. Press the number beside an option to hear the lead-in and one possible ending. **0** stops playback. Turn on **In mix** to include the backing. **Esc** leaves the score untouched.
+2. Watch the green note. **Up** and **Down** move away from the last pitch. **Color** explores a pitch between semitones relative to the tonic. **Home** lands on the tonic. The list skips duplicates and respects your scale. A bend at the end of the phrase affects the distance shown in cents.
+3. Choose **Insert** to keep one note. It becomes selected, ready for **⌥N** again. Undo once to remove it and any extra bars.
+
+Lada listens back over up to four notes. Select several notes to limit the lead-in. Three regular attacks set the spacing when the new note fits. Otherwise Lada rounds the last note's duration up to the grid. The new note inherits its length and velocity. Leave room on this track. A note in the way blocks insertion.
+
 ## Choose a tuning
 
 An EDO divides the octave into equal steps. Click the tuning name in the toolbar. Choose one of 24 preset buttons, type an integer from 2 to 600 or select one of five unequal tunings.

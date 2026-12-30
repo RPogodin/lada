@@ -799,6 +799,7 @@ function editItems() {
   const empty = !selected.size;
   return [
     ['note', uiText('Параметры нот'), '', notePanel, empty],
+    ['plus', uiText('Следующая нота'), '⌥N', nextNotePanel, empty],
     ['play', uiText('Слушать фразу'), uiText('⇧Пробел'), playChoices, !current().notes.length],
     ['steps', uiText('Сдвиг нот'), '⌥S', shiftPanel, !current().notes.length],
     ['keys', uiText('Набрать фразу'), '⌥I', typingPanel],

@@ -103,6 +103,7 @@ function commandActions() {
     ['fold', uiText('Свернуть или развернуть сетку'), 'F', toggleFold, false, uiText('fold скрыть ступени')],
   ];
   const aliases = new Map([
+    [nextNotePanel, uiText('продолжить мелодию окончание фразы подсказка next note continue melody')],
     [
       shiftPanel,
       uiText('сдвиг поднять понизить перенести изменить высоту время тики шаги ступени лада транспозиция на интервал дробь центы relative shift nudge transpose'),
@@ -146,6 +147,7 @@ function commandActions() {
     uiText('поток live duplex sound возврат подключить клиент'),
   ]);
   const edits = new Set([
+    nextNotePanel,
     shiftPanel,
     playChoices,
     repeatPanel,

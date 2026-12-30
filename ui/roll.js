@@ -1594,6 +1594,11 @@ function keyDown(e) {
     } else nudgeNotes(vert, dir, e.shiftKey, e.altKey);
     return;
   }
+  if (code === 'KeyN' && e.altKey) {
+    e.preventDefault();
+    if (!e.repeat) nextNotePanel();
+    return;
+  }
   if (code === 'KeyR' && e.altKey) {
     e.preventDefault();
     if (!e.repeat) repeatPanel();

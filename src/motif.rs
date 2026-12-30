@@ -70,7 +70,7 @@ struct Line {
 fn cents(p: &Project, n: &Note, tick: u32) -> f64 {
     p.cents(n.step) + n.fine + n.bend_at_tick(tick)
 }
-fn allowed(p: &Project, step: i32) -> bool {
+pub(crate) fn allowed(p: &Project, step: i32) -> bool {
     p.scale.is_empty()
         || p.scale
             .binary_search(&(step - p.tonic).rem_euclid(p.edo))
@@ -173,7 +173,7 @@ struct Pitch {
     cost: f64,
 }
 
-fn backing_cost(x: f64, others: &[f64]) -> f64 {
+pub(crate) fn backing_cost(x: f64, others: &[f64]) -> f64 {
     if others.is_empty() {
         return 0.;
     }

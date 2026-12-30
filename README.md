@@ -38,6 +38,7 @@ For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN /
 - **Shape the performance.** Draw notes and glides, edit pitch, pressure and brightness, or record from a MIDI keyboard. Layer up to 32 melodic tracks.
 - **Hear the difference.** Compare a phrase in two tunings, run a blind listening test or tune a chord against a reference note.
 - **Write a response.** Select three repeated notes in 24 EDO and [insert a variation after them](docs/EDITOR.md#keep-the-original-and-insert-an-answer). Listen for a quarter-tone lift on the fifth attack.
+- **Find the next note.** Press **⌥N** after selecting the last note. [Try each ending](docs/EDITOR.md#hear-the-next-note) over the same backing, then keep one or leave the score untouched.
 - **Choose a timbre.** Explore 1,000 synthesized patches and [24 recorded acoustic sounds](docs/ACOUSTIC.md). Turn your own WAV recordings into multisampled instruments.
 - **Finish in your DAW.** Export 24-bit WAV, aligned stems, MIDI, MPE or [tuned MIDI with TUN and Scala maps](docs/EDITOR.md#transfer-a-melody-to-a-synth). Save a portable `.lada` project to keep the notes and imported samples together.
 

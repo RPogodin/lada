@@ -4,6 +4,12 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+### Added
+
+- **Next note** in Lada and Lada Roll plays the end of a phrase with up to four continuations from your scale. Select a note and press **⌥N**. Try the numbered choices in solo or in the mix, press **0** to stop and **Enter** to insert. **Esc** leaves the score untouched.
+- The new note follows a steady pulse and keeps the previous note’s length and velocity. Each interval starts at the end of the last pitch bend. One undo removes the note and any extra bars.
+- MCP clients can pass `selection`, `revision` and `next_unit` in ticks to `tuning`. Each entry in `five_notes.next.choices` includes the signed interval, frequency and edits to try in a draft.
+
 ## [1.8.0] - 2026-12-30
 
 ### Added

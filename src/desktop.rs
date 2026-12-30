@@ -58,6 +58,7 @@ pub fn html() -> String {
                 include_str!("../ui/five-take.js"),
                 include_str!("../ui/five.js"),
                 include_str!("../ui/variations.js"),
+                include_str!("../ui/next.js"),
                 include_str!("../ui/typing.js"),
                 include_str!("../ui/contour.js"),
                 include_str!("../ui/panels.js"),

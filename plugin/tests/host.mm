@@ -202,7 +202,8 @@ struct Instance {
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
         const bool answer = [label isEqual:@"answer-24"];
-        const bool neighbor = answer || [label isEqual:@"neighbor-24"];
+        const bool nextNote = [label isEqual:@"next-24"];
+        const bool neighbor = answer || nextNote || [label isEqual:@"neighbor-24"];
         const bool chord = [label isEqual:@"move-chord"];
         const bool stepDemo = [label isEqual:@"step-24"] || [label isEqual:@"step-pelog"];
         const bool fiveKey = [label isEqual:@"five-key"];
@@ -279,7 +280,8 @@ struct Instance {
                         check(ch >= 0 && ch < 16, "tuning demo channel");
                         const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
                         const double distance = [label isEqual:@"step-pelog"] ? 141. * 12. / 1227. : .5;
-                        const double expected = 69. + (notes == (answer ? 4 : 1) ? distance : 0.);
+                        const double expected = nextNote ? (notes == 3 ? 70.5 : 69.)
+                                                        : 69. + (notes == (answer ? 4 : 1) ? distance : 0.);
                         const int onset = (neighbor ? 12000 : 21600) * notes;
                         printf("%s %d, pitch %.6f, expected %.6f\n", label.UTF8String, notes, pitch, expected);
                         check(std::abs(pitch - expected) < .001 && i + e.sampleOffset == onset,
@@ -637,6 +639,19 @@ static void test(NSString *which) {
             check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
                                 "return current().notes.filter(n=>n.start>=3840).map(n=>n.step).join()==='0,0,0';")
                     boolValue], "cancel leaves just the three original notes");
+            check([js(duet.web,
+                      @"select(current().notes.filter(n=>n.start>=3840).map(n=>n.id));"
+                       "await nextNotePanel();$('#nextMix').checked=false;"
+                       "const el=$('[data-next=color]');if(!el)return false;"
+                       "el.click();await rpc('vstInfo');"
+                       "if(!$('#dialogError').hidden)throw Error($('#dialogError').textContent);"
+                       "return el.innerText.includes('+150') && !$('#form [type=submit]').disabled"
+                       "&& $('#dialogError').hidden;") boolValue],
+                  "hear the same three notes with a 150-cent continuation");
+            duet.play(@"next-24", true, false, true, 4);
+            check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
+                                 "return current().notes.filter(n=>n.start>=3840).length===3;")
+                    boolValue], "the suggested note was never written");
             check([js(duet.web,
                       @"vstStatus=await rpc('vstOptions',{...vstStatus.options,routing:'voices',channels:3});"
                        "await writeNotes([0,7,14,4].map((step,i)=>({step,start:i<3?5760:6720,"

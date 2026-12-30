@@ -43,7 +43,8 @@ params!(Tune{
     edo:Option<i32>,temperament:Option<crate::temperament::Temperament>,
     reference_hz:Option<f64>,keyboard:Option<crate::keyboard::Layout>,
     scl:Option<String>,piano:Option<bool>,five_notes:Option<bool>,tonic:Option<i32>,octave:Option<bool>,
-    pattern:Option<pattern::Pattern>,selection:Option<crate::five::Selection>,revision:Option<u64>,draft_id:Option<String>
+    pattern:Option<pattern::Pattern>,selection:Option<crate::five::Selection>,next_unit:Option<u32>,
+    revision:Option<u64>,draft_id:Option<String>
 });
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -227,7 +228,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament (preset.cents), default current. five_notes:true for scales above tonic 0..edo-1. With revision, optional draft_id: pattern.keys 'Z X,V:2 . N@90' (ZXCVBN) → five_notes.choices[].edits, selection → variations, approach, neighbor (3 repeats), bass.covered, focus. Try via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI (72=tonic), piano:true adds spelling. scl: Scala text → scala.fit.",
+        "2–600 EDO or temperament (preset.cents), default current. five_notes:true for scales above tonic 0..edo-1. With revision, optional draft_id: pattern.keys 'Z X,V:2 . N@90' (ZXCVBN) → five_notes.choices[].edits, selection → variations, approach, neighbor (3 repeats), bass.covered, focus. Use selection + next_unit (grid ticks) for five_notes.next.choices[].edits instead. Try via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI (72=tonic), piano:true adds spelling. scl: Scala text → scala.fit.",
         true,
         false
     );
@@ -576,6 +577,14 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
             if !(0..edo).contains(&tonic) {
                 return Err("Проверьте лад и тонику".into());
             }
+            if t.next_unit.is_some() {
+                if t.selection.is_none() || t.revision.is_none() {
+                    return Err("Передайте revision и selection вместе с next_unit".into());
+                }
+                if tonic != p.tonic {
+                    return Err("Для продолжения используйте тонику проекта".into());
+                }
+            }
             if t.five_notes.unwrap_or(false) || t.selection.is_some() || t.pattern.is_some() {
                 let set = crate::five::choices(grid, tonic)?;
                 table["five_notes"] = json!(set);
@@ -594,9 +603,13 @@ fn call(w: &Workspace, name: &str, mut a: Value, cancelled: &dyn Fn() -> bool) -
                     pattern.attach(&p, &set, &mut table["five_notes"])?;
                 }
                 if let Some(selection) = t.selection {
-                    selection
-                        .compare(&p, tonic)?
-                        .attach(&mut table["five_notes"]);
+                    if let Some(unit) = t.next_unit {
+                        table["five_notes"]["next"] = json!(selection.next(&p, unit)?);
+                    } else {
+                        selection
+                            .compare(&p, tonic)?
+                            .attach(&mut table["five_notes"]);
+                    }
                 }
             }
             if t.piano.unwrap_or(false) {

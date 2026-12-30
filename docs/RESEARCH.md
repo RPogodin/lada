@@ -45,6 +45,12 @@ The [neighbour tone](https://milnepublishing.geneseo.edu/fundamentals-function-f
 
 **Insert after** keeps the original rhythm and lets you hear the variation where it will actually play. Compare it in isolation, then switch on **In mix**. Listen for what changes when the bass moves during the answer. The choice to keep the notes and the accompaniment separate is an editing decision.
 
+## Which pitch might follow?
+
+[Schellenberg and colleagues (2002)](https://www.brainmusic.org/EducationalActivitiesFolder/Schellenberg_melody2002.pdf) found that listeners often expected a pitch near the previous one. Older participants also anticipated a change of direction after large leaps. [Pearce and Wiggins (2006)](https://www.marcus-pearce.com/assets/papers/PearceWigginsMP06.pdf) explored how learned patterns and musical context can explain such expectations. Neither study establishes a universal ranking of endings in different tunings.
+
+**Next note** offers contrasting continuations. After a leap of at least 500 cents it tries the opposite direction first. The search stays within the selected scale and favours nearby pitches, familiar degrees and intervals that fit the notes sounding on other tracks. **Color** looks for a degree at least 20 cents from the closest semitone relative to the tonic. These thresholds are editing defaults chosen for Lada. Listen to the alternatives over the same backing to decide whether to confirm or break the pattern.
+
 ## Why play the scale before drawing?
 
 In [a recognition study with pianists](https://pubmed.ncbi.nlm.nih.gov/27027544/), participants learned melodies by playing or listening and later heard them with or without a changed pitch. Their responses to a pitch change depended on how they learned the melody. The experiment concerned familiar tonal expectations. It did not test a microtonal keyboard.

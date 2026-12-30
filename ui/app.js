@@ -267,6 +267,7 @@ window.ladaMenu = (name) => {
     scale: scalePanel,
     fiveNotes: fivePanel,
     variations: () => variationPanel(),
+    nextNote: nextNotePanel,
     instruments: instrumentPanel,
     presets: presetPanel,
     timbre: timbrePanel,
