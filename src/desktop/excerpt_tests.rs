@@ -207,22 +207,7 @@ fn check_phrase_preview(choice: &str) {
         &|_| unreachable!(),
     )
     .unwrap();
-    let mut pos = 0;
-    let mut maximum = 0f32;
-    for _ in 0..280 {
-        let mut out = [0f32; 512];
-        mixer.fill(&mut out);
-        for frame in out.as_chunks::<2>().0 {
-            let expected = reference.frame();
-            let gain = 1. - 240_usize.saturating_sub(pos) as f32 / 240.;
-            for c in 0..2 {
-                maximum = maximum.max(frame[c].abs());
-                assert!((frame[c] - (expected[c] * gain).clamp(-0.99, 0.99)).abs() < 1e-7);
-            }
-            pos += 1;
-        }
-    }
-    assert!(maximum > 0.02);
+    check_frames(&mut mixer, &mut reference, 280);
     let solo = gui.command(&request("original", false)).unwrap();
     assert_eq!(solo["audition"]["from"], PPQ * 2);
     assert_eq!(solo["audition"]["to"], PPQ * 3);
@@ -270,5 +255,87 @@ fn check_phrase_preview(choice: &str) {
     assert_eq!(gui.doc.project, p);
     assert_eq!(gui.doc.revision, rev);
     assert_eq!(gui.workspace.read().unwrap().revision, rev);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn check_frames(mixer: &mut realtime::Mixer, reference: &mut Render, blocks: usize) {
+    let mut pos = 0;
+    let mut maximum = 0f32;
+    for _ in 0..blocks {
+        let mut out = [0f32; 512];
+        mixer.fill(&mut out);
+        for frame in out.as_chunks::<2>().0 {
+            let expected = reference.frame();
+            let gain = 1. - 240_usize.saturating_sub(pos) as f32 / 240.;
+            for c in 0..2 {
+                maximum = maximum.max(frame[c].abs());
+                assert!((frame[c] - (expected[c] * gain).clamp(-0.99, 0.99)).abs() < 1e-7);
+            }
+            pos += 1;
+        }
+    }
+    assert!(maximum > 0.02);
+}
+
+#[test]
+fn hear_original_then_answer_in_the_mix_beyond_the_end_of_the_saved_project() {
+    let dir = std::env::temp_dir().join(crate::workspace::unique());
+    let (player, mut mixer) = realtime::pair();
+    let mut gui = Desktop::new(Workspace::open(dir.clone()).unwrap(), player).unwrap();
+    let rev = gui.doc.revision;
+    let p = crate::edit::edited(
+        &Project::blank(),
+        parse(&json!([
+            {"op":"settings","bars":1,"bpm":120.,"edo":24},
+            {"op":"phrase","track":1,"at":2160,"unit":480,"steps":[0,0,0],"gate":0.875},
+            {"op":"add_track","name":"Bass","instrument":2},
+            {"op":"write","track":2,"notes":[{"start":2160,"duration":1680,"step":-48}]}
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(p.length(), 3840);
+    gui.doc.project = p.clone();
+    gui.seek = 881;
+    let request = json!({"method":"fivePlay","args":{
+        "revision":rev,"selection":{"track":1,"ids":[1,2,3]},"choice":"neighbor",
+        "tonic":0,"after":3600,"mix":true,"repeat":true,"alternate":true
+    }});
+    let pass = gui.command(&request).unwrap()["audition"].clone();
+    assert_eq!(pass["from"], 2160);
+    assert_eq!(pass["to"], 5040);
+    assert_eq!(pass["notes"], 6);
+    assert!(pass.get("variant").is_none());
+    let mut expected = p.clone();
+    expected.bars = 2;
+    expected.loop_start = 2160;
+    expected.loop_end = 5040;
+    for i in 0..3 {
+        let mut n = expected.tracks[0].notes[i].clone();
+        n.id = expected.fresh_id().unwrap();
+        n.start += 1440;
+        n.step = i32::from(i == 1);
+        expected.tracks[0].notes.push(n);
+    }
+    expected.validate().unwrap();
+    let mut reference = Render::new(
+        &expected,
+        Region {
+            from: 2160,
+            to: Some(5040),
+            looping: true,
+            track: None,
+        },
+        &mut Cache::default(),
+        &|_| unreachable!(),
+    )
+    .unwrap();
+    // Two full 72,000-frame pairs plus the start of the third.
+    check_frames(&mut mixer, &mut reference, 580);
+    gui.command(&json!({"method":"finishExcerpt","args":{"key":pass["key"]}}))
+        .unwrap();
+    assert_eq!(gui.seek, 881);
+    assert_eq!(gui.doc.project, p);
+    assert_eq!(gui.doc.revision, rev);
     std::fs::remove_dir_all(dir).unwrap();
 }

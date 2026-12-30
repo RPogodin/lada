@@ -201,7 +201,8 @@ struct Instance {
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
-        const bool neighbor = [label isEqual:@"neighbor-24"];
+        const bool answer = [label isEqual:@"answer-24"];
+        const bool neighbor = answer || [label isEqual:@"neighbor-24"];
         const bool chord = [label isEqual:@"move-chord"];
         const bool stepDemo = [label isEqual:@"step-24"] || [label isEqual:@"step-pelog"];
         const bool fiveKey = [label isEqual:@"five-key"];
@@ -278,7 +279,7 @@ struct Instance {
                         check(ch >= 0 && ch < 16, "tuning demo channel");
                         const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
                         const double distance = [label isEqual:@"step-pelog"] ? 141. * 12. / 1227. : .5;
-                        const double expected = 69. + (notes == 1 ? distance : 0.);
+                        const double expected = 69. + (notes == (answer ? 4 : 1) ? distance : 0.);
                         const int onset = (neighbor ? 12000 : 21600) * notes;
                         printf("%s %d, pitch %.6f, expected %.6f\n", label.UTF8String, notes, pitch, expected);
                         check(std::abs(pitch - expected) < .001 && i + e.sampleOffset == onset,
@@ -628,9 +629,14 @@ static void test(NSString *which) {
                        "return el.innerText.includes('+50') && $('#dialogError').hidden;") boolValue],
                   "audition the middle of three repeated notes through the MIDI output");
             duet.play(@"neighbor-24", true, false, true, 3);
+            check([js(duet.web, @"$('#varAfter').click();await rpc('vstInfo');"
+                                "return !$('#form [type=submit]').disabled && $('#dialogError').hidden"
+                                "&& current().notes.filter(n=>n.start>=3840).length===3;") boolValue],
+                  "listen to both statements before adding a variation");
+            duet.play(@"answer-24", true, false, true, 6);
             check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
-                                "return current().notes.filter(n=>n.start>=3840).every(n=>n.step===0);") boolValue],
-                  "neighbor preview leaves the repeated notes unchanged");
+                                "return current().notes.filter(n=>n.start>=3840).map(n=>n.step).join()==='0,0,0';")
+                    boolValue], "cancel leaves just the three original notes");
             check([js(duet.web,
                       @"vstStatus=await rpc('vstOptions',{...vstStatus.options,routing:'voices',channels:3});"
                        "await writeNotes([0,7,14,4].map((step,i)=>({step,start:i<3?5760:6720,"

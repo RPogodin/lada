@@ -39,6 +39,12 @@ The [neighbour tone](https://milnepublishing.geneseo.edu/fundamentals-function-f
 
 **Neighbor tone** is a listening experiment. Select three consecutive repeats. Only the middle attack moves. Lada aims for 50 cents on the current grid and rejects moves over 100 cents. It tries the upper pitch first, then the lower one if the upper move is unavailable. Following a bass limits the move to the upper side. The return lasts at least as long as the excursion. Within a longer run, the default favours a shorter middle note, then a softer one. The 60 ms minimum note, 100 ms maximum gap and movement limits are editing choices. Use **Loop** and **A/B** to judge the result on your patch.
 
+## Why hear the answer in its new position?
+
+[Taher, Hasegawa and McAdams (2018)](https://www.mcgill.ca/mpcl/files/mpcl/taher_2018_muspercept.pdf) studied how musicians recognized motivic variations in different contexts. Recognition depended in part on contrasts and the predictability of the surrounding material. Their experiments used one work and did not test microtonal production or listener preference.
+
+**Insert after** keeps the original rhythm and lets you hear the variation where it will actually play. Compare it in isolation, then switch on **In mix**. Listen for what changes when the bass moves during the answer. The choice to keep the notes and the accompaniment separate is an editing decision.
+
 ## Why play the scale before drawing?
 
 In [a recognition study with pianists](https://pubmed.ncbi.nlm.nih.gov/27027544/), participants learned melodies by playing or listening and later heard them with or without a changed pitch. Their responses to a pitch change depended on how they learned the melody. The experiment concerned familiar tonal expectations. It did not test a microtonal keyboard.

@@ -93,6 +93,14 @@ Check `five_notes.approach` separately. It can be present even when no shift fit
 2. Set `compare_to` to the parent draft ID and `draft_id` to the child ID in `preview`. Omit `track` to include the bass. Use the same pair for `piano_roll` and send the child to `propose`.
 3. If the revision has changed, fetch the selection again and recalculate. No part of `tuning` changes the score or the editor's active grid.
 
+### Insert an answer after the selection
+
+Use `repeat` to copy only the selected IDs to a free span on their track. For example, after checking three repeated pitches at ticks 0, 240 and 480, pass `{"op":"repeat","track":1,"ids":[1,2,3],"at":960,"choice":"neighbor"}` in `edit.edits` with the same `revision`, optional `draft_id` and `dry_run:true`. Inspect the child draft with `piano_roll`. Expect three additions and zero modifications.
+
+- `at` sets the first attack in absolute ticks. The full span through the last release must be clear. Whole bars are added when needed.
+- Use `original`, a returned `variations[].id`, or `approach` or `neighbor` when offered. Pass the same `tonic`, `bass_track` and `focus_id` used for the comparison. Omit `host_bpm` to use the project tempo map. Lada Roll supplies its audition tempo here.
+- The selected notes keep their relative timing and expression, including pitch curves. The variation is calculated at the source. Preview both statements in the mix to check the destination harmony. An unavailable choice or an overlap rejects the transaction.
+
 ## Compare two versions
 
 Pass `compare_to: "score"` to hear the current score first, or pass a draft ID from this session and revision. This is A. B is the usual preview target, such as a new draft, edits on top of a draft, or a proposed take. The [worked example](#worked-example) uses the current score and one temporary edit. The same `compare_to` in `piano_roll` shows changes relative to A, including when both drafts contain tracks absent from the saved score.

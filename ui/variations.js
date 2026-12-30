@@ -10,7 +10,7 @@ function canVary(notes = selNotes()) {
 }
 
 // The root in this panel is a listening reference. Applying a variation
-// changes only selected pitches or a bend, leaving the scale and root alone.
+// or adding a second statement leaves the scale and root alone.
 function variationPanel(root = p.tonic) {
   if (armed) return toast(uiText('Сначала завершите запись'));
   if (!selected.size) return toast(uiText('Выделите ноты мелодии'));
@@ -21,6 +21,8 @@ function variationPanel(root = p.tonic) {
   const notes = selNotes();
   const first = notes.reduce((a, n) => Math.min(a, n.start), Infinity);
   const last = notes.reduce((b, n) => Math.max(b, n.start + n.duration), 0);
+  const distance = snap(last - first, 'ceil');
+  const at = first + distance;
   const approachHint = uiText('Для подъезда выберите отдельную ноту от 120 мс без изгиба.');
   if (!canVary(notes)) return toast(approachHint);
   const part = current();
@@ -46,6 +48,7 @@ function variationPanel(root = p.tonic) {
   let load = 0,
     play = 0,
     chosen = null,
+    transaction = null,
     key = null;
   form(
     title + ' · ' + gridName(),
@@ -53,6 +56,9 @@ function variationPanel(root = p.tonic) {
       <label for="varRoot">${bassTracks.length ? uiText('Опора') : uiText('Тоника')}</label>
       <select id="varRoot">${options}</select>
       <span class="spacer"></span>
+      <label class="check" title="Оставить оригинал и поставить выбранный вариант следом, как при дублировании">
+        <input type="checkbox" id="varAfter">Вставить следом
+      </label>
       <label class="check" ${last - first < ppq / 16 ? 'hidden' : ''}>
         <input type="checkbox" id="varLoop">Повтор
       </label>
@@ -79,13 +85,19 @@ function variationPanel(root = p.tonic) {
     </div>
     <p id="varHint" aria-live="polite"></p>`,
     async () => {
-      if (!chosen?.edits) return false;
-      const { edits, note } = chosen;
+      if (!transaction) return false;
+      const { edits, copy, note } = transaction;
+      const label = copy ? uiText('Вставить следом') : title;
       await enqueue(async () => {
-        const s = await rpc('edit', { revision: base, label: title, edits });
+        const s = await rpc('edit', { revision: base, label, edits });
         applyState(s);
-        if (one.checked) select([focus.note]);
-        else if (note != null) select([note]);
+        if (copy) {
+          if (at < scrollXTick || last + distance > scrollXTick + span) {
+            scrollXTick = Math.max(first, Math.min(at, last + distance - span));
+            geometry();
+          }
+          select(notes.map((_, i) => p.next_note - notes.length + i));
+        } else if (note != null) select([note]);
       });
       key = null;
     },
@@ -118,6 +130,10 @@ function variationPanel(root = p.tonic) {
   const labels = { ...fiveLabels, approach: uiText('Подъезд'), neighbor: uiText('Соседняя нота') };
   const mix = $('#varMix');
   const loop = $('#varLoop');
+  const after = $('#varAfter');
+  const conflict = part.notes.find((n) => n.start < last + distance && n.start + n.duration > at);
+  const afterHint =
+    uiText('Оригинал останется на месте. Ответ начнётся с ') + timeAt(at) + ' · ' + tickText(at);
   const submit = $('#form [type=submit]');
   submit.disabled = true;
   $('#form .actions').insertAdjacentHTML(
@@ -143,6 +159,12 @@ function variationPanel(root = p.tonic) {
     key = null;
   }
   stop.onclick = pause;
+  function unavailable(message) {
+    pause();
+    for (const b of list.children) b.setAttribute('aria-pressed', false);
+    hint.textContent = message;
+    hint.classList.add('error');
+  }
   function shortcuts(e) {
     if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target === field) return;
     if (one.checked && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -171,21 +193,36 @@ function variationPanel(root = p.tonic) {
 
   async function hear(option) {
     const stamp = ++play;
+    hint.classList.remove('error');
+    chosen = option;
+    transaction = null;
+    submit.disabled = true;
     if (window.LADA_AUDIO) {
       return fail(
         uiText('Не удалось открыть аудиовыход macOS. Проверьте устройство вывода и перезапустите Lada'),
       );
     }
-    submit.disabled = true;
+    const copy = after.checked;
+    if (copy && conflict && revision === base) {
+      const where = timeAt(Math.max(at, conflict.start));
+      unavailable(
+        uiText`Место занято · ${where} · #${conflict.id}. Снимите «Вставить следом» или освободите место для ответа.`,
+      );
+      return;
+    }
+    const { tonic, selection } = reference();
+    const choice = option.id;
     try {
       const result = await rpc('fivePlay', {
         revision: base,
         host_bpm,
-        ...reference(),
-        choice: option.id,
+        tonic,
+        selection,
+        choice,
+        after: copy ? at : undefined,
         mix: mix.checked,
         repeat: loop.checked,
-        alternate: loop.checked && alternate.checked,
+        alternate: !copy && loop.checked && alternate.checked,
       });
       if (!active() || stamp !== play) {
         finish(result.audition.key);
@@ -194,27 +231,33 @@ function variationPanel(root = p.tonic) {
       $('#dialogError').hidden = true;
       key = result.audition.key;
       stop.dataset.key = key;
-      chosen = option;
-      hint.textContent = chosen.edits ? hints[chosen.id] || compareText : initialHint;
+      hint.textContent = copy ? afterHint : chosen.edits ? hints[chosen.id] || compareText : initialHint;
       if (window.LADA_VST && result.routing_warning) {
-        hint.textContent = vstRoutingText(result.routing_warning) + ' ' + vstRoutingHint(result.routing_warning);
+        hint.textContent =
+          vstRoutingText(result.routing_warning) + ' ' + vstRoutingHint(result.routing_warning);
       }
       for (const b of list.children) b.setAttribute('aria-pressed', b.dataset.variation === option.id);
-      submit.disabled = !chosen.edits;
+      const edits = copy ? [{ op: 'repeat', ...selection, at, choice, tonic, host_bpm }] : chosen.edits;
+      if (edits) transaction = { edits, copy, note: selection.focus_id ?? chosen.note };
+      submit.disabled = !transaction;
       stop.disabled = false;
       playState(result.playing, result.at, 0, result.audition);
     } catch (e) {
-      if (active() && stamp === play) fail(e);
+      if (active() && stamp === play) {
+        unavailable(e.message);
+      }
     }
   }
 
   async function populate(target, replay = false) {
+    hint.classList.remove('error');
     const stamp = ++load;
     const resume = replay && !stop.disabled ? chosen?.id : null;
     pause();
     const stopped = play;
     prev.disabled = next.disabled = true;
     chosen = null;
+    transaction = null;
     submit.disabled = true;
     list.replaceChildren();
     hint.textContent = '';
@@ -329,7 +372,7 @@ function variationPanel(root = p.tonic) {
               : uiText('Подходящих сдвигов нет.'))
           : uiText('Выберите дорожку, где одна нижняя нота звучит от начала до конца ноты мелодии.');
       }
-      hint.textContent = initialHint;
+      hint.textContent = after.checked ? afterHint : initialHint;
       const repeat = all.find((v) => v.id === resume);
       if (repeat && !repeat.unavailable && play === stopped) hear(repeat);
     } catch (e) {
@@ -342,13 +385,20 @@ function variationPanel(root = p.tonic) {
     populate();
   };
   // Keep the note the player just heard when narrowing the comparison.
-  one.onchange = () => populate(one.checked ? chosen?.note ?? focus.note : undefined, true);
+  one.onchange = () => populate(one.checked ? (chosen?.note ?? focus.note) : undefined, true);
   prev.onclick = () => populate(focus.previous, true);
   next.onclick = () => populate(focus.next, true);
-  mix.onchange = loop.onchange = alternate.onchange = () => {
-    alternate.parentNode.hidden = !loop.checked;
-    if (chosen) hear(chosen);
-  };
+  mix.onchange =
+    loop.onchange =
+    alternate.onchange =
+    after.onchange =
+      () => {
+        hint.classList.remove('error');
+        alternate.parentNode.hidden = !loop.checked || after.checked;
+        submit.textContent = after.checked ? uiText('Вставить') : uiText('Применить');
+        hint.textContent = after.checked ? afterHint : initialHint;
+        if (chosen) hear(chosen);
+      };
   populate();
 }
 

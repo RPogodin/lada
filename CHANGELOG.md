@@ -6,9 +6,11 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ### Added
 
+- **Insert after** in **Phrase variations** plays the original and its answer back to back. Listen against the backing tracks, then insert the whole answer with one click. Lada protects occupied passages and extends the project when needed. One undo removes the copy and restores the previous length.
 - Drag a selected chord or press **↑** or **↓** to hear notes that start together. The preview keeps their velocity and fine tuning. Lada Roll checks the available MIDI channels before sounding the chord.
 - The piano roll shows how far you have moved a note in cents. In unequal tunings the value follows the actual interval between the two rows.
 - **Neighbor tone** in **Phrase variations** moves the middle of three repeated notes and returns to the original pitch. In 24 EDO, try **0 → +50 → 0 ¢**. Lada Roll follows the host tempo. MCP clients can audition the same edit with `tuning` and `five_notes.neighbor.edits`.
+- The MCP `repeat` edit copies selected notes to a free tick range. Pass a variation ID from `tuning`, `neighbor`, `approach` or `original`. The copy has new note IDs and retains timing, velocity and expression.
 
 ### Fixed
 

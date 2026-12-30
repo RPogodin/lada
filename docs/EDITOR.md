@@ -64,6 +64,19 @@ Lada Roll uses the host tempo when you open the list. If the tempo changes, the 
 
 Select one note to choose the destination yourself. In a group, Lada prefers a longer note, then a stronger attack. It skips existing bends, overlaps and notes shorter than 120 ms. A small interval may leave too little room for the gesture. This option also works on coarse grids such as 5 EDO. If only a bend is possible, the root picker stays hidden.
 
+## Keep the original and insert an answer
+
+Try a call and response in 24 EDO. Set the grid to **1/16**, draw three eighth notes at the same pitch and select all three. Open **Phrase variations**, choose **Neighbor tone** and check **Insert after**. Listen for the fifth of the six attacks. That is where the answer rises by 50 cents.
+
+![A three-note answer with a 50-cent rise on its middle note. Insert after and Loop are on.](figures/insert-after.png)
+
+- Turn on **In mix** to hear the backing at both positions. **Follow bass** uses the bass under the original to choose the change. The bass under the answer may be different.
+- Turn on **Loop** to repeat the whole pair. Clear **Insert after** to return to the in-place comparison and its **A/B** switch.
+- Check the start position below the choices. Like **Duplicate**, Lada rounds the time from the first attack to the last release up to the grid. The answer starts that far after the first attack.
+- Click **Insert** to keep both phrases. **One note** limits the change inside the copy. The entire copy becomes selected. **Undo** removes it and restores the previous project length.
+
+The destination on this track must be clear, including rests between notes. If it is occupied, the message identifies the first overlap. Other tracks keep playing. If the answer extends the project, Lada adds whole bars and extends a loop ending at the old project boundary.
+
 ## Choose a tuning
 
 An EDO divides the octave into equal steps. Click the tuning name in the toolbar. Choose one of 24 preset buttons, type an integer from 2 to 600 or select one of five unequal tunings.

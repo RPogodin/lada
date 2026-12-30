@@ -8,8 +8,10 @@ mod bass;
 mod focus;
 mod neighbor;
 mod phrase;
+mod repeat;
 pub(crate) use neighbor::supports_neighbors;
 pub use phrase::{Selection, Variation};
+pub use repeat::Repeat;
 
 #[derive(Debug, Serialize)]
 pub struct Choice {

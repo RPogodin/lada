@@ -21,61 +21,59 @@ pub struct InputNote {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditArgs {
-    /// Read revision from score first. Stale writes are rejected.
+    /// Current score revision. Stale writes fail.
     pub revision: u64,
     pub label: Option<String>,
-    /// Run exactly the same validation, without writing.
+    /// Validate without writing.
     #[serde(default)]
     pub dry_run: bool,
-    /// Also return musical diagnostics for this result, including dry runs.
+    /// Include diagnostics, also for dry runs.
     #[serde(default)]
     pub diagnose: bool,
-    /// Optional validated in-memory base returned by a previous dry run of
-    /// this same revision. Omit edits to apply exactly that draft.
+    /// Same-revision dry run. Omit edits to commit it exactly.
     pub draft_id: Option<String>,
-    /// Required unless draft_id is supplied. Extra operations branch the draft.
+    /// Required without draft_id. Extra edits branch a draft.
     #[serde(default)]
     pub edits: Vec<Edit>,
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
-    /// Set only supplied properties. Loop positions are absolute ticks.
+    /// Patch settings. Loop bounds in absolute ticks.
     Settings {
         title: Option<String>,
         edo: Option<i32>,
-        /// Choose an unequal grid. Omit edo or supply its row count. To return to equal divisions, set edo alone.
+        /// Unequal grid. Omit edo or match its size. Set edo alone for EDO.
         temperament: Option<crate::temperament::Temperament>,
         reference_hz: Option<f64>,
-        /// Maintain exact pitches using per-note fine cents on a change of EDO.
+        /// Preserve pitch via fine offsets when retuning.
         keep_pitch: Option<bool>,
-        /// Initial tempo. Later changes are independent.
+        /// Initial tempo only.
         bpm: Option<f64>,
         beats_per_bar: Option<u32>,
         bars: Option<u32>,
         loop_on: Option<bool>,
         loop_start: Option<u32>,
         loop_end: Option<u32>,
-        /// Pitch class of the tonic, 0..edo-1.
+        /// Tonic pitch class 0..edo-1.
         tonic: Option<i32>,
-        /// Sorted steps relative to tonic starting at zero. Empty = chromatic.
+        /// Sorted offsets from tonic starting at 0. [] for chromatic.
         scale: Option<Vec<i32>>,
         master: Option<f32>,
         space: Option<f32>,
         echo: Option<f32>,
     },
-    /// Add a track with score.next_track as its ID.
+    /// New track ID is score.next_track.
     AddTrack {
         name: String,
         instrument: u16,
     },
-    /// Setting instrument (1..1000 synthesis, 1001..1024 acoustic) replaces an imported sample.
+    /// Instrument (1..1000 synth, 1001..1024 acoustic) replaces any sample.
     Track {
         track: u32,
         name: Option<String>,
         instrument: Option<u16>,
-        /// Factory timbre overrides. Replaces all tone settings. Choosing an
-        /// instrument resets these unless tone is supplied in the same edit.
+        /// Replaces all tone settings. Set with instrument to override its defaults.
         tone: Option<Tone>,
         mute: Option<bool>,
         solo: Option<bool>,
@@ -86,43 +84,40 @@ pub enum Edit {
     RemoveTrack {
         track: u32,
     },
-    /// Duplicate the notes, mix and sample of a track with fresh IDs.
+    /// Copy notes, mix and sample with fresh IDs.
     CloneTrack {
         track: u32,
         #[serde(default)]
         empty: bool,
     },
-    /// Write absolute notes in ticks, 960 per beat. IDs assigned automatically.
+    /// Absolute ticks. Lada assigns IDs.
     Write {
         track: u32,
         notes: Vec<InputNote>,
     },
     /// Steps from A4 (null rest), or text "A4 C#5 Db5 E5^ . 0,7:2@96". ^/v one EDO step. Lengths in unit ticks and accents cycle. Gate 0.05..1.
     Phrase(crate::sequence::Phrase),
-    /// Draw a gliding, stepped or scale-snapped melodic line.
+    /// Draw a glide, stepped or scale-snapped line.
     Contour(crate::contour::Contour),
-    /// Replace existing notes by ID using full note objects.
+    /// Replace by ID with complete notes.
     Revise {
         track: u32,
         notes: Vec<Note>,
     },
-    /// Add signed ticks, steps, cents, velocity or scale degrees to IDs. Degrees retain offset from nearest scale note (ties down). No clipping.
+    /// Signed deltas. Degrees keep the offset from the nearest scale note (ties down). No clipping.
     Shift(crate::shift::Shift),
-    /// Split notes strictly crossing at. Left halves keep their IDs. An
-    /// omitted list covers the whole track. Both halves keep pitch motion.
+    /// Split notes crossing at. Omit ids for all. Keep left IDs and both pitch curves.
     Split {
         track: u32,
         at: u32,
         ids: Option<Vec<u32>>,
     },
-    /// Merge non-overlapping notes on one pitch into a continuous note.
-    /// Preserves the earliest velocity and interpolates any intervening gap.
+    /// Join same-pitch notes without overlaps. Keep first velocity and interpolate gaps.
     Join {
         track: u32,
         ids: Vec<u32>,
     },
-    /// Signed tick deltas of note start and end. Omitted edges stay put.
-    /// fixed_bend=true keeps pitch motion at its old ticks and holds outside.
+    /// Signed edge offsets in ticks. fixed_bend pins curve timing and holds endpoints.
     Resize {
         track: u32,
         ids: Vec<u32>,
@@ -130,22 +125,20 @@ pub enum Edit {
         right: Option<i32>,
         fixed_bend: Option<bool>,
     },
-    /// Apply a pitch curve to selected note IDs. Empty points remove bends.
+    /// Set pitch curves. [] removes bends.
     Bend {
         track: u32,
         ids: Vec<u32>,
         points: Vec<Bend>,
     },
-    /// Per-note MPE curves. at 0..1, value 0..127. Defaults 0 and 64. [] resets one axis.
+    /// MPE at 0..1, value 0..127. [] resets an axis to 0 or 64.
     Modulate {
         track: u32,
         ids: Vec<u32>,
         pressure: Option<Vec<Control>>,
         slide: Option<Vec<Control>>,
     },
-    /// Add 1..8 simultaneous intervals per selected note. Ratios like "3/2",
-    /// "11/9" or "4/5" are rounded to EDO steps unless exact=true. A
-    /// parallel voice inherits each pitch curve. Optional separate track.
+    /// Add 1..8 voices per note with shared bends. Ratios like "3/2" or "11/9" snap to steps unless exact=true.
     Harmonize {
         track: u32,
         ids: Vec<u32>,
@@ -158,13 +151,13 @@ pub enum Edit {
         track: u32,
         ids: Vec<u32>,
     },
-    /// Remove notes whose start is in [from,to).
+    /// Delete attacks in [from,to).
     Clear {
         track: u32,
         from: u32,
         to: u32,
     },
-    /// Copy or move a region. Use invert_around to mirror pitches, reverse to mirror time.
+    /// Copy or move a region. invert_around mirrors pitch, reverse mirrors time.
     Develop {
         track: u32,
         from: u32,
@@ -178,7 +171,7 @@ pub enum Edit {
         velocity_delta: Option<i16>,
         remove_source: Option<bool>,
     },
-    /// Snap note starts to grid. Swing delays odd grid points by up to 75% of a unit.
+    /// Snap starts. Swing delays odd grid points by up to 75% of unit.
     Quantize {
         track: u32,
         unit: u32,
@@ -186,28 +179,30 @@ pub enum Edit {
         ids: Option<Vec<u32>>,
         snap_scale: Option<bool>,
     },
-    /// Dynamics, articulation and reproducible timing on a selection.
+    /// Shape dynamics, articulation and timing.
     Shape(crate::phrasing::Shape),
-    /// Glide into the next onset. ticks 1..3840, gap 0..960. tie merges attacks.
+    /// Glide to next attack. ticks 1..3840, gap 0..960. tie merges.
     Glide(crate::glide::Plan),
-    /// Blend selected notes toward another EDO over time. Preserves prior bends.
+    /// Move toward another EDO over time, retaining bends.
     Morph(crate::morph::Morph),
-    /// Put, rename, or (without name) remove a marker on a one-based bar.
+    /// Set marker on bar 1+. Omit name to remove.
     Marker {
         bar: u32,
         name: Option<String>,
     },
-    /// Edit whole bars across all tracks, including silent and muted tracks.
+    /// Edit whole bars across all tracks, including muted.
     Section(crate::arrange::Section),
-    /// Add a coherent second voice from a monophonic melody. See the counterline tool.
+    /// Second voice for a single line. See counterline.
     Counterline(crate::counterline::Plan),
-    /// Change the pitches of a motif, preserving locked IDs, bends and rhythm. See motif.
+    /// Vary pitch, keeping pins, bends and rhythm. See motif.
     Vary(crate::motif::Plan),
-    /// Set linear expression or pan offset points, by default the whole lane.
+    /// Copy to a free tick range starting at 'at'. Use a tuning variation ID, approach, neighbor or original.
+    Repeat(crate::five::Repeat),
+    /// Linear expression or pan offsets. Defaults to full lane.
     Automation(crate::automation::Change),
-    /// Replace step changes of the global tempo on an inclusive tick range.
+    /// Replace tempo steps in an inclusive tick range.
     Tempo(crate::tempo::Change),
-    /// Accelerate or slow down using a sequence of MIDI-compatible tempo events.
+    /// Tempo ramp using MIDI-compatible events.
     TempoRamp(crate::tempo::Ramp),
 }
 pub(crate) fn ids_checked(t: &Track, ids: &[u32]) -> Result<HashSet<u32>> {
@@ -218,7 +213,40 @@ pub(crate) fn ids_checked(t: &Track, ids: &[u32]) -> Result<HashSet<u32>> {
     }
     Ok(set)
 }
-fn add_notes(p: &mut Project, track: u32, mut notes: Vec<Note>) -> Result<()> {
+/// Reserve the whole answer, including its rests. Notes ending on the
+/// first attack or starting at the last release are outside the region.
+pub(crate) fn answer_region(
+    p: &Project,
+    track: &Track,
+    from: u32,
+    duration: u32,
+    count: usize,
+) -> Result<(u32, u32)> {
+    let to = from
+        .checked_add(duration)
+        .ok_or("Недопустимое положение фразы")?;
+    let bars = p.bars.max(to.div_ceil(PPQ * p.beats_per_bar));
+    if bars > MAX_BARS {
+        return Err(format!("Вариант выходит за {MAX_BARS} тактов"));
+    }
+    if track.notes.iter().any(|n| n.start < to && n.end() > from) {
+        return Err("Место для ответа уже занято. Выберите другой такт или замену на месте".into());
+    }
+    if p.count() + count > MAX_NOTES {
+        return Err("В проекте нет места для новых нот".into());
+    }
+    Ok((to, bars))
+}
+
+pub(crate) fn extend_answer(p: &mut Project, bars: u32) {
+    let end = p.length();
+    p.bars = bars;
+    if p.loop_end == end {
+        p.loop_end = p.length();
+    }
+}
+
+pub(crate) fn add_notes(p: &mut Project, track: u32, mut notes: Vec<Note>) -> Result<()> {
     if notes.len() + p.count() > MAX_NOTES {
         return Err(format!("Максимум {MAX_NOTES} нот"));
     }
@@ -674,6 +702,7 @@ impl Edit {
             Self::Section(section) => section.apply(p)?,
             Self::Counterline(plan) => plan.apply(p)?,
             Self::Vary(plan) => plan.apply(p)?,
+            Self::Repeat(plan) => plan.apply(p)?,
             Self::Automation(change) => change.apply(p)?,
             Self::Tempo(change) => change.apply(p)?,
             Self::TempoRamp(ramp) => ramp.apply(p)?,

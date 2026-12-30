@@ -123,23 +123,11 @@ impl Plan {
         let origin = notes[0].start;
         let from = self.at.unwrap_or(origin);
         let duration = notes.iter().map(Note::end).max().unwrap() - origin;
-        let to = from
-            .checked_add(duration)
-            .ok_or("Недопустимое положение фразы")?;
-        let bars = p.bars.max(to.div_ceil(PPQ * p.beats_per_bar));
-        if bars > MAX_BARS {
-            return Err(format!("Вариант выходит за {MAX_BARS} тактов"));
-        }
-        if self.at.is_some() {
-            if track.notes.iter().any(|n| n.start < to && n.end() > from) {
-                return Err(
-                    "Место для ответа уже занято. Выберите другой такт или замену на месте".into(),
-                );
-            }
-            if p.count() + notes.len() > MAX_NOTES {
-                return Err("В проекте нет места для новых нот".into());
-            }
-        }
+        let (to, bars) = if self.at.is_some() {
+            edit::answer_region(p, track, from, duration, count)?
+        } else {
+            (origin + duration, p.bars)
+        };
         let mut backing = vec![Vec::<f64>::new(); count];
         for other in p
             .tracks
@@ -435,11 +423,7 @@ const NO_VARIANT: &str =
 impl Plan {
     fn write(&self, p: &mut Project, line: &Line, steps: &[i32]) -> Result<()> {
         if self.at.is_some() {
-            let end = p.length();
-            p.bars = line.bars;
-            if p.loop_end == end {
-                p.loop_end = p.length()
-            }
+            edit::extend_answer(p, line.bars);
             let mut items = line.notes.clone();
             for (n, &step) in items.iter_mut().zip(steps) {
                 n.id = p.fresh_id()?;

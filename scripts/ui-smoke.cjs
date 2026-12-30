@@ -3289,6 +3289,7 @@ async function run() {
     await require('./qa-five.cjs')(page);
     await require('./qa-variations.cjs')(page);
     await require('./qa-chords.cjs')(page);
+    await require('./qa-answers.cjs')(page);
     await require('./qa-octave.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
     assert.deepEqual(errors, []);
     console.log(

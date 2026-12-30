@@ -36,14 +36,29 @@ pub(super) fn phrase_preview(
     a: &Value,
     host_bpm: Option<f64>,
 ) -> Result<(Project, bridge::AuditionPlan)> {
-    let selection: crate::five::Selection = parse(&a["selection"])?;
+    let mut selection: crate::five::Selection = parse(&a["selection"])?;
     let id = a["choice"].as_str().ok_or("Проверьте лад и тонику")?;
     let tonic = parse(&a["tonic"])?;
     let mix = a["mix"] != false;
     if mix && !p.audible(p.track(selection.track)?) {
         return Err("Дорожка не звучит в миксе. Включите её или выберите соло".into());
     }
-    let other = if id == "original" {
+    let after: Option<u32> = parse(&a["after"])?;
+    let other = if let Some(at) = after {
+        let answer = crate::five::Repeat {
+            track: selection.track,
+            ids: selection.ids.clone(),
+            at,
+            choice: id.to_owned(),
+            tonic: Some(tonic),
+            bass_track: selection.bass_track,
+            focus_id: selection.focus_id,
+            host_bpm,
+        };
+        let candidate = crate::edit::edited(p, vec![crate::edit::Edit::Repeat(answer)])?;
+        selection.ids.extend(p.next_note..candidate.next_note);
+        candidate
+    } else if id == "original" {
         p.clone()
     } else {
         let edits = selection
@@ -63,11 +78,18 @@ pub(super) fn phrase_preview(
     }
     .validate(&other)?
     .ok_or("Проверьте выделение")?;
-    plan.passage.alternate = plan.passage.repeat && id != "original" && a["alternate"] == true;
-    if mix {
+    plan.passage.alternate =
+        after.is_none() && plan.passage.repeat && id != "original" && a["alternate"] == true;
+    if let Some(at) = after
+        && plan.passage.repeat
+    {
+        // Preserve the grid gap between phrases at the loop boundary too.
+        let period = at - plan.passage.from;
+        plan.passage.to = plan.passage.to.max((at + period).min(other.length()));
+    } else if mix {
         // Keep one beat of the actual accompaniment on either side.
         plan.passage.from = plan.passage.from.saturating_sub(PPQ);
-        plan.passage.to = (plan.passage.to + PPQ).min(p.length());
+        plan.passage.to = (plan.passage.to + PPQ).min(other.length());
     }
     Ok((other, plan))
 }

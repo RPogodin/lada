@@ -739,9 +739,13 @@ output {
 .fiveHead select {
   min-width: 180px;
 }
-#varRoot {
+.fiveHead #varRoot {
+  min-width: 115px;
   max-width: 215px;
   text-overflow: ellipsis;
+}
+.fiveHead:has(#varAfter) .check {
+  white-space: nowrap;
 }
 #fiveChoices {
   display: grid;
@@ -770,6 +774,9 @@ output {
 #dialogBody #varHint {
   line-height: 1.4;
   min-height: 2.8em;
+}
+#dialogBody #varHint.error {
+  color: var(--red);
 }
 #varAt {
   font: 12px var(--mono);

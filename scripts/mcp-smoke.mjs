@@ -536,6 +536,20 @@ try {
     const touch = await call('edit', { ...base, dry_run: true, edits: neighbor.edits });
     const shifted = await call('score', { revision, draft_id: touch.draft_id });
     assert.deepEqual(shifted.notes.map(({ note }) => note.step), [0, 1, 0]);
+    const reply = { op: 'repeat', track: 1, ids: [3, 1, 2], at: 960, choice: 'neighbor', focus_id: 2 };
+    const pairDraft = await call('edit', { ...base, dry_run: true, edits: [reply] });
+    const pairBase = { revision, draft_id: pairDraft.draft_id };
+    const answer = await call('score', pairBase);
+    assert.deepEqual(answer.notes.map(({ note }) => [note.step, note.start]), [
+      [0, 0], [0, 240], [0, 480], [0, 960], [1, 1200], [0, 1440],
+    ]);
+    const delta = await call('piano_roll', { ...pairBase, compare_to: base.draft_id });
+    assert.equal(delta.changes_in_project.added, 3);
+    assert.equal(delta.changes_in_project.modified, 0);
+    const busy = await client.callTool({ name: 'edit', arguments: { ...pairBase, dry_run: true, edits: [reply] } });
+    assert.equal(busy.isError, true);
+    assert.deepEqual(await call('score', pairBase), answer);
+    console.log('MCP repeat · independent copy in a child draft, occupied range rejected');
     assert.deepEqual((await call('score', base)).notes.map(({ note }) => note.step), [0, 0, 0]);
     assert.equal((await call('score', { revision })).matching_notes, 0);
     console.log('MCP neighbor tone · one quarter tone, original draft and score unchanged');
