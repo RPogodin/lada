@@ -6,7 +6,7 @@ use crate::{
 };
 
 impl Desktop {
-    pub(super) fn type_phrase(&mut self, a: &Value) -> Result<Value> {
+    pub(super) fn type_phrase(&mut self, out: &mut dyn PreviewOutput, a: &Value) -> Result<Value> {
         self.doc.check(parse(&a["revision"])?)?;
         let source = &self.doc.project;
         let edits: Vec<Edit> = parse(&a["edits"])?;
@@ -37,9 +37,10 @@ impl Desktop {
         };
         let mut candidate = edit::edited(source, edits)?;
         let audible = candidate.audible(candidate.track(id)?);
-        let to = line.end.min(candidate.after(from, 45.));
+        let to = line.end.min(out.after(&candidate, from, 45.));
         let listen: Option<String> = parse(&a["listen"])?;
-        let show_time = candidate.seconds_between(from, to);
+        let show_time = out.seconds(&candidate, from, to);
+        let seconds = out.seconds(&candidate, from, line.end);
         if let Some(mode) = listen {
             let track = match mode.as_str() {
                 "solo" => {
@@ -53,19 +54,17 @@ impl Desktop {
                 "mix" => return Err("Дорожка не звучит в общем миксе".into()),
                 _ => return Err("Неизвестный режим прослушивания".into()),
             };
-            let render = Render::new(
-                &candidate,
+            out.listen(
+                self,
+                candidate,
                 Region {
                     from,
                     to: Some(to),
                     track,
                     looping: false,
                 },
-                &mut self.cache,
-                &|sample| self.workspace.audio(sample),
+                9818,
             )?;
-            self.player.off(9818)?;
-            self.player.preview(render, 9818)?;
         }
         let notes: Vec<_> = line
             .notes
@@ -81,7 +80,7 @@ impl Desktop {
             .collect();
         Ok(
             json!({"from":from,"end":line.end,"notes":notes,"cells":line.cells,
-            "seconds":candidate.seconds_between(from,line.end),"audible":audible,"contour":contour,
+            "seconds":seconds,"audible":audible,"contour":contour,
             "preview_to":to,"preview_seconds":show_time}),
         )
     }

@@ -1,3 +1,4 @@
+mod dialogs;
 use super::*;
 use crate::{temperament::Temperament, tuning};
 type Event = (usize, u8, u8, u8);

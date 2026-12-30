@@ -53,6 +53,18 @@ The isolated host runs the actual VST3 editor with 257-frame blocks at 48 kHz. T
 
 Both language modes passed. The test allows one millisecond for the final pitch update and checks that the note holds its target until release. It also checks that closing the comparison leaves the stored note and original tuning intact.
 
+## Comparing one note on a hosted synth
+
+The isolated host selected the first A4 in the four-note test, opened **Move notes**, clicked **Shift** and cancelled without applying. In 24 EDO the target was 452.893 Hz. The MIDI route sent one note and one release with a 50-cent offset from A4. Its own audio output stayed silent.
+
+| Direct output | Measured frequency | Difference from target |
+| --- | ---: | ---: |
+| Apple DLSMusicDevice | 452.616 Hz | −1.06 ¢ |
+| Omnisphere AU | 452.574 Hz | −1.22 ¢ |
+| Omnisphere VST3 | 453.719 Hz | +3.15 ¢ |
+
+Each row reports one render. The patch can vary on the next pass. After the corresponding host run, use `python3 plugin/tests/pitch.py shift-dls`, `shift-omni` or `shift-omni-vst` to check the sustained portion of the note. Separate tests route a slide, a motif, a counterline and other edits through the audio loop and check that switching back restores the original score and cursor.
+
 ## Checking the instrument return
 
 The **Test** button played A4 and the next step up in 24 EDO, 50 cents apart. These readings came from the isolated Intel host with both transports stopped. The first three numbers in each row are the values displayed by Lada. An independent spectral search measured the interval in each channel of the same two notes. The channel mean agreed with the display to the nearest tenth of a cent in these runs.

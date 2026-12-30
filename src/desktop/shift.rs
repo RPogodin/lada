@@ -2,7 +2,12 @@ use super::*;
 use std::collections::HashMap;
 
 impl Desktop {
-    pub(super) fn shift(&mut self, method: &str, a: &Value) -> Result<Value> {
+    pub(super) fn shift(
+        &mut self,
+        out: &mut dyn PreviewOutput,
+        method: &str,
+        a: &Value,
+    ) -> Result<Value> {
         self.doc.check(parse(&a["revision"])?)?;
         let plan: crate::shift::Shift = parse(&a["plan"])?;
         let p = &self.doc.project;
@@ -57,7 +62,7 @@ impl Desktop {
         // Keep the attacks in the same context to compare timing. With a
         // long relocation, never spend the whole preview waiting for a note.
         let first = original_from.min(changed_from);
-        let (before, after) = if p.seconds_between(first, original_from.max(changed_from)) < 6. {
+        let (before, after) = if out.seconds(p, first, original_from.max(changed_from)) < 6. {
             let start = if original_from == changed_from {
                 first
             } else {
@@ -70,8 +75,8 @@ impl Desktop {
                 changed_from.saturating_sub(PPQ / 2),
             )
         };
-        let before_end = original_to.min(p.after(before, 30.));
-        let after_end = changed_to.min(p.after(after, 30.));
+        let before_end = original_to.min(out.after(p, before, 30.));
+        let after_end = changed_to.min(out.after(p, after, 30.));
         if method == "shiftPlan" {
             return Ok(json!({"rows":rows,"count":ids.len(),"low":low,"high":high,
                 "limited":before_end<original_to||after_end<changed_to,"different_start":before!=after,
@@ -91,19 +96,16 @@ impl Desktop {
                 .notes
                 .retain(|n| ids.contains(&n.id));
         }
-        let r = Render::new(
-            &candidate,
+        out.play(
+            self,
+            candidate,
             Region {
                 from,
                 to: Some(to),
                 track: (!mix).then_some(track),
                 looping: false,
             },
-            &mut self.cache,
-            &|s| self.workspace.audio(s),
-        )?;
-        self.player.off(9823)?;
-        self.player.preview(r, 9823)?;
-        Ok(json!({"seconds":p.seconds_between(from,to)}))
+            9823,
+        )
     }
 }

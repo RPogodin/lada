@@ -7,6 +7,8 @@ mod library;
 #[cfg(feature = "plugin")]
 pub mod plugin;
 mod presets;
+mod preview;
+use preview::PreviewOutput;
 mod registers;
 mod repeats;
 mod scale;
@@ -484,6 +486,9 @@ impl Desktop {
         Ok(out)
     }
     fn command(&mut self, req: &Value) -> Result<Value> {
+        self.dispatch(req, &mut preview::Bank)
+    }
+    fn dispatch(&mut self, req: &Value, out: &mut dyn PreviewOutput) -> Result<Value> {
         let a = &req["args"];
         let rev = || parse::<u64>(&a["revision"]);
         let track = || parse::<u32>(&a["track"]);
@@ -627,7 +632,7 @@ impl Desktop {
                 self.changed(d)
             }
             "etudes" => Ok(json!(crate::etudes::catalog())),
-            "typePhrase" => self.type_phrase(a),
+            "typePhrase" => self.type_phrase(out, a),
             "hearTempo" => {
                 self.doc.check(rev()?)?;
                 let old = &self.doc.project;
@@ -662,29 +667,23 @@ impl Desktop {
                 }
                 let unit = p.beats_per_bar * PPQ;
                 let from = (first - 1) * unit;
-                let render = Render::new(
-                    p,
+                out.play(
+                    self,
+                    p.clone(),
                     Region {
                         from,
                         to: Some(from + bars * unit),
                         ..Default::default()
                     },
-                    &mut self.cache,
-                    &|s| w.audio(s),
-                )?;
-                self.player.off(9810)?;
-                self.player.preview(render, 9810)?;
-                Ok(json!({"seconds":p.seconds_between(from,from + bars * unit)}))
+                    9810,
+                )
             }
             "hearEtude" => {
                 let mut p = crate::etudes::project(parse(&a["edo"])?)?;
                 if a["compare"] == true {
                     p = crate::edit::edited(&p, parse(&json!([{"op":"settings","edo":12}]))?)?;
                 }
-                let r = Render::new(&p, Region::default(), &mut self.cache, &|s| w.audio(s))?;
-                self.player.off(9805)?;
-                self.player.preview(r, 9805)?;
-                Ok(json!({"seconds":p.seconds(p.length())}))
+                out.play(self, p, Region::default(), 9805)
             }
             "new" | "demo" | "etude" => {
                 let d = w.update(rev()?, "Вы", "Смена проекта", false, |_| {
@@ -833,9 +832,9 @@ impl Desktop {
                 self.player.preview(r, scale::TOKEN)?;
                 Ok(Value::Null)
             }
-            "glidePlan" | "glidePlay" => self.glide(method, a),
-            "shiftPlan" | "shiftPlay" => self.shift(method, a),
-            "repeatPlan" | "repeatPlay" | "repeatPick" => self.repeats(method, a),
+            "glidePlan" | "glidePlay" => self.glide(out, method, a),
+            "shiftPlan" | "shiftPlay" => self.shift(out, method, a),
+            "repeatPlan" | "repeatPlay" | "repeatPick" => self.repeats(out, method, a),
             "motif" => {
                 self.doc.check(rev()?)?;
                 let plan: crate::motif::Plan = parse(&a["motif"])?;
@@ -850,21 +849,18 @@ impl Desktop {
                 let from = parse::<Option<u32>>(&a["from"])?
                     .unwrap_or(start)
                     .clamp(start, end - 1);
-                let to = p.after(from, 12.).min(end);
-                let r = Render::new(
-                    &p,
+                let to = out.after(&p, from, 12.).min(end);
+                out.play(
+                    self,
+                    p,
                     Region {
                         from,
                         to: Some(to),
                         track: (!mix).then_some(plan.track),
                         looping: false,
                     },
-                    &mut self.cache,
-                    &|s| w.audio(s),
-                )?;
-                self.player.off(9813)?;
-                self.player.preview(r, 9813)?;
-                Ok(json!({"from":from,"to":to,"seconds":p.seconds_between(from,to)}))
+                    9813,
+                )
             }
             "counterline" => {
                 let q: crate::counterline::Request = parse(a)?;
@@ -892,7 +888,7 @@ impl Desktop {
                 let from = parse::<Option<u32>>(&a["from"])?
                     .unwrap_or(first)
                     .clamp(first, end - 1);
-                let to = p.after(from, 12.).min(end);
+                let to = out.after(&p, from, 12.).min(end);
                 if a["mode"] != "mix" {
                     for t in &mut p.tracks {
                         t.solo = false;
@@ -909,19 +905,16 @@ impl Desktop {
                         }
                     }
                 }
-                let render = Render::new(
-                    &p,
+                out.play(
+                    self,
+                    p,
                     Region {
                         from,
                         to: Some(to),
                         ..Default::default()
                     },
-                    &mut self.cache,
-                    &|s| w.audio(s),
-                )?;
-                self.player.off(9811)?;
-                self.player.preview(render, 9811)?;
-                Ok(json!({"from":from,"to":to,"seconds":p.seconds_between(from,to)}))
+                    9811,
+                )
             }
             "mixPreview" | "mixLevels" | "mixChange" => {
                 self.doc.check(rev()?)?;
@@ -1005,20 +998,17 @@ impl Desktop {
                     let from = parse::<Option<u32>>(&a["from"])?
                         .unwrap_or(result.from)
                         .clamp(result.from, result.to - 1);
-                    let to = p.after(from, 15.).min(result.to);
-                    let r = Render::new(
-                        &p,
+                    let to = out.after(&p, from, 15.).min(result.to);
+                    out.play(
+                        self,
+                        p,
                         Region {
                             from,
                             to: Some(to),
                             ..Default::default()
                         },
-                        &mut self.cache,
-                        &|s| w.audio(s),
-                    )?;
-                    self.player.off(9814)?;
-                    self.player.preview(r, 9814)?;
-                    Ok(json!({"from":from,"to":to,"seconds":p.seconds_between(from,to)}))
+                        9814,
+                    )
                 } else {
                     Ok(result.info)
                 }
@@ -1026,7 +1016,11 @@ impl Desktop {
             "shapePreview" => {
                 self.doc.check(rev()?)?;
                 let shape: crate::phrasing::Shape = parse(&a["shape"])?;
-                let comparison = shape.compare(&self.doc.project)?;
+                let mut comparison = shape.compare(&self.doc.project)?;
+                let from = comparison.from;
+                let to = out.after(&self.doc.project, from, 12.).min(comparison.end);
+                comparison.report["to"] = to.into();
+                comparison.report["seconds"] = out.seconds(&self.doc.project, from, to).into();
                 if matches!(a["play"].as_str(), Some("before" | "after")) {
                     let mut p = if a["play"] == "before" {
                         self.doc.project.clone()
@@ -1041,19 +1035,17 @@ impl Desktop {
                     }
                     t.solo = solo;
                     t.mute = false;
-                    let r = Render::new(
-                        &p,
+                    out.listen(
+                        self,
+                        p,
                         Region {
-                            from: comparison.from,
-                            to: Some(comparison.to),
+                            from,
+                            to: Some(to),
                             track: (!mix).then_some(shape.track),
                             looping: false,
                         },
-                        &mut self.cache,
-                        &|s| w.audio(s),
+                        9808,
                     )?;
-                    self.player.off(9808)?;
-                    self.player.preview(r, 9808)?;
                 }
                 Ok(comparison.report)
             }
@@ -1080,17 +1072,15 @@ impl Desktop {
                 p.echo = 0.;
                 let edits: Vec<crate::edit::Edit> = parse(&a["edits"])?;
                 let p = crate::edit::edited(&p, edits)?;
-                let r = Render::new(
-                    &p,
+                out.listen(
+                    self,
+                    p,
                     Region {
                         to: Some(length),
                         ..Default::default()
                     },
-                    &mut self.cache,
-                    &|s| w.audio(s),
+                    9803,
                 )?;
-                self.player.off(9803)?;
-                self.player.preview(r, 9803)?;
                 Ok(Value::Null)
             }
             "timbres" => {
@@ -1425,17 +1415,15 @@ impl Desktop {
             "intervalHear" => {
                 self.doc.check(rev()?)?;
                 let chord = crate::intonation::map::audition(&self.doc.project, &parse(a)?)?;
-                let render = Render::new(
-                    &chord,
+                out.listen(
+                    self,
+                    chord,
                     Region {
                         to: Some(2 * PPQ),
                         ..Default::default()
                     },
-                    &mut self.cache,
-                    &|s| w.audio(s),
+                    9820,
                 )?;
-                self.player.off(9820)?;
-                self.player.preview(render, 9820)?;
                 Ok(Value::Null)
             }
             "intonation" => {
@@ -1447,10 +1435,7 @@ impl Desktop {
                 self.doc.check(query.revision)?;
                 let frozen =
                     crate::intonation::hold(&self.doc.project, &query, a["corrected"] == true)?;
-                let render =
-                    Render::new(&frozen, Region::default(), &mut self.cache, &|s| w.audio(s))?;
-                self.player.off(9807)?;
-                self.player.preview(render, 9807)?;
+                out.listen(self, frozen, Region::default(), 9807)?;
                 Ok(Value::Null)
             }
             "review" => takes::context(w),

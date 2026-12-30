@@ -1,7 +1,9 @@
 //! Per-instance VST3 bridge. No shared active.json or application event loop.
 //! The audio callback owns a separate handle, even while FL saves a document.
+mod comparisons;
 mod engine;
 use super::*;
+use comparisons::{Excerpt, Instrument};
 use engine::{Clock, Command, Input, Options};
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
@@ -17,7 +19,7 @@ struct Control {
     editor: engine::Editor,
     options: Options,
     changed: u64,
-    excerpt: Option<Value>,
+    excerpt: Option<Excerpt>,
     _session: Session,
 }
 struct Audio {
@@ -156,12 +158,16 @@ impl Control {
             .iter()
             .position(|t| t.id == id)
             .ok_or_else(|| format!("Нет дорожки #{id}"))?;
-        if self.options.routing == engine::Routing::Tracks
-            && index + self.options.first as usize > 16
-        {
-            return Err("Для этой дорожки нет MIDI-канала. Уменьшите номер первого канала или смените режим каналов".into());
-        }
+        comparisons::check_channel(self.options, index)?;
         Ok(index as u8)
+    }
+    fn host_bpm(&self) -> f64 {
+        let raw = self.editor.status.bpm.load(Relaxed);
+        if raw == 0 {
+            self.desk.doc.project.bpm
+        } else {
+            raw as f64 / 100.
+        }
     }
     fn request(&mut self, req: &Value) -> Result<Value> {
         let old = self.desk.doc.revision;
@@ -198,13 +204,7 @@ impl Control {
             "fiveNotes" => {
                 // A tempo change can arrive between two editor polls.
                 // Read the latest audio block before offering a timed bend.
-                let raw = self.editor.status.bpm.load(Relaxed);
-                let bpm = if raw == 0 {
-                    self.desk.doc.project.bpm
-                } else {
-                    raw as f64 / 100.
-                };
-                scale::choices(&self.desk.doc, a, Some(bpm))?
+                scale::choices(&self.desk.doc, a, Some(self.host_bpm()))?
             }
             "vstStep" => {
                 let target = parse(&a["target"])?;
@@ -217,7 +217,8 @@ impl Control {
                 Value::Null
             }
             "finishExcerpt" => {
-                if self.excerpt.as_ref().is_some_and(|s| s["key"] == a["key"]) {
+                if matches!(&self.excerpt, Some(Excerpt::Selection(info)) if info["key"] == a["key"])
+                {
                     self.editor.finish_excerpt()?;
                     self.excerpt = None;
                 }
@@ -250,7 +251,13 @@ impl Control {
                 Value::Null
             }
             "off" => {
-                self.editor.command(Command::Off(parse(&a["token"])?))?;
+                let token = parse(&a["token"])?;
+                if matches!(self.excerpt, Some(Excerpt::Dialog(id)) if token == id) {
+                    self.editor.finish_excerpt()?;
+                    self.excerpt = None;
+                } else {
+                    self.editor.command(Command::Off(token))?;
+                }
                 self.desk.command(req)?
             }
             "tryTuning" => {
@@ -306,7 +313,7 @@ impl Control {
                 }
                 let out = json!({"at":part.from,"playing":true,"audition":info});
                 info.as_object_mut().unwrap().remove("ids");
-                self.excerpt = Some(info);
+                self.excerpt = Some(Excerpt::Selection(info));
                 out
             }
             "transport" => {
@@ -372,8 +379,18 @@ impl Control {
                     v["playing"] = json!(s.running.load(Acquire));
                     v["at"] = json!(s.position.load(Relaxed));
                     v["lead_frames"] = json!(0);
-                    if s.excerpt.load(Acquire) {
-                        v["audition"] = json!(self.excerpt);
+                    if s.excerpt.load(Acquire)
+                        && let Some(source) = &self.excerpt
+                    {
+                        match source {
+                            Excerpt::Selection(info) => v["audition"] = info.clone(),
+                            Excerpt::Dialog(_) => {
+                                // A tool can audition a temporary score of a different length.
+                                // Keep the main playhead parked during that comparison.
+                                v["at"] = self.desk.seek.into();
+                                v["playing"] = false.into();
+                            }
+                        }
                     }
                 }
                 v["plugin"] = self.status();
@@ -398,7 +415,15 @@ impl Control {
             "midiConnect" | "dawOpen" | "dawPlay" => {
                 return Err("Используйте вход и выход VST3 в FL Studio".into());
             }
-            _ => self.desk.command(req)?,
+            _ => {
+                let mut instrument = Instrument {
+                    tempo: self.host_bpm(),
+                    editor: &mut self.editor,
+                    options: self.options,
+                    excerpt: &mut self.excerpt,
+                };
+                self.desk.dispatch(req, &mut instrument)?
+            }
         };
         if self.desk.doc.revision != old {
             self.publish()

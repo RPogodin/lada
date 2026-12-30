@@ -308,6 +308,20 @@ struct Instance {
             check(peak > .00001 && notes == 0, "audible audio");
         stop();
     }
+    void testShift(NSString *label, bool midi) {
+        check([js(web, @"select([1]);await shiftPanel();"
+                       "const start=performance.now();"
+                       "while($('#sfAfter')?.disabled && performance.now()-start < 2500)"
+                       "  await new Promise(done=>setTimeout(done,40));"
+                       "if(!$('#sfAfter') || $('#sfAfter').disabled)return false;"
+                       "$('#sfAfter').click();await rpc('vstInfo');"
+                       "return $('#dialogError').hidden && $('#sfSteps').value==='1'") boolValue],
+              "listen to a one-step shift without applying it");
+        play(label, midi, true, true, 1, 69.5);
+        check([js(web, @"$('#cancel').click();await rpc('vstInfo');"
+                       "return !dialog.open && p.tracks[0].notes[0].step===0") boolValue],
+              "close comparison without editing the host score");
+    }
     void testMeter(NSString *label, bool exact) {
         check([js(web, @"await vstTestPair();return vstTestState?.ticket!=null") boolValue],
               "request a fresh pitch check");
@@ -487,6 +501,7 @@ static void test(NSString *which) {
         b.play(@"test-pair", true, false, true, 2);
         js(b.web, @"$('#lrTest').click();$('#lrPanic').click();await rpc('vstInfo');return true");
         b.play(@"test-cancel", true, false, true, 0);
+        b.testShift(@"shift-midi", true);
         check([js(b.web, @"fivePanel();return !!document.querySelector('#fiveRoot');") boolValue],
               "five-note panel");
         spin(.3);
@@ -676,6 +691,8 @@ static void test(NSString *which) {
     a.play(which, false, false);
     spin(.9);
     a.play([which stringByAppendingString:@"-warm"], false, false);
+    if (!meter)
+        a.testShift([@"shift-" stringByAppendingString:which], false);
     if (meter)
         a.testMeter([@"meter-" stringByAppendingString:which],false);
     if ([which isEqual:@"dls"]) {

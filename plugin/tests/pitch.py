@@ -39,6 +39,13 @@ for name in sys.argv[1:]:
     else:
         raw=Path('target/roll-test',name+'.f32').read_bytes()
         a=struct.unpack('<%df'%(len(raw)//4),raw)
+    if name.startswith('shift-'):
+        # Move the first note in the fixture up by one step of 24 EDO.
+        # Ignore the attack and any release tail after the 800-tick note.
+        hz, error = pitch(a[3840:15360], 440.*2**(1/24), refine=True)
+        print(f'{name} {hz:.3f} Hz, {error:+.3f} cent error mod octave')
+        assert abs(error) < 10
+        continue
     if name.startswith('meter-'):
         raw = Path('target/roll-test',name+'-right.f32').read_bytes()
         other = struct.unpack('<%df'%(len(raw)//4),raw)

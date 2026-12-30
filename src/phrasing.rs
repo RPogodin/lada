@@ -148,14 +148,13 @@ impl Shape {
             let row = |v: &Note| [v.start, v.duration, u32::from(v.velocity)];
             rows.push([row(n), row(dest)]);
         }
-        let to = end.min(p.after(from, 12.));
-        let report = json!({"rows":rows,"from":from,"to":to,"end":end,"seconds":p.seconds_between(from,to),
+        let report = json!({"rows":rows,"from":from,"end":end,
             "lowest":lowest,"highest":highest,"total":ids.len(),"changed":changed});
         Ok(Comparison {
             candidate,
             ids,
             from,
-            to,
+            end,
             report,
         })
     }
@@ -165,7 +164,7 @@ pub(crate) struct Comparison {
     pub candidate: Project,
     pub ids: HashSet<u32>,
     pub from: u32,
-    pub to: u32,
+    pub end: u32,
     pub report: Value,
 }
 

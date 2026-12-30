@@ -5,7 +5,12 @@ use crate::{
 };
 
 impl Desktop {
-    pub(super) fn repeats(&mut self, method: &str, a: &Value) -> Result<Value> {
+    pub(super) fn repeats(
+        &mut self,
+        out: &mut dyn PreviewOutput,
+        method: &str,
+        a: &Value,
+    ) -> Result<Value> {
         self.doc.check(parse(&a["revision"])?)?;
         let p = &self.doc.project;
         if method == "repeatPlay" {
@@ -20,23 +25,22 @@ impl Desktop {
             t.notes.retain(|n| ids.contains(&n.id));
             let from = t.notes.iter().map(|n| n.start).min().unwrap();
             let end = t.notes.iter().map(Note::end).max().unwrap();
-            let to = end.min(p.after(from, 30.));
+            let to = end.min(out.after(p, from, 30.));
             let mix = a["mix"] == true;
-            let source = if mix { p } else { &selected };
-            let render = Render::new(
-                source,
+            if mix {
+                selected.clone_from(p);
+            }
+            return out.play(
+                self,
+                selected,
                 Region {
                     from,
                     to: Some(to),
                     track: (!mix).then_some(id),
                     looping: false,
                 },
-                &mut self.cache,
-                &|s| self.workspace.audio(s),
-            )?;
-            self.player.off(9822)?;
-            self.player.preview(render, 9822)?;
-            return Ok(json!({"from":from,"to":to,"seconds":p.seconds_between(from,to)}));
+                9822,
+            );
         }
         let find: Find = parse(&a["find"])?;
         let motif: Plan = parse(&a["motif"])?;

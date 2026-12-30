@@ -22,6 +22,7 @@ Set `VST3_SDK` to an absolute path for an existing SDK. The result is `target/ro
 scripts/test-roll-host.sh headless
 LADA_LANG=en LADA_ROLL_VISIBLE=1 scripts/test-roll-host.sh ui
 scripts/test-roll-host.sh dls
+python3 plugin/tests/pitch.py shift-dls
 scripts/test-roll-host.sh meter-dls
 python3 plugin/tests/pitch.py meter-tone meter-dls
 REUSE_ROLL=1 scripts/package-roll.sh

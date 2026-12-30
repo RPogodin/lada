@@ -77,11 +77,13 @@ Stop the host transport and select notes in Lada Roll. Click **Variations** besi
 
 Click **Five notes** on an empty track, or find it with **⌘K**. The five-note choices, the scale picker and Scala previews play through the selected output. With **Channel per track**, Lada uses the channel of the current track. Stop the host when comparing patches on a single channel so another note cannot compete for the same pitch bend. Close the picker to cancel the remaining notes.
 
+To compare a pitch on your patch, stop the DAW, select a note and open **Move notes** with **⌘K**. In 24 EDO, set **Steps** to 1. Alternate **Before** and **Shift** to hear 50 cents on the selected output. Close the dialog to keep the original. Slide, motif, counterline and harmony previews use the same route. The DAW sets the tempo. With **Follow FL Studio** selected, starting playback brings back the original part.
+
 Choose one of the 24 EDO buttons, enter 2–600 manually or choose an [unequal grid](tunings.md#unequal-grids). Click to add a note and drag its edges to resize it. Press **H** for pitch, pressure and brightness. **⇧Space** auditions the selection. If your DAW captures a shortcut, use the on-screen controls. Select EN or RU in the footer.
 
 ## Other instruments and MIDI output
 
-The direct route supports one AU MusicDevice or a compatible VST3 instrument with 32-bit processing, note input and main audio output. A VST3 synth must expose pitch bend via `IMidiMapping`. Pressure and CC74 support depend on the instrument and patch. Additional audio outputs are unavailable. Some analysis previews use the internal sound bank. Check final sound with the host playing.
+The direct route supports one AU MusicDevice or a compatible VST3 instrument with 32-bit processing, note input and main audio output. A VST3 synth must expose pitch bend via `IMidiMapping`. Pressure and CC74 support depend on the instrument and patch. Additional audio outputs are unavailable. Sample, patch, tempo map and mixer previews use Lada’s internal sound bank. Check final sound with the host playing.
 
 For separate FL channels, select **MIDI → FL channel** and match Lada’s wrapper Output port to the synth wrapper Input port. Try **Test** before writing a song. **This path was silent in FL Studio 20.0.5.91 on the test Mac.** Direct AU and VST3 hosting worked there. See the [host test notes](ROLL-QA.md).
 

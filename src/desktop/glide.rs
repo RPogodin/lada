@@ -2,7 +2,12 @@ use super::*;
 use std::collections::HashSet;
 
 impl Desktop {
-    pub(super) fn glide(&mut self, method: &str, a: &Value) -> Result<Value> {
+    pub(super) fn glide(
+        &mut self,
+        out: &mut dyn PreviewOutput,
+        method: &str,
+        a: &Value,
+    ) -> Result<Value> {
         self.doc.check(parse(&a["revision"])?)?;
         let plan: crate::glide::Plan = parse(&a["plan"])?;
         let mut candidate = self.doc.project.clone();
@@ -48,20 +53,17 @@ impl Desktop {
         let from = parse::<Option<u32>>(&a["from"])?
             .unwrap_or(report.from)
             .clamp(report.from, report.to - 1);
-        let to = candidate.after(from, 30.).min(report.to);
-        let r = Render::new(
-            &candidate,
+        let to = out.after(&candidate, from, 30.).min(report.to);
+        out.play(
+            self,
+            candidate,
             Region {
                 from,
                 to: Some(to),
                 track: (!mix).then_some(plan.track),
                 looping: false,
             },
-            &mut self.cache,
-            &|s| self.workspace.audio(s),
-        )?;
-        self.player.off(9821)?;
-        self.player.preview(r, 9821)?;
-        Ok(json!({"from":from,"to":to,"seconds":candidate.seconds_between(from,to)}))
+            9821,
+        )
     }
 }

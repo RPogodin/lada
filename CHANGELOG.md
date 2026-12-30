@@ -8,6 +8,10 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 - **Test** in Lada Roll shows the target and measured interval from the test tone or a directly hosted synth. The display includes both frequencies, the difference in cents and a hint when the pitch is unstable. The check runs locally with the transport stopped.
 
+### Changed
+
+- Lada Roll plays note moves, slides, motifs, harmony, tuning comparisons and typed or drawn phrases through the selected instrument or MIDI output. Comparisons use the host tempo, preserve track channels and return to the original cursor when they finish.
+
 ### Fixed
 
 - Piano roll column headings keep their spacing in compact windows. The Russian plug-in now labels the track velocity control in Russian.

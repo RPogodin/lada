@@ -496,6 +496,7 @@ pub struct Engine {
     next: usize,
     time: f64,
     expected: f64,
+    home: f64,
     follows: bool,
     local: bool,
     gate: Option<i32>,
@@ -543,6 +544,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             next: 0,
             time: 0.,
             expected: 0.,
+            home: 0.,
             follows: false,
             local: false,
             muted: false,
@@ -886,6 +888,7 @@ impl Engine {
             let old = std::mem::replace(&mut self.plan, main);
             self.plan.other = Some(old);
         }
+        self.time = self.home;
         self.local = false;
         self.limit = u32::MAX;
         self.next = 0;
@@ -1046,6 +1049,9 @@ impl Engine {
             && let Some(next) = self.status.take()
         {
             if self.plan.excerpt.is_some() {
+                // Replacing a comparison (including A/B in one block)
+                // always starts from the original transport position.
+                self.time = self.home;
                 self.local = false;
             }
             let routing = self.plan.options != next.options
@@ -1060,6 +1066,7 @@ impl Engine {
             let _ = self.retire.push(old);
             self.status.steals.store(0, Relaxed);
             if let Some((from, _)) = self.plan.excerpt {
+                self.home = self.time;
                 self.local = true;
                 self.gate = None;
                 self.time = from as f64;
@@ -1213,10 +1220,10 @@ impl Engine {
                     self.locate(start, &mut port)
                 } else if self.time + half >= length {
                     self.silence(&mut port, false);
+                    self.time = length;
                     self.leave_excerpt(&mut port);
                     self.local = false;
                     self.gate = None;
-                    self.time = length;
                     self.muted = self.follows
                 }
                 if self.running() {
