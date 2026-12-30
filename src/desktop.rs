@@ -777,7 +777,7 @@ impl Desktop {
             "transport" | "fivePlay" => {
                 if method == "fivePlay" {
                     self.doc.check(rev()?)?;
-                    let (p, plan) = scale::phrase_preview(&self.doc.project, a)?;
+                    let (p, plan) = scale::phrase_preview(&self.doc.project, a, None)?;
                     self.audition(p, plan)?;
                 } else {
                     self.transport(parse(a)?)?;
@@ -816,16 +816,7 @@ impl Desktop {
                 }
                 Ok(report)
             }
-            "fiveNotes" => {
-                self.doc.check(rev()?)?;
-                let p = &self.doc.project;
-                let tonic = parse(&a["tonic"])?;
-                let mut sets = json!(crate::five::choices(p.grid(), tonic)?);
-                if let Some(s) = parse::<Option<crate::five::Selection>>(&a["selection"])? {
-                    sets["variations"] = json!(s.variations(p, tonic)?);
-                }
-                Ok(sets)
-            }
+            "fiveNotes" => scale::choices(&self.doc, a, None),
             "scalePreview" => {
                 self.doc.check(rev()?)?;
                 let (p, len) = scale::preview(&self.doc.project, a)?;

@@ -11,8 +11,8 @@ function commandActions() {
       uiText('Варианты фразы'),
       '',
       () => variationPanel(),
-      !selected.size || !lastDoc.supports_variations,
-      uiText('сравнить терции септимы сравнение вариации compare thirds sevenths variation'),
+      !canVary(),
+      uiText('сравнить терции септимы сравнение вариации подъезд compare thirds sevenths variation approach scoop'),
     ],
     [
       'contour',

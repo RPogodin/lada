@@ -84,7 +84,7 @@ struct Instance {
     IPlugView *view = nullptr;
     NSWindow *window = nil;
     WKWebView *web = nil;
-    double rate = 48000;
+    double rate = 48000, tempo = 120;
     bool active = false;
     Instance() {
         check(factory->createInstance(info.cid, IComponent::iid, (void **)&component) == kResultOk, "create");
@@ -176,7 +176,7 @@ struct Instance {
         check(component->setState(&state) == kResultOk, "restore");
     }
     void play(NSString *label, bool midi = false, bool requireTone = true, bool preview = false,
-              int previewNotes = 6, double expectedPitch = -1) {
+              int previewNotes = 6, double expectedPitch = -1, double arrival = -1) {
         start();
         EventList in(256), out(4096);
         float l[1024]{}, r[1024]{};
@@ -186,7 +186,7 @@ struct Instance {
         buffer.channelBuffers32 = stereo;
         ProcessContext context{};
         context.sampleRate = rate;
-        context.tempo = 120;
+        context.tempo = tempo;
         context.timeSigNumerator = 4;
         context.timeSigDenominator = 4;
         ProcessData data{};
@@ -198,15 +198,23 @@ struct Instance {
         data.outputEvents = &out;
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
+        const bool pair = [label isEqual:@"test-pair"];
+        const bool repeat = [label isEqual:@"approach-repeat"];
         int wheel[16]{};
+        int voice = -1, key = -1, onset = -1, settled = -1;
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
         for (int i = 0; i < 97000;) {
+            if (repeat && i == 260 * 257) {
+                check([js(web, @"dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}));"
+                               "await rpc('vstInfo');return $('#varStop').disabled;") boolValue],
+                      "stop repeating variation from keyboard");
+            }
             bool playing = !preview && i < 96000;
             context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
                             ProcessContext::kTimeSigValid | (playing ? ProcessContext::kPlaying : 0);
             context.projectTimeSamples = i;
-            context.projectTimeMusic = i / 24000.;
+            context.projectTimeMusic = i * tempo / (rate * 60.);
             data.numSamples = std::min(playing ? 96000 - i : 97000 - i, 257);
             out.clear();
             check(dsp->process(data) == kResultOk, "process");
@@ -215,22 +223,55 @@ struct Instance {
                 out.getEvent(j, e);
                 check(e.sampleOffset >= 0 && e.sampleOffset < data.numSamples, "offset");
                 if (e.type == Event::kNoteOnEvent) {
+                    if (pair) {
+                        const int ch = e.noteOn.channel;
+                        check(ch >= 0 && ch < 16, "test pair channel");
+                        const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
+                        check(pitch == 69. + notes / 2. && i + e.sampleOffset == notes * 21600,
+                              "test pitch and onset at 48 kHz");
+                    }
                     if (expectedPitch >= 0) {
                         const int ch = e.noteOn.channel;
                         check(ch >= 0 && ch < 16, "preview channel");
                         const double pitch = e.noteOn.pitch + (wheel[ch] - 8192) / 4096.;
                         check(std::abs(pitch - expectedPitch) < 0.001, "preview pitch at note-on");
+                        voice = ch;
+                        key = e.noteOn.pitch;
+                        onset = i + e.sampleOffset;
+                        settled = -1;
+                        if (repeat)
+                            check(onset == notes * 20000, "exact 800-tick variation loop");
                     }
                     ++notes;
                 }
-                if (e.type == Event::kNoteOffEvent)
+                if (e.type == Event::kNoteOffEvent) {
+                    if (pair)
+                        check(i + e.sampleOffset == (offs ? 55200 : 17280), "test note release at 48 kHz");
+                    if (arrival >= 0) {
+                        check(voice == e.noteOff.channel && e.noteOff.pitch == key && settled >= 0,
+                              "approach settled before release");
+                        check(std::abs(key + (wheel[voice] - 8192) / 4096. - arrival) < 0.001,
+                              "approach holds target until release");
+                        voice = -1;
+                    }
                     ++offs;
+                }
                 if (e.type == Event::kLegacyMIDICCOutEvent && e.midiCCOut.controlNumber == kPitchBend) {
                     ++bends;
                     int b = e.midiCCOut.value + 128 * e.midiCCOut.value2;
                     const int ch = e.midiCCOut.channel;
                     check(ch >= 0 && ch < 16, "preview pitch bend channel");
                     wheel[ch] = b;
+                    if (arrival >= 0 && ch == voice && settled < 0 &&
+                        std::abs(key + (b - 8192) / 4096. - arrival) < 0.001) {
+                        settled = i + e.sampleOffset - onset;
+                        // The fixture uses 800-tick notes. The final MIDI
+                        // update can be one control interval after arrival.
+                        const double target = rate * std::min(0.1, 200. * 60 / (960. * tempo));
+                        printf("Approach at %.0f BPM reached target after %d frames, expected %.1f\n",
+                               tempo, settled, target);
+                        check(std::abs(settled - target) <= 48, "approach follows host BPM");
+                    }
                     if (abs(b - 8192) > 100)
                         ++detuned;
                 }
@@ -250,8 +291,9 @@ struct Instance {
                    atomically:YES],
               "audio file");
         if (preview && midi)
-            check(notes == previewNotes && offs == previewNotes && detuned > 0 && power < 1e-10,
-                  "detuned MIDI preview while host is stopped");
+            check(notes == previewNotes && offs == previewNotes &&
+                      (previewNotes ? detuned > 0 : detuned == 0) && power < 1e-10,
+                  "MIDI preview while host is stopped");
         else if (midi)
             check(notes > 0 && notes == offs && detuned > 0 && power < 1e-10, "MIDI only");
         else if (requireTone)
@@ -408,6 +450,10 @@ static void test(NSString *which) {
         return;
     if ([which isEqual:@"ui"]) {
         b.show();
+        js(b.web, @"$('#lrTest').click();await rpc('vstInfo');return true");
+        b.play(@"test-pair", true, false, true, 2);
+        js(b.web, @"$('#lrTest').click();$('#lrPanic').click();await rpc('vstInfo');return true");
+        b.play(@"test-cancel", true, false, true, 0);
         check([js(b.web, @"fivePanel();return !!document.querySelector('#fiveRoot');") boolValue],
               "five-note panel");
         spin(.3);
@@ -425,9 +471,34 @@ static void test(NSString *which) {
                           "return document.querySelector('#dialogError').hidden") boolValue],
               "selected phrase audition");
         b.play(@"variation-midi", true, false, true, 1);
+        check([js(b.web, @"document.querySelector('[data-variation=approach]').click();await rpc('vstInfo');"
+                         "return document.querySelector('#dialogError').hidden") boolValue],
+              "pitch approach preview");
+        b.play(@"approach-midi", true, false, true, 1, 71.5, 72.);
+        check([js(b.web, @"$('#varLoop').checked=true;"
+                         "const el=$('[data-variation=approach]');"
+                         "const code='Digit'+el.getAttribute('aria-keyshortcuts');"
+                         "dialog.dispatchEvent(new KeyboardEvent('keydown',{code}));"
+                         "await rpc('vstInfo');return !$('#varStop').disabled;") boolValue],
+              "start repeating variation from keyboard");
+        b.play(@"approach-repeat", true, false, true, 4, 71.5, 72.);
+        js(b.web, @"$('#varLoop').checked=false;return true");
+        // Change the host tempo without editing the saved 140 BPM sheet.
+        b.tempo = 180.;
+        js(b.web, @"document.querySelector('[data-variation=lift]').click();await rpc('vstInfo');return true");
+        b.play(@"variation-fast", true, false, true, 1);
+        // The editor can still show the previous tempo until its next poll.
+        check([js(b.web, @"$('#cancel').click();vstStatus.bpm=120;variationPanel(0);"
+                         "return p.bpm===140&&(await rpc('vstInfo')).bpm===180;") boolValue],
+              "host tempo changes leave saved tempo alone");
+        check([js(b.web, @"$('#varMix').checked=false;const el=$('[data-variation=approach]');"
+                         "el.click();await rpc('vstInfo');return el.innerText.includes('69');") boolValue],
+              "approach length follows transport");
+        b.play(@"approach-fast", true, false, true, 1, 71.5, 72.);
+        b.tempo = 120.;
         check([js(b.web, @"document.querySelector('#cancel').click();"
-                          "return current().notes.find(n=>n.id===4).step===6") boolValue],
-              "temporary note shift stays out of project");
+                          "const n=current().notes.find(n=>n.id===4);return n.step===6&&!n.bend?.length") boolValue],
+              "temporary shift and approach stay out of project");
         b.resize(840, 500);
         check([js(b.web, @"await settings({tonic:0,scale:[0,7,10,14,20]});"
                          "exportPanel();const mode=$('#format');mode.value='tun';mode.onchange();"

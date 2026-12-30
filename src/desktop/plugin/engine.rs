@@ -198,6 +198,7 @@ pub struct ScaleRun {
     track: u8,
     interval: f64,
     duration: f64,
+    last_duration: f64,
     velocity: u8,
     origin: u64,
     index: usize,
@@ -317,7 +318,27 @@ impl Editor {
             track,
             interval: ticks as f64 * per_tick / notes.len() as f64,
             duration: first.duration as f64 * per_tick,
+            last_duration: first.duration as f64 * per_tick,
             velocity: first.velocity,
+            origin: 0,
+            index: 0,
+        }))
+    }
+    /// Schedule the pair as a single audition. Stop, bypass or a new test
+    /// must also cancel a second note that has not started yet.
+    pub fn test_tuning(&mut self, p: &Project, step: i32, track: u8) -> Result<()> {
+        if !(-5 * p.edo..4 * p.edo).contains(&step) {
+            return Err("Проверьте высоту ноты".into());
+        }
+        self.command(Command::Scale(ScaleRun {
+            pitches: [step, step + 1]
+                .map(|s| midi(p.grid(), p.reference_hz, s, 0.))
+                .into(),
+            track,
+            interval: 0.45,
+            duration: 0.36,
+            last_duration: 0.7,
+            velocity: 104,
             origin: 0,
             index: 0,
         }))
@@ -844,16 +865,22 @@ impl Engine {
             return;
         };
         let pitch = run.pitches[run.index];
+        let last = run.index + 1 == run.pitches.len();
+        let duration = if last {
+            run.last_duration
+        } else {
+            run.duration
+        };
         let attack = Attack {
             src: Source::Preview(SCALE_TOKEN),
             track: run.track,
             pitch,
             key: key(pitch, &[], self.plan.options.bend).0,
             vel: run.velocity,
-            until: self.frame + (port.rate * run.duration).round() as u64,
+            until: self.frame + (port.rate * duration).round() as u64,
         };
         run.index += 1;
-        if run.index == run.pitches.len() {
+        if last {
             self.cancel_scale();
         } else {
             // Round each absolute onset once. Long scales cannot accumulate

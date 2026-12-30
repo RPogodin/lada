@@ -38,12 +38,15 @@ function tempoClock(project = p) {
   scoreClocks.set(project, clock);
   return clock;
 }
-const noteSeconds = (n) => tempoClock().between(n.start, n.start + n.duration);
+const hostTempo = () => window.LADA_VST ? vstStatus?.bpm || p.bpm : undefined;
+const noteSeconds = (n) => window.LADA_VST
+  ? (60 * n.duration) / (ppq * hostTempo())
+  : tempoClock().between(n.start, n.start + n.duration);
 
 // A single-note audition uses a separate, fixed duration player. Preserve
 // the beat positions of its bends when listening outside the project.
 function auditionCurve(n, points) {
-  if (!points?.length || !p.tempo?.length) return points;
+  if (window.LADA_VST || !points?.length || !p.tempo?.length) return points;
   const clock = tempoClock(),
     span = noteSeconds(n);
   const timed = points.map((b) => ({ ...b }));

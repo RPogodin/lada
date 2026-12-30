@@ -89,12 +89,10 @@ function vstBoot(info) {
       .catch(fail);
   };
   $('#lrTest').onclick = () => {
-    const chosen = Math.min(4 * p.edo - 1, selNotes()[0]?.step ?? 0);
-    preview(chosen, { seconds: 0.36, token: 9626 });
-    setTimeout(() => preview(chosen + 1, { seconds: 0.7, token: 9626 }), 450);
-    toast(
-      uiText`${fmt(toHz(chosen), 2)} → ${fmt(toHz(chosen + 1), 2)} Гц · ${fmt(stepCents(chosen + 1) - stepCents(chosen), 2)} ¢`,
-    );
+    const step = Math.min(4 * p.edo - 1, selNotes()[0]?.step ?? 0);
+    rpc('vstTest', { revision, track: trackID, step })
+      .then(({ from, to, cents }) => toast(uiText`${fmt(from, 2)} → ${fmt(to, 2)} Гц · ${fmt(cents, 2)} ¢`))
+      .catch(fail);
   };
   $('#bpm').title = uiText('Темп задаётся в FL Studio');
   $('#bpm').readOnly = true;
@@ -204,7 +202,11 @@ function vstTracks() {
 }
 function vstUpdate(data) {
   if (!data.plugin) return;
+  const previousTempo = vstStatus?.bpm;
   vstStatus = data.plugin;
+  if (previousTempo !== vstStatus.bpm && !data.restored && selected.size && !lastDoc?.supports_variations) {
+    $('#varButton').hidden = !canVary();
+  }
   const held = vstEntryTarget() ? data.held_steps || [] : [];
   if (held.join() !== vstHeldSteps.join()) {
     vstHeldSteps = held;

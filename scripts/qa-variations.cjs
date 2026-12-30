@@ -39,9 +39,12 @@ module.exports = async function checkVariations(page) {
   await page.waitForSelector(picker + 'original]');
   assert.equal(await page.locator('#modalName').innerText(), title + ' · 24 EDO');
   assert.equal(await page.locator('#form [type=submit]').isDisabled(), true);
-  assert.equal(await page.locator('#variations button').count(), 3);
+  assert.equal(await page.locator('#variations button').count(), 4);
+  assert.match(await page.innerText(picker + 'approach]'), en ? /Pitch approach/ : /Подъезд/);
   assert.equal(await page.locator('#varMix').isChecked(), true);
-  await click(picker + 'original]');
+  assert.equal(await page.locator('#varLoop').isChecked(), false);
+  assert.equal(await page.locator(picker + 'original]').getAttribute('aria-keyshortcuts'), '1');
+  await page.keyboard.press('1');
   await page.waitForSelector('[data-variation=original][aria-pressed=true]');
   assert.equal(await page.locator('#form [type=submit]').isDisabled(), true);
   await click(picker + 'lift]');
@@ -65,11 +68,17 @@ module.exports = async function checkVariations(page) {
     true,
   );
   await click('#varMix');
-  await click(picker + 'low]');
+  await click('#varLoop');
+  await page.keyboard.press('3');
   await page.waitForSelector('[data-variation=low][aria-pressed=true]');
-  await click('#varStop');
+  await page.waitForFunction(() => pickPlayback?.repeat && !pickPlayback.mix);
+  await page.keyboard.press('0');
+  await page.waitForFunction(() => !pickPlayback);
+  await page.keyboard.press('1');
+  await page.waitForFunction(() => pickPlayback?.repeat);
   await click('#cancel');
   await idle();
+  await page.waitForFunction(() => !pickPlayback);
   assert.deepEqual(await score(), original);
   await page.setViewportSize(size);
   await click('#commands');
@@ -88,7 +97,31 @@ module.exports = async function checkVariations(page) {
   assert.deepEqual(await score(), expected);
   await page.evaluate(() => historyStep(false));
   assert.deepEqual((await score()).p, original.p);
-  // Dense grids have many candidate thirds. Keep the four rows within
+  await page.evaluate(() => select(current().notes.map((n) => n.id)));
+  await click('#varButton');
+  await page.waitForSelector(picker + 'approach]');
+  await page.keyboard.press('4');
+  await page.waitForSelector('[data-variation=approach][aria-pressed=true]');
+  assert.match(await page.innerText('#varHint'), en ? /rhythm/ : /Ритм/);
+  assert.deepEqual((await score()).p, original.p);
+  await click('#form [type=submit]');
+  await idle();
+  const entered = (await score()).p;
+  const last = entered.tracks[0].notes.at(-1);
+  assert.deepEqual(await page.evaluate(() => [...selected]), [last.id]);
+  await page.keyboard.press('h');
+  await page.waitForSelector('#bendEditor');
+  await click('#cancel');
+  await idle();
+  assert.equal(last.bend.length, 5);
+  assert.equal(last.bend[0].cents, 50);
+  assert.equal(last.bend.at(-1).cents, 0);
+  assert.ok(last.bend.at(-1).at <= 0.25000001);
+  delete last.bend;
+  assert.deepEqual(entered, original.p);
+  await page.evaluate(() => historyStep(false));
+  assert.deepEqual((await score()).p, original.p);
+  // Dense grids have many candidate thirds. Keep the five rows within
   // a small plug-in window and leave a new root local to this comparison.
   await page.evaluate(async () => {
     await newProject();
@@ -97,7 +130,7 @@ module.exports = async function checkVariations(page) {
       [0, 40, 67, 41, 67, 43, 67, 47, 67, 49, 67, 51, 67, 130, 93, 134].map((step, i) => ({
         step,
         start: i * 240,
-        duration: 180,
+        duration: i === 6 ? 240 : 180,
         velocity: 86,
       })),
     );
@@ -106,7 +139,13 @@ module.exports = async function checkVariations(page) {
   await page.setViewportSize({ width: 840, height: 500 });
   await click('#varButton');
   await page.waitForSelector(picker + 'low]');
-  assert.equal(await page.locator('#variations button').count(), 4);
+  assert.equal(await page.locator('#variations button').count(), 5);
+  if (process.env.LADA_PICTURES) {
+    await page.locator('#dialog').screenshot({
+      path: (en ? 'output/playwright/en' : 'output/playwright') + '/approach-small.png',
+      animations: 'disabled',
+    });
+  }
   assert.equal(
     await page.evaluate(() => {
       const body = $('#dialogBody');
@@ -123,9 +162,16 @@ module.exports = async function checkVariations(page) {
   assert.equal(await page.evaluate(() => p.tonic), 0);
   await page.evaluate(async () => {
     await settings({ edo: 9, tonic: 0, scale: [] });
-    select(current().notes.map((n) => n.id));
+    select([current().notes[0].id]);
   });
   assert.equal(await page.locator('#varButton').isVisible(), false);
+  await page.evaluate(() => select([current().notes[6].id]));
+  await click('#varButton');
+  await page.waitForSelector(picker + 'approach]');
+  assert.ok(await page.locator('#varRoot').isHidden());
+  assert.equal(await page.locator('#variations button').count(), 2);
+  await click('#cancel');
+  await idle();
   await page.setViewportSize(size);
   console.log(title + ' · preview, mix, solo, compact UI, selected-only shift, expression and undo');
 };

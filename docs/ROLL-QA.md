@@ -39,6 +39,20 @@ The same recall procedure on the Intel slice gave these readings. The controller
 
 These are pitch-bend measurements through the plug-in. See [the file tests](BUILD.md#check-external-tuning-formats) for the separate AnaMark and Scala checks.
 
+## Lada Roll 1.5 timing checks
+
+The isolated host runs the actual VST3 editor with 257-frame blocks at 48 kHz. The following measurements are MIDI events at the plug-in output. A receiving synth may smooth its response or add latency.
+
+| Action | Expected | Observed |
+| --- | --- | --- |
+| Test pair in 24 EDO | A4 then 50 cents higher | Starts at frames 0 and 21,600. Releases at 17,280 and 55,200. |
+| MIDI panic before the first block | No notes | No note-ons or note-offs |
+| Repeat an 800-tick pitch approach at 120 BPM | New onset every 20,000 frames | Four onsets exactly 20,000 frames apart, four releases after pressing 0 during the last pass |
+| Reach the target pitch during those repeats | 4,800 frames after each onset | 4,800, 4,816, 4,784 and 4,800 frames |
+| Reopen at 180 BPM with 140 BPM in the document | 3,333⅓ frames after onset | 3,328 frames |
+
+Both language modes passed. The test allows one millisecond for the final pitch update and checks that the note holds its target until release. It also checks that closing the comparison leaves the stored note and original tuning intact.
+
 ## Routing caveat
 
 Connecting two separate FL Studio wrappers through port 37 produced silence on the receiving channel in this FL Studio version. The isolated VST3 host received four note-ons, four note-offs and four pitch bends, two of them nonzero. Use [direct hosting](FL-STUDIO.md#connect-omnisphere) for this configuration.

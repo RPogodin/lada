@@ -321,6 +321,45 @@ fn preview_moves_like_the_score_even_while_the_host_is_stopped() {
 }
 
 #[test]
+fn tuning_test_follows_the_audio_clock_and_panic_can_cancel_both_notes() {
+    let p = project(vec![]);
+    let (mut ed, mut e) = pair(p.clone(), Options::default());
+    assert!(ed.test_tuning(&p, i32::MAX, 0).is_err());
+    assert!(ed.test_tuning(&p, -121, 0).is_err());
+    ed.test_tuning(&p, 0, 0).unwrap();
+    let heard = block(&mut e, 0., 56000, false, 40., &[]);
+    let ons = messages(&heard, 0x90);
+    let offs = messages(&heard, 0x80);
+    assert_eq!(ons.len(), 2);
+    assert_eq!(offs.len(), 2);
+    assert_eq!((ons[0].0, offs[0].0), (0, 17280));
+    assert_eq!((ons[1].0, offs[1].0), (21600, 55200));
+    for (i, (frame, ch, k)) in ons.into_iter().enumerate() {
+        assert_eq!((offs[i].1, offs[i].2), (ch, k));
+        let (_, _, lsb, msb) = *heard
+            .iter()
+            .find(|m| m.0 == frame && m.1 == 0xe0 + ch)
+            .unwrap();
+        let pitch = f64::from(k) + (f64::from(msb) * 128. + f64::from(lsb) - 8192.) / 4096.;
+        assert_eq!(pitch, 69. + i as f64 / 2.);
+    }
+
+    for delay in [0, 5000, 18000] {
+        ed.test_tuning(&p, 0, 0).unwrap();
+        if delay != 0 {
+            assert_eq!(
+                messages(&block(&mut e, 0., delay, false, 144., &[]), 0x90).len(),
+                1
+            );
+        }
+        ed.status.panic.store(true, Release);
+        let silent = block(&mut e, 0., 60000, false, 144., &[]);
+        assert!(messages(&silent, 0x90).is_empty());
+        assert!(e.scale.is_none());
+    }
+}
+
+#[test]
 fn five_notes_go_to_the_selected_synth_with_sample_accurate_bends() {
     let mut p = project(vec![]);
     let mut second = p.tracks[0].clone();
@@ -515,6 +554,65 @@ fn host_step_entry_listens_only_to_stopped_live_input() {
             assert_eq!(batch["chords"], serde_json::json!([[[expected, 96]]]));
         }
     }
+}
+
+#[test]
+fn repeated_approach_keeps_the_offered_bend_and_restores_the_original_host_part() {
+    let (mut c, mut audio) = super::super::Control::create().unwrap();
+    let mut p = project(vec![note(1, 0, 0, 720), note(2, 6, 960, 480)]);
+    p.loop_on = true;
+    p.bpm = 140.;
+    c.desk.doc.project = p;
+    c.publish();
+    block(&mut audio.engine, 0., 128, false, 180., &[]);
+    let state = c.encode().unwrap();
+    let mut args = serde_json::json!({
+        "revision":c.desk.doc.revision,"tonic":0,"selection":{"track":1,"ids":[2]}
+    });
+    let offer = c
+        .request(&serde_json::json!({"method":"fiveNotes","args":args}))
+        .unwrap();
+    assert_eq!(offer["host_bpm"], 180.);
+    assert!((offer["approach"]["arrival_ms"].as_f64().unwrap() - 1000. / 24.).abs() < 1e-8);
+
+    // The host changed tempo after the panel opened. It should play the
+    // offered curve in beats, for every pass through the temporary loop.
+    block(&mut audio.engine, 0., 128, false, 120., &[]);
+    args["host_bpm"] = offer["host_bpm"].clone();
+    args["mix"] = false.into();
+    args["repeat"] = true.into();
+    args["choice"] = "approach".into();
+    let played = c
+        .request(&serde_json::json!({"method":"fivePlay","args":args}))
+        .unwrap();
+    assert_eq!(played["audition"]["repeat"], true);
+    let heard = block(&mut audio.engine, 0., 37000, false, 120., &[]);
+    let ons = messages(&heard, 0x90);
+    assert_eq!(ons.len(), 4);
+    assert_eq!(messages(&heard, 0x80).len(), 3);
+    for (i, (frame, _, _)) in ons.into_iter().enumerate() {
+        assert_eq!(frame, i * 12000);
+        assert!(
+            heard.iter().any(|&(f, status, lsb, msb)| f == frame
+                && status == 0xe0
+                && lsb == 0
+                && msb == 48)
+        );
+    }
+    let actual = &audio.engine.plan.p.tracks[0].notes[0].bend;
+    assert_eq!(
+        serde_json::json!(actual),
+        offer["approach"]["edits"][0]["points"]
+    );
+    assert_eq!(c.encode().unwrap(), state);
+    c.request(
+        &serde_json::json!({"method":"finishExcerpt","args":{"key":played["audition"]["key"]}}),
+    )
+    .unwrap();
+    let ended = block(&mut audio.engine, 0., 25000, false, 120., &[]);
+    assert!(messages(&ended, 0x90).is_empty());
+    assert_eq!(messages(&ended, 0x80).len(), 1);
+    assert_eq!(audio.engine.plan.p, c.desk.doc.project);
 }
 
 #[test]

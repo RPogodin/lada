@@ -27,6 +27,14 @@ The **Phrase variations** command keeps all attacks, durations and expressive co
 
 We use two editable regions of the octave, from the nearest row to 7/6 through the nearest to 400 cents, and from 7/4 through 9/5, plus the third and seventh rows of the available templates. This includes the distinct 6/5 and 5/4 approximations in 53 EDO. The 100-cent maximum move, one beat of listening context and these interval ranges are design choices. They provide a starting point for comparison.
 
+## What happens at the start of one note?
+
+Brief pitch motion can change the perceived intonation of a sung tone. Listeners took both the pitch over time and the surrounding notes into account in [three experiments by Pfordresher and Larrouy-Maestri](https://doi.org/10.1037/xhp0000550). [Yamamoto and colleagues](https://archives.ismir.net/ismir2022/paper/000046.pdf) found upward scoops frequently in their annotated sample of J-pop performances. These findings motivated an option to audition one gesture in context. Their experiments do not establish an ideal bend for a synthesizer.
+
+**Pitch approach** starts below the note after a rest or repetition. Across a gap of up to 100 ms it uses the preceding single note's release pitch, including fine tuning and bends. It moves from that side by at most half the interval, capped at 50 cents. This leaves space between a close pair of pitches. If the remaining movement would be under 5 cents, Lada skips it.
+
+We chose a minimum length of 120 ms and a curve that settles within the first quarter of the note, up to 100 ms. The editor places five editable points using the tempo map. The plug-in uses the host tempo when the comparison opens. Like any bend, the committed curve stretches with the note if the tempo later changes. Listen to the approach both alone and with the other voices.
+
 ## What stays under the fingers?
 
 [A study of isomorphic pitch layouts](https://www.mdpi.com/2076-3417/8/12/2514) found better transfer to a new task for musicians, with mixed results for non-musicians. [A related experiment](https://www.mdpi.com/2076-3417/7/12/1218) looked at the adjacency of scale notes and performance accuracy. These studies used different instruments. Lada keeps its regular interval layouts and also offers an optional familiar piano shape.

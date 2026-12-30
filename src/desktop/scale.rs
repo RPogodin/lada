@@ -4,9 +4,35 @@ use super::*;
 
 pub(super) const TOKEN: u32 = 9802;
 
+fn phrase_clock(p: &Project, host_bpm: Option<f64>) -> Result<crate::tempo::Clock> {
+    match host_bpm {
+        Some(bpm) => crate::tempo::Clock::host(bpm),
+        None => Ok(p.clock()),
+    }
+}
+
+pub(super) fn choices(doc: &Document, a: &Value, host_bpm: Option<f64>) -> Result<Value> {
+    doc.check(parse(&a["revision"])?)?;
+    let p = &doc.project;
+    let tonic = parse(&a["tonic"])?;
+    let mut sets = json!(crate::five::choices(p.grid(), tonic)?);
+    if let Some(s) = parse::<Option<crate::five::Selection>>(&a["selection"])? {
+        s.compare_at(p, tonic, &phrase_clock(p, host_bpm)?)?
+            .attach(&mut sets);
+        if let Some(bpm) = host_bpm {
+            sets["host_bpm"] = json!(bpm);
+        }
+    }
+    Ok(sets)
+}
+
 /// Recompute the selected version on the revision checked by the caller.
-/// The UI sends only an ID. Preview and commit use the same shift operations.
-pub(super) fn phrase_preview(p: &Project, a: &Value) -> Result<(Project, bridge::AuditionPlan)> {
+/// The UI returns the choice ID and, in the plug-in, the offered tempo.
+pub(super) fn phrase_preview(
+    p: &Project,
+    a: &Value,
+    host_bpm: Option<f64>,
+) -> Result<(Project, bridge::AuditionPlan)> {
     let selection: crate::five::Selection = parse(&a["selection"])?;
     let id = a["choice"].as_str().ok_or("Проверьте лад и тонику")?;
     let tonic = parse(&a["tonic"])?;
@@ -17,19 +43,18 @@ pub(super) fn phrase_preview(p: &Project, a: &Value) -> Result<(Project, bridge:
     let other = if id == "original" {
         p.clone()
     } else {
-        let variant = selection
-            .variations(p, tonic)?
-            .into_iter()
-            .find(|v| v.id == id)
+        let edits = selection
+            .compare_at(p, tonic, &phrase_clock(p, host_bpm)?)?
+            .edits(id)
             .ok_or("Этот вариант недоступен для выбранных нот")?;
-        crate::edit::edited(p, variant.into_edits())?
+        crate::edit::edited(p, edits)?
     };
     let mut plan = Transport {
         action: Action::Audition,
         track: Some(selection.track),
         ids: Some(selection.ids),
         mix: Some(mix),
-        repeat: Some(false),
+        repeat: parse(&a["repeat"])?,
         revision: parse(&a["revision"])?,
         at: None,
     }

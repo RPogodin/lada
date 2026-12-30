@@ -742,10 +742,20 @@ output {
   gap: 4px;
 }
 .varHead {
-  padding: 0 12px 0 36px;
+  padding: 0 12px 0 64px;
 }
 #varStop {
   margin-right: auto;
+}
+#variations kbd,
+#varStop kbd {
+  padding: 2px 4px;
+  text-align: center;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
 }
 #variations {
   display: grid;
@@ -753,7 +763,7 @@ output {
 }
 #variations button {
   display: grid;
-  grid-template-columns: 16px 154px minmax(0, 1fr) auto;
+  grid-template-columns: 20px 16px 148px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   min-height: 52px;
@@ -832,7 +842,7 @@ output {
 .fiveLine span:last-child {
   color: var(--muted);
 }
-@media (max-height: 560px) {
+@media (max-height: 600px) {
   #dialogBody:has(#fiveChoices, #variations) {
     padding-block: 12px;
   }
@@ -844,8 +854,15 @@ output {
     min-height: 48px;
   }
   #variations button {
-    padding-block: 3px;
-    min-height: 44px;
+    padding-block: 2px;
+    min-height: 42px;
+    line-height: 1.25;
+  }
+  #variations canvas {
+    height: 34px;
+  }
+  #variations:has(button:nth-child(5)) {
+    gap: 3px;
   }
 }
 #canvasArea {

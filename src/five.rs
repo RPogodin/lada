@@ -3,6 +3,7 @@
 use crate::{Result, temperament::Grid};
 use serde::Serialize;
 
+mod approach;
 mod phrase;
 pub use phrase::{Selection, Variation};
 

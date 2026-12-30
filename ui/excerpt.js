@@ -53,7 +53,7 @@ function playChoices() {
       ...(pickPlayback ? [['stop', uiText('Завершить пробу'), 'Esc', togglePicked], null] : []),
       ['play', uiText('Слушать ') + phrase + uiText(' соло'), uiText('⇧Пробел'), hearSolo, empty],
       ['wave', uiText('Слушать в миксе'), uiText('⌥⇧Пробел'), hearMix, empty],
-      ...(selected.size && lastDoc.supports_variations
+      ...(canVary()
         ? [['variations', uiText('Варианты фразы'), '', () => variationPanel()]]
         : []),
       ['loop', uiText('Повторять соло'), '⌥L', hearRepeat, empty],

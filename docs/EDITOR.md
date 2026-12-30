@@ -31,13 +31,20 @@ Click **Draw**. Play **Z X C V B** from left to right and **N** to return to the
 
 Select one or more melody notes. Click **Variations** next to **Listen** in the footer. In a narrow window, look for the branching arrow. You can also search for **Phrase variations** with **⌘K**.
 
-![An eight-note phrase with two quarter-tone variations. Small arrows indicate each pitch change.](figures/variations.png)
+![Two ways to shift the thirds of an eight-note phrase, plus a short pitch approach to the last note.](figures/variations.png)
 
 1. Choose a root to listen against. It only affects this comparison. With **In mix** checked, each pass includes one beat on either side where possible. Uncheck it to hear the selected notes alone.
 2. Click **Original**, then an interval row. In 24 EDO, try **300 → 350 ¢** over a held bass. Each green mark shows a proposed change. The count on the right tells you how many selected notes will move.
-3. Click **Apply** to commit one undoable edit. **Cancel** or **Esc** leaves the score intact. Timing, dynamics, bends, per-note controls and fine offsets travel with the notes.
+3. Use **1** for the original and the numbers beside the other rows to switch by ear. **0** stops playback. **Loop** repeats the excerpt without moving the project loop. It appears for selections at least 60 ticks long.
+4. Click **Apply** to commit one undoable edit. **Cancel** or **Esc** leaves the score intact. Timing, dynamics, bends, per-note controls and fine offsets travel with the notes.
 
-Lada looks for thirds and sevenths relative to the chosen root. It moves a note by at most 100 cents and avoids reversing or flattening a rise or fall into the next attack. Notes that overlap on the same track stay in place. If no version fits, change the listening root or try a single melody line. The shortcut is hidden when no root in the tuning permits a change within 100 cents.
+Lada looks for thirds and sevenths relative to the chosen root. It moves a note by at most 100 cents and avoids reversing or flattening a rise or fall into the next attack. Notes that overlap on the same track stay in place. If no shift fits, change the listening root or try a single melody line.
+
+Try **Pitch approach** to ease into one sustained note. In the example, **+50 ¢ · 67 ms** starts a quarter tone above the last note and settles in 67 milliseconds. Alternate **4** and **1** to hear the difference. Applying selects the changed note. Press **H** to edit its curve.
+
+Lada Roll uses the host tempo when you open the list. If the tempo changes, the bend keeps its place in beats. Reopen the list to calculate a new approach at the current tempo.
+
+Select one note to choose the destination yourself. In a group, Lada prefers a longer note, then a stronger attack. It skips existing bends, overlaps and notes shorter than 120 ms. A small interval may leave too little room for the gesture. This option also works on coarse grids such as 5 EDO. If only a bend is possible, the root picker stays hidden.
 
 ## Choose a tuning
 

@@ -15,6 +15,8 @@ Lada Roll is a **VST3 generator** with its own microtonal piano roll. Put it in 
 
 Leave **Test tone** selected and press **Test**. With no note selected, the test starts at A4 and goes up one row. At 440 Hz in 24 EDO, listen for 440.000 and 452.893 Hz. Change to 12 EDO and the second pitch becomes 466.164 Hz. If this works but the synth plays only ordinary semitones, check its bend settings.
 
+Press **Test** again to restart the pair or **MIDI panic** to stop it. The frequencies shown are the targets for those rows. To verify the actual instrument output, use a tuner on the mixer channel.
+
 ## Connect Omnisphere
 
 1. In the strip above the grid, switch **Test tone** to an installed **Omnisphere** under Audio Units or VST3. Open its interface with **Open AU** or **Open VST3**.

@@ -184,6 +184,26 @@ impl Control {
                 Value::Null
             }
             "vstInfo" => self.status(),
+            "vstTest" => {
+                self.desk.doc.check(parse(&a["revision"])?)?;
+                let track = self.preview_track(parse(&a["track"])?)?;
+                let p = &self.desk.doc.project;
+                let step = parse(&a["step"])?;
+                self.editor.test_tuning(p, step, track)?;
+                json!({"from":p.step_hz(step,0.),"to":p.step_hz(step+1,0.),
+                    "cents":p.cents(step+1)-p.cents(step)})
+            }
+            "fiveNotes" => {
+                // A tempo change can arrive between two editor polls.
+                // Read the latest audio block before offering a timed bend.
+                let raw = self.editor.status.bpm.load(Relaxed);
+                let bpm = if raw == 0 {
+                    self.desk.doc.project.bpm
+                } else {
+                    raw as f64 / 100.
+                };
+                scale::choices(&self.desk.doc, a, Some(bpm))?
+            }
             "vstStep" => {
                 let target = parse(&a["target"])?;
                 let track = if target == 0 {
@@ -256,7 +276,7 @@ impl Control {
                 let original = &self.desk.doc.project;
                 let (mut other, plan) = if method == "fivePlay" {
                     self.preview_track(parse(&a["selection"]["track"])?)?;
-                    scale::phrase_preview(original, a)?
+                    scale::phrase_preview(original, a, Some(parse(&a["host_bpm"])?))?
                 } else {
                     let t: Transport = parse(a)?;
                     let plan = t.validate(original)?.ok_or("Проверьте фрагмент")?;

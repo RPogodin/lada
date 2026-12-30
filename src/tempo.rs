@@ -35,16 +35,27 @@ pub struct Clock {
 
 impl Clock {
     pub fn new(p: &Project) -> Self {
-        let mut segments = Vec::with_capacity(p.tempo.len() + 1);
+        Self::from_points(p.bpm, &p.tempo)
+    }
+    /// Host previews follow the DAW. Imported tempo points remain part of
+    /// the saved project but do not override the plug-in transport.
+    pub(crate) fn host(bpm: f64) -> Result<Self> {
+        if !(1.0..=2000.0).contains(&bpm) {
+            return Err("Проверьте темп хоста".into());
+        }
+        Ok(Self::from_points(bpm, &[]))
+    }
+    fn from_points(bpm: f64, points: &[Point]) -> Self {
+        let mut segments = Vec::with_capacity(points.len() + 1);
         let mut tick = 0;
         let mut seconds = 0.;
-        let mut per_tick = 60. / (PPQ as f64 * p.bpm);
+        let mut per_tick = 60. / (PPQ as f64 * bpm);
         segments.push(Segment {
             tick,
             seconds,
             per_tick,
         });
-        for pt in &p.tempo {
+        for pt in points {
             seconds += pt.tick.saturating_sub(tick) as f64 * per_tick;
             tick = pt.tick;
             per_tick = 60. / (PPQ as f64 * pt.bpm);

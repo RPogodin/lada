@@ -1,6 +1,6 @@
-//! Try the same pitch colours in context. Limit edits to physical rows around
-//! the third and seventh. Never quantize an entire line or guess a chord voice.
-use super::{Choice, choices};
+//! Compare shifts around the third and seventh, or approach one sustained
+//! pitch with a bend. Protect chord voices and the rest of the line.
+use super::{Choice, approach, choices};
 use crate::{
     Result,
     edit::{Edit, ids_checked},
@@ -50,6 +50,30 @@ impl Variation {
                 })
             })
             .collect()
+    }
+}
+
+pub(crate) struct Comparison {
+    pub variations: Vec<Variation>,
+    pub approach: Option<approach::Approach>,
+}
+
+impl Comparison {
+    pub(crate) fn attach(self, sets: &mut serde_json::Value) {
+        sets["variations"] = serde_json::json!(self.variations);
+        if let Some(approach) = self.approach {
+            sets["approach"] = serde_json::json!(approach);
+        }
+    }
+
+    pub(crate) fn edits(self, id: &str) -> Option<Vec<Edit>> {
+        if id == "approach" {
+            return self.approach.map(|a| vec![a.into_edit()]);
+        }
+        self.variations
+            .into_iter()
+            .find(|v| v.id == id)
+            .map(Variation::into_edits)
     }
 }
 
@@ -113,16 +137,25 @@ pub(super) fn possible(grid: crate::temperament::Grid, tonic: i32) -> bool {
 
 impl Selection {
     pub fn variations(&self, p: &Project, tonic: i32) -> Result<Vec<Variation>> {
+        Ok(self.compare(p, tonic)?.variations)
+    }
+
+    pub(crate) fn compare(&self, p: &Project, tonic: i32) -> Result<Comparison> {
+        self.compare_at(p, tonic, &p.clock())
+    }
+
+    pub(crate) fn compare_at(
+        &self,
+        p: &Project,
+        tonic: i32,
+        clock: &crate::tempo::Clock,
+    ) -> Result<Comparison> {
         let t = p.track(self.track)?;
         if self.ids.is_empty() {
             return Err("Выберите ноты мелодии".into());
         }
         let selected = ids_checked(t, &self.ids)?;
         let choices = choices(p.grid(), tonic)?.choices;
-        if choices.len() < 2 {
-            return Ok(vec![]);
-        }
-        let roles = role_map(p.grid(), tonic, &choices);
         let mut notes: Vec<_> = t.notes.iter().collect();
         notes.sort_unstable_by_key(|n| (n.start, n.step, n.id));
         let degree = |n: &Note| (n.step - tonic).rem_euclid(p.edo);
@@ -130,19 +163,30 @@ impl Selection {
         let mut end = 0;
         // Test the furthest preceding release, not just the preceding note.
         // A held bass can outlive several short notes on the same track.
-        let mut eligible = Vec::new();
+        let mut line = Vec::new();
+        let mut previous_single = false;
         for (i, n) in notes.iter().enumerate() {
             let single =
                 end <= n.start && notes.get(i + 1).is_none_or(|next| n.end() <= next.start);
             end = end.max(n.end());
-            if single
-                && selected.contains(&n.id)
-                && let Some(role) = roles[degree(n) as usize]
-            {
-                eligible.push((i, role));
+            if single && selected.contains(&n.id) {
+                line.push((i, previous_single));
             }
+            previous_single = single;
         }
 
+        let approach = approach::suggest(p, clock, self.track, &notes, &line);
+        if choices.len() < 2 {
+            return Ok(Comparison {
+                variations: vec![],
+                approach,
+            });
+        }
+        let roles = role_map(p.grid(), tonic, &choices);
+        let eligible: Vec<_> = line
+            .into_iter()
+            .filter_map(|(i, _)| roles[degree(notes[i]) as usize].map(|role| (i, role)))
+            .collect();
         let mut result: Vec<Variation> = vec![];
         for choice in choices {
             let mut deltas = vec![0; notes.len()];
@@ -213,7 +257,10 @@ impl Selection {
                 edits,
             });
         }
-        Ok(result)
+        Ok(Comparison {
+            variations: result,
+            approach,
+        })
     }
 }
 
@@ -255,6 +302,93 @@ mod tests {
         let ids = p.tracks[0].notes.iter().map(|n| n.id).collect();
         p.validate().unwrap();
         (p, Selection { track: 1, ids })
+    }
+
+    #[test]
+    fn approach_reads_the_previous_release_and_preserves_expression() {
+        let (mut p, mut s) = line(&[1, 0, 3]);
+        s.ids = vec![2];
+        let notes = &mut p.tracks[0].notes;
+        notes[0].fine = 4.25;
+        notes[0].bend = vec![Bend {
+            at: 0.6,
+            cents: 15.75,
+        }];
+        notes[1].fine = 10.;
+        notes[1].modulation.pressure = vec![Control {
+            at: 0.4,
+            value: 94.,
+        }];
+        let a = s.compare(&p, 0).unwrap().approach.unwrap();
+        assert_eq!(a.note, 2);
+        assert_eq!(a.start_cents, 30.);
+        let mut offer = json!({});
+        s.compare(&p, 0).unwrap().attach(&mut offer);
+        let edits = serde_json::from_value(offer["approach"]["edits"].clone()).unwrap();
+        let mut q = edited(&p, edits).unwrap();
+        assert_eq!(q, edited(&p, vec![a.into_edit()]).unwrap());
+        assert!(s.compare(&q, 0).unwrap().approach.is_none());
+        let bend = &mut q.tracks[0].notes[1].bend;
+        assert_eq!(bend.len(), 5);
+        assert_eq!(bend[0].at, 0.);
+        assert_eq!(bend[0].cents, 30.);
+        assert_eq!(bend[4].cents, 0.);
+        assert!(bend[4].at <= 0.25000001);
+        assert!(bend.windows(2).all(|p| p[0].cents > p[1].cents));
+        bend.clear();
+        assert_eq!(p, q);
+    }
+
+    #[test]
+    fn approach_keeps_wall_time_at_tempo_changes_and_works_on_coarse_grids() {
+        let (mut p, s) = line(&[0]);
+        p.edo = 5;
+        p.bpm = 120.;
+        p.tracks[0].notes[0].duration = 1920;
+        p.tempo = vec![crate::tempo::Point { tick: 30, bpm: 40. }];
+        let options = s.compare(&p, 0).unwrap();
+        assert!(options.variations.is_empty());
+        let a = options.approach.unwrap();
+        assert_eq!(a.start_cents, -50.);
+        assert_eq!(a.arrival_ms, 100.);
+        for (i, b) in a.edits[0].points.iter().enumerate() {
+            let seconds = p.clock().seconds_at(1920. * b.at);
+            assert!((seconds - i as f64 * 0.025).abs() < 1e-8);
+        }
+    }
+
+    #[test]
+    fn offer_uses_the_host_snapshot_without_overwriting_the_project_clock() {
+        let (mut p, s) = line(&[0]);
+        p.bpm = 140.;
+        p.tempo = vec![crate::tempo::Point { tick: 12, bpm: 35. }];
+        p.tracks[0].notes[0].duration = 800;
+        let clock = crate::tempo::Clock::host(180.).unwrap();
+        let a = s.compare_at(&p, 0, &clock).unwrap().approach.unwrap();
+        assert!((a.arrival_ms - 1000. * 200. / 2880.).abs() < 1e-8);
+        assert!((a.edits[0].points[4].at - 0.25).abs() < 1e-8);
+        let q = edited(&p, vec![a.into_edit()]).unwrap();
+        assert_eq!(p.bpm, q.bpm);
+        assert_eq!(p.tempo, q.tempo);
+        for bad in [0., f64::NAN, 2001.] {
+            assert!(crate::tempo::Clock::host(bad).is_err());
+        }
+    }
+
+    #[test]
+    fn approach_skips_polyphony_short_notes_close_pitches_and_bends() {
+        let (mut p, mut s) = line(&[0, 6, 8, 3, 5, 6]);
+        let notes = &mut p.tracks[0].notes;
+        notes[0].duration = 1440;
+        notes[3].duration = 100;
+        notes[4].bend = vec![Bend { at: 1., cents: 44. }];
+        assert!(s.compare(&p, 0).unwrap().approach.is_none());
+        p.tracks[0].notes[4].bend[0].cents = 30.;
+        let a = s.compare(&p, 0).unwrap().approach.unwrap();
+        assert_eq!(a.note, 6);
+        assert_eq!(a.start_cents, -10.);
+        s.ids.pop();
+        assert!(s.compare(&p, 0).unwrap().approach.is_none());
     }
 
     #[test]

@@ -403,12 +403,29 @@ try {
     const other = await call('edit', {revision, draft_id, edits:higher.edits, dry_run:true});
     const voice = await call('score', {revision, draft_id:other.draft_id, ids:selection.ids});
     assert.deepEqual(voice.notes.map(n => n.note.step), [0,7,10,14,20,24]);
+    const approach = suggestion.five_notes.approach;
+    assert.ok(approach.arrival_ms >= 30 && approach.arrival_ms <= 100);
+    assert.equal(approach.edits.length, 1);
+    assert.equal(approach.edits[0].op, 'bend');
+    assert.deepEqual(approach.edits[0].ids, [approach.note]);
+    const curved = await call('edit', { revision, draft_id, edits: approach.edits, dry_run: true });
+    const take = await call('score', { revision, draft_id: curved.draft_id, ids: selection.ids });
+    assert.deepEqual(take.notes.map(n => n.note.step), [0, 6, 10, 14, 20, 24]);
+    const bends = take.notes.filter(n => n.note.bend?.length);
+    assert.equal(bends.length, 1);
+    assert.equal(bends[0].note.id, approach.note);
+    assert.equal(bends[0].note.bend[0].cents, approach.start_cents);
+    assert.equal(bends[0].note.bend.at(-1).cents, 0);
+    const again = await call('tuning', {
+      revision, draft_id: curved.draft_id, selection: { track: 1, ids: [approach.note] },
+    });
+    assert.equal(again.five_notes.approach, undefined);
     for (const bad of [{edo:12},{revision:revision+1},{selection:{track:1,ids:[1,1]}}]) {
       const res = await client.callTool({name:'tuning', arguments:{revision,draft_id,selection,...bad}});
       assert.ok(res.isError);
     }
     assert.equal((await call('score', {revision})).matching_notes, 0);
-    console.log('MCP phrase variations · draft tuning, exact edits, stale or mismatched selection rejected');
+    console.log('MCP phrase variations · draft shifts and bends, existing expression protected, stale selection rejected');
   }
   const edits = [
     { op: 'phrase', track: 1, at: 0, unit: 480, steps: [0, 5, null, 9, 10, 8, 5, 0] },

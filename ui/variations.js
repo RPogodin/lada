@@ -1,17 +1,31 @@
+// In coarse grids a bend can work even when no shift fits on the grid.
+// Rust checks overlap, existing curves, small intervals and project limits.
+function canVary(notes = selNotes()) {
+  return (
+    notes.length > 0 &&
+    (lastDoc.supports_variations || notes.some((n) => !n.bend?.length && noteSeconds(n) + 1e-9 >= 0.12))
+  );
+}
+
 // The root in this panel is a listening reference. Applying a variation
-// changes only selected pitches, leaving the score's scale and root alone.
+// changes only selected pitches or a bend, leaving the scale and root alone.
 function variationPanel(root = p.tonic) {
   if (armed) return toast(uiText('Сначала завершите запись'));
   if (!selected.size) return toast(uiText('Выделите ноты мелодии'));
-  if (!lastDoc.supports_variations) {
-    return toast(uiText('В этом строе варианты совпадают. Попробуйте более мелкое деление октавы.'));
-  }
   const base = revision;
+  // Keep the offered bend and the audition identical, even if FL moves
+  // on to another tempo while this comparison is open.
+  let host_bpm;
   const notes = selNotes();
+  const first = notes.reduce((a, n) => Math.min(a, n.start), Infinity);
+  const last = notes.reduce((b, n) => Math.max(b, n.start + n.duration), 0);
+  const approachHint = uiText('Для подъезда выберите отдельную ноту от 120 мс без изгиба.');
+  if (!canVary(notes)) return toast(approachHint);
   const part = current();
   const selection = { track: part.id, ids: notes.map((n) => n.id) };
   const audible = !part.mute && (part.solo || !p.tracks.some((t) => t.solo));
   const title = uiText('Варианты фразы');
+  let initialHint = '';
   let load = 0,
     play = 0,
     chosen = null,
@@ -22,36 +36,46 @@ function variationPanel(root = p.tonic) {
       <label for="varRoot">Тоника</label>
       <select id="varRoot">${fiveRoots(root)}</select>
       <span class="spacer"></span>
+      <label class="check" ${last - first < ppq / 16 ? 'hidden' : ''}>
+        <input type="checkbox" id="varLoop">Повтор
+      </label>
       <label class="check" title="Одна доля до и после выделения. В соло звучат только выбранные ноты.">
         <input type="checkbox" id="varMix" ${audible ? 'checked' : ''}>В миксе
       </label>
     </div>
     <div class="stack tight">
-      <div class="row varHead"><small>Интервалы от тоники</small><span class="spacer"></span><small>Изменено</small></div>
+      <div class="row varHead"><small>Вариант</small><span class="spacer"></span><small>Изменено</small></div>
       <div id="variations" role="group" aria-label="Сравнить на слух"></div>
     </div>
     <p id="varHint" aria-live="polite"></p>`,
     async () => {
       if (!chosen?.edits) return false;
-      const edits = chosen.edits;
+      const { edits, note } = chosen;
       await enqueue(async () => {
         const s = await rpc('edit', { revision: base, label: title, edits });
         applyState(s);
-        selectionInfo();
-        paint();
+        if (note != null) select([note]);
       });
       key = null;
     },
     600,
   );
   const field = $('#varRoot');
+  if (!lastDoc.supports_variations) {
+    field.hidden = true;
+    $('label[for=varRoot]').hidden = true;
+  }
   const list = $('#variations');
+  const hint = $('#varHint');
+  const compareText = uiText('Сравните с оригиналом. Изменится только высота отмеченных нот.');
+  const bendText = uiText('Подъезд плавно ведёт к высоте одной ноты. Ритм останется прежним.');
   const mix = $('#varMix');
+  const loop = $('#varLoop');
   const submit = $('#form [type=submit]');
   submit.disabled = true;
   $('#form .actions').insertAdjacentHTML(
     'afterbegin',
-    uiText`<button type="button" class="withText action" id="varStop" disabled>${icon('stop', 14)}Стоп</button>`,
+    uiText`<button type="button" class="withText action" id="varStop" aria-keyshortcuts="0" disabled>${icon('stop', 14)}Стоп <kbd>0</kbd></button>`,
   );
   const stop = $('#varStop');
   const active = () => field.isConnected && dialog.open;
@@ -63,7 +87,22 @@ function variationPanel(root = p.tonic) {
     key = null;
   }
   stop.onclick = pause;
-  whenPanelCloses(pause);
+  function shortcuts(e) {
+    if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target === field) return;
+    const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+    if (!digit) return;
+    const index = Number(digit[1]);
+    const button = index === 0 ? stop : list.children[index - 1];
+    if (!button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) button.click();
+  }
+  dialog.addEventListener('keydown', shortcuts);
+  whenPanelCloses(() => {
+    dialog.removeEventListener('keydown', shortcuts);
+    pause();
+  });
 
   async function hear(option) {
     const stamp = ++play;
@@ -77,10 +116,12 @@ function variationPanel(root = p.tonic) {
     try {
       const result = await rpc('fivePlay', {
         revision: base,
+        host_bpm,
         selection,
         tonic,
         choice: option.id,
         mix: mix.checked,
+        repeat: loop.checked,
       });
       if (!active() || stamp !== play) {
         finish(result.audition.key);
@@ -90,6 +131,7 @@ function variationPanel(root = p.tonic) {
       key = result.audition.key;
       stop.dataset.key = key;
       chosen = option;
+      hint.textContent = !chosen.edits ? initialHint : chosen.id === 'approach' ? bendText : compareText;
       for (const b of list.children) b.setAttribute('aria-pressed', b.dataset.variation === option.id);
       submit.disabled = !chosen.edits;
       stop.disabled = false;
@@ -105,21 +147,29 @@ function variationPanel(root = p.tonic) {
     chosen = null;
     submit.disabled = true;
     list.replaceChildren();
-    $('#varHint').textContent = '';
+    hint.textContent = '';
     try {
-      const { choices, variations } = await rpc('fiveNotes', {
+      const {
+        variations,
+        approach,
+        host_bpm: offeredTempo,
+      } = await rpc('fiveNotes', {
         revision: base,
         tonic: +field.value,
         selection,
       });
       if (stamp !== load || !active()) return;
+      host_bpm = offeredTempo;
       $('#dialogError').hidden = true;
       const all = [{ id: 'original', changed: 0, intervals: [] }, ...variations];
+      if (approach) all.push({ id: 'approach', changed: 1, intervals: [], ...approach });
       list.innerHTML = all
-        .map((v) => {
+        .map((v, i) => {
           const asCents = (n) => fmt(n, 1).replace(/[.,]0$/, '');
           const lines = v.intervals.map(([a, b]) => asCents(a) + ' → ' + asCents(b) + ' ¢');
-          const label = lines.length ? lines.join(', ') : uiText('Оригинал');
+          const label = lines.length
+            ? uiText('Интервалы от тоники') + ' · ' + lines.join(', ')
+            : uiText('Оригинал');
           // A dense grid can contain many neighbouring thirds. Keep at most
           // two visible rows, with all precise source intervals in the title.
           const groups = new Map();
@@ -131,7 +181,16 @@ function variationPanel(root = p.tonic) {
             if (sources.length === 1) return asCents(sources[0]) + ' → ' + asCents(to) + ' ¢';
             return Math.round(sources[0]) + '–' + Math.round(sources.at(-1)) + ' → ' + asCents(to) + ' ¢';
           });
-          return `<button type="button" data-variation="${v.id}" aria-pressed="false" title="${esc(label)}">
+          if (v.id === 'approach') {
+            summary.push(uiText('Подъезд'));
+            summary.push(signed(asCents(v.start_cents)) + ' ¢ · ' + Math.round(v.arrival_ms) + uiText(' мс'));
+          }
+          const title =
+            v.id === 'approach'
+              ? uiText('Плавный вход в одну ноту. После применения нажмите H, чтобы править изгиб.')
+              : label;
+          return `<button type="button" data-variation="${v.id}" aria-pressed="false" aria-keyshortcuts="${i + 1}" title="${esc(title)}">
+          <kbd aria-hidden="true">${i + 1}</kbd>
           ${icon('play', 14)}
           <span>${summary.length ? summary.join('<br>') : uiText('Оригинал')}</span>
           <canvas width="536" height="76" aria-hidden="true"></canvas>
@@ -143,20 +202,20 @@ function variationPanel(root = p.tonic) {
         button.onclick = () => hear(all[i]);
         drawVariation(button.querySelector('canvas'), notes, all[i].edits);
       }
-      $('#varHint').textContent =
-        choices.length < 2
-          ? uiText('В этом строе варианты совпадают. Попробуйте более мелкое деление октавы.')
-          : variations.length
-            ? uiText('Сравните с оригиналом. Изменится только высота отмеченных нот.')
-            : uiText(
-                'Сдвигов нет. Выберите другую тонику или выделите одну мелодическую линию без аккордов.',
-              );
+      initialHint = variations.length
+        ? compareText
+        : approach
+          ? bendText
+          : lastDoc.supports_variations
+            ? uiText('Сдвигов нет. Выберите другую тонику или выделите одну мелодическую линию без аккордов.')
+            : approachHint;
+      hint.textContent = initialHint;
     } catch (e) {
       if (active() && stamp === load) fail(e);
     }
   }
   field.onchange = populate;
-  mix.onchange = () => {
+  mix.onchange = loop.onchange = () => {
     if (chosen) hear(chosen);
   };
   populate();
@@ -164,7 +223,12 @@ function variationPanel(root = p.tonic) {
 
 function drawVariation(canvas, notes, edits = []) {
   const shift = new Map();
-  for (const edit of edits) for (const id of edit.ids) shift.set(id, edit.steps);
+  const bends = new Map();
+  for (const edit of edits)
+    for (const id of edit.ids) {
+      if (edit.op === 'bend') bends.set(id, edit.points);
+      else shift.set(id, edit.steps);
+    }
   const c = canvas.getContext('2d');
   const w = canvas.width,
     h = canvas.height;
@@ -188,6 +252,25 @@ function drawVariation(canvas, notes, edits = []) {
     const width = Math.max(2, Math.round(n.duration * x) - 3);
     const delta = shift.get(n.id) || 0;
     const fine = n.fine || 0;
+    if (bends.has(n.id)) {
+      const points = bends.get(n.id);
+      const mid = top(stepCents(n.step) + fine) + 4;
+      const span = Math.min(width, Math.max(12, width * points.at(-1).at));
+      // Exaggerate the small vertical motion so that its direction remains
+      // legible even when the phrase spans several octaves.
+      c.beginPath();
+      for (const point of points) {
+        c.lineTo(
+          dx + (point.at / points.at(-1).at) * span,
+          mid - (point.cents * 12) / Math.abs(points[0].cents),
+        );
+      }
+      c.lineTo(dx + width, mid);
+      c.strokeStyle = '#7ce4bd';
+      c.lineWidth = 7;
+      c.stroke();
+      continue;
+    }
     if (delta) {
       c.fillStyle = '#555e67';
       c.fillRect(dx, top(stepCents(n.step) + fine), width, 8);

@@ -1,4 +1,5 @@
 {
+  "Проверьте темп хоста": "Check the host tempo",
   "Неизвестный регистр инструмента": "Unknown instrument zone",
   "Не удалось открыть библиотеку акустики {} ({e}). Восстановите Lada.app или укажите LADA_ACOUSTIC": "Cannot open the acoustic library {} ({e}). Restore Lada.app or set LADA_ACOUSTIC",
   "Ошибка чтения акустического инструмента «{}»": "Cannot read acoustic instrument “{}”",

@@ -4,14 +4,21 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
 ### Added
 
+- **Pitch approach** lets you hear one sustained note bend into place within the phrase. Choose a note yourself or let Lada pick one from the selection. Existing bends and overlapping voices stay untouched. Works in the editor and Lada Roll, including coarse grids.
+- **Phrase variations** can loop a selection without changing the saved loop. Press **1** for the original, the number beside a variation to hear it or **0** to stop. After applying a pitch approach, **H** opens its curve.
+- Agents can preview an optional `five_notes.approach` from `tuning` with the same `bend` edit as the editor.
 - **C to C keys** exports a playable AnaMark `.tun` for direct use in Omnisphere and other compatible synths. Click a key to audition its pitch in Lada or Lada Roll. The standalone map also works through CLI and MCP export.
 - **Tuned MIDI** includes a matching `.tun` for each map alongside the Scala pair. This keeps notes outside the selected scale and lets parts span more than one map. Existing `scala` commands still work.
 - Each bundle lists keys and frequencies from the actual part. Play them through a tuner to check the synth before recording.
 
 ### Fixed
 
+- Lada Roll uses the host BPM to time single-note previews and the pitch editor's duration readout. An imported tempo map stays in the saved project.
+- **Test** in Lada Roll schedules both tones on the audio clock. **MIDI panic** cancels the second tone even during the gap. Repeated clicks restart the pair cleanly.
 - Exported tuning bundles include setup instructions in English and Russian. Scala keyboard files identify unequal tunings by name. Their scale descriptions use ASCII for compatibility with older readers.
 
 ## [1.4.0] - 2026-12-30
@@ -56,7 +63,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/RPogodin/lada/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/RPogodin/lada/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/RPogodin/lada/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/RPogodin/lada/releases/tag/v1.2.0

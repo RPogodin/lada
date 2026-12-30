@@ -133,6 +133,15 @@ fn invalid_transport_never_replaces_an_active_audition() {
 
 #[test]
 fn phrase_comparison_matches_the_edited_mix_and_returns_to_the_cursor() {
+    check_phrase_preview("lift");
+}
+
+#[test]
+fn pitch_approach_preview_matches_the_offered_bend_in_the_mix() {
+    check_phrase_preview("approach");
+}
+
+fn check_phrase_preview(choice: &str) {
     let dir = std::env::temp_dir().join(crate::workspace::unique());
     let (player, mut mixer) = realtime::pair();
     let mut gui = Desktop::new(Workspace::open(dir.clone()).unwrap(), player).unwrap();
@@ -166,13 +175,26 @@ fn phrase_comparison_matches_the_edited_mix_and_returns_to_the_cursor() {
             "revision":rev,"selection":{"track":1,"ids":[1]},"choice":choice,"mix":mix,"tonic":0
         }})
     };
-    let result = gui.command(&request("lift", true)).unwrap();
+    let result = gui.command(&request(choice, true)).unwrap();
     let pass = &result["audition"];
     assert_eq!(pass["from"], PPQ);
     assert_eq!(pass["to"], 4 * PPQ);
     assert_eq!(pass["notes"], 1);
     let mut changed = p.clone();
-    changed.tracks[0].notes[0].step = 7;
+    if choice == "approach" {
+        let offer = gui
+            .command(&json!({"method":"fiveNotes","args":{
+                "revision":rev,"selection":{"track":1,"ids":[1]},"tonic":0
+            }}))
+            .unwrap();
+        let bend = &offer["approach"];
+        assert_eq!(bend["note"], 1);
+        assert_eq!(bend["start_cents"], -50.);
+        assert_eq!(bend["arrival_ms"], 100.);
+        changed = crate::edit::edited(&p, parse(&bend["edits"]).unwrap()).unwrap();
+    } else {
+        changed.tracks[0].notes[0].step = 7;
+    }
     changed.loop_on = false;
     let mut reference = Render::new(
         &changed,

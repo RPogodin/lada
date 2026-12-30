@@ -501,7 +501,7 @@ function selectionInfo() {
       : '') + uiText('Параметры нот · двойной щелчок по ноте');
   $('#bend').hidden = $('#harmony').hidden = !n;
   $('#playPick').hidden = !n && !pickPlayback;
-  $('#varButton').hidden = !n || !lastDoc.supports_variations;
+  $('#varButton').hidden = !canVary(ns);
   on(
     '#bend',
     ns.some((n) => n.bend?.length || n.modulation),

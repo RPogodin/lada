@@ -73,7 +73,9 @@ In 24 EDO, `lift` gives `[0,7,10,14,20]`. Add the root and an octave offset to g
 
 Pass the current `revision` and `selection` to `tuning`. The selection contains `track` and `ids`, either an array of note IDs or the `selection_id` returned by `studio` in the same session. Omit the grid and reference frequency. An optional `tonic` changes the analysis root only. To compare a temporary score, also pass its `draft_id`.
 
-Read `five_notes.variations`. Each result includes the number of changed notes, pairs of old and new intervals in cents and a list of ordinary `shift` edits. An empty list means no alternative met the movement and contour constraints. Never substitute a full-track edit for a missing selection.
+Read `five_notes.variations`. Each result includes the number of changed notes, pairs of old and new intervals in cents and a list of ordinary `shift` edits. An empty list means no shift met the movement and contour constraints. Keep edits inside the selection.
+
+Check `five_notes.approach` separately. It can be present even when no shift fits. The fields `note`, `start_cents` and `arrival_ms` describe one bend into the target pitch. Its `edits` contain a standard `bend` operation. A negative start approaches from below. Pass a single note ID if the musician has chosen the destination. If the field is absent, leave the existing expression alone.
 
 1. Pick a variation and pass its `edits` to `edit` with `dry_run: true`, the same revision and the same parent draft if used.
 2. Compare the parent and child with `preview` over the same ticks. Omit `track` to include the bass. Use the child draft for `piano_roll` and `propose`.

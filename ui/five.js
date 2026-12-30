@@ -109,7 +109,7 @@ function fivePanel(root = p.tonic) {
   const submit = $('#form [type=submit]');
   const stop = () => rpc('off', { token: 9802 }).catch(fail);
   whenPanelCloses(stop);
-  if (selected.size && lastDoc.supports_variations) {
+  if (canVary()) {
     $('#fiveAll').insertAdjacentHTML(
       'beforebegin',
       uiText`<button id="fivePhrase" type="button" class="action">На выделении</button>`,
