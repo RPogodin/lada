@@ -77,6 +77,8 @@ Read `five_notes.variations`. Each result includes the number of changed notes, 
 
 For a moving reference, add the ID of an audible backing track, for example `"selection":{"track":1,"ids":[1,2,3,4],"bass_track":2}`. Read `five_notes.bass.covered` for the number of selected single notes with one steady lower voice throughout. Both shifts and pitch approaches use this subset. The intervals refer to grid rows above the closest row to each bass pitch. The `choices` scale list still refers to the specified tonic. Review the proposed edits in a draft with both tracks audible.
 
+To vary one note while auditioning the whole passage, keep the selection and set `selection.focus_id` to `five_notes.focus.note`. Each returned variation changes only that ID. `previous` and `next` are neighbouring eligible IDs in time order, or `null` at the edges. `index` starts at 1. `count` counts eligible notes. If `focus` is absent, skip the individual comparison. A focused note can offer a bend, a shift or both.
+
 Check `five_notes.approach` separately. It can be present even when no shift fits. The fields `note`, `start_cents` and `arrival_ms` describe one bend into the target pitch. Its `edits` contain a standard `bend` operation. A negative start approaches from below. Pass a single note ID if the musician has chosen the destination. If the field is absent, leave the existing expression alone.
 
 1. Pick a variation and pass its `edits` to `edit` with `dry_run: true`, the same revision and the same parent draft if used.

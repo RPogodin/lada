@@ -8,17 +8,17 @@ use std::collections::{BTreeMap, HashSet};
 #[derive(Default, Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
-    /// Optional snapshot from edit(dry_run=true), valid only in the same MCP session.
+    /// Session draft from edit(dry_run=true).
     pub draft_id: Option<String>,
-    /// Optional version guard for consistent pagination and studio selection.
+    /// Version guard for pages and studio selection.
     pub revision: Option<u64>,
-    /// Return the intersection with these note IDs. Empty matches no notes.
+    /// Filter by note IDs. [] matches none.
     pub ids: Option<Vec<u32>>,
     /// score only: compact notes as rows [id,track,start,duration,step,velocity,fine,bend], bend=[[at,cents],...]. Frequencies omitted.
     pub compact: Option<bool>,
     pub contrast_edo: Option<i32>,
     pub track: Option<u32>,
-    /// Tick range. Includes notes sustaining into the region.
+    /// Start tick, including held notes.
     pub from: Option<u32>,
     pub to: Option<u32>,
     pub offset: Option<usize>,

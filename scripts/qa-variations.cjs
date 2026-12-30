@@ -121,6 +121,69 @@ module.exports = async function checkVariations(page) {
   assert.deepEqual(entered, original.p);
   await page.evaluate(() => historyStep(false));
   assert.deepEqual((await score()).p, original.p);
+  // Target one late third while retaining every note of the audition.
+  await page.evaluate(() => select(current().notes.map((n) => n.id)));
+  await page.setViewportSize({ width: 840, height: 500 });
+  await click('#varButton');
+  await page.waitForSelector('#varScope:not([hidden])');
+  assert.match(await page.innerText('#varScope'), en ? /One note/ : /Одна нота/);
+  await click('#varOne');
+  await page.waitForFunction(() => $('#varAt')?.title.startsWith('#7 '));
+  const anchor = (await page.locator('#varNext').boundingBox()).y;
+  assert.equal(await page.innerText('#varAt'), '002.1.1');
+  assert.match(await page.innerText(picker + 'lift] b'), /1 \/ 8/);
+  assert.equal(
+    await page.evaluate(() => {
+      const d = $('#dialogBody');
+      return d.scrollWidth <= d.clientWidth + 1 && d.scrollHeight <= d.clientHeight + 1;
+    }),
+    true,
+  );
+  await click('#varMix');
+  await click('#varLoop');
+  await click(picker + 'lift]');
+  await page.waitForFunction(() => pickPlayback?.repeat && !pickPlayback.mix && pickPlayback.ids.size === 8);
+  assert.deepEqual((await score()).p, original.p);
+  if (process.env.LADA_PICTURES) {
+    await page.locator('#dialog').screenshot({
+      path: (en ? 'output/playwright/en' : 'output/playwright') + '/one-note.png',
+      animations: 'disabled',
+    });
+  }
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => $('#varAt')?.title.startsWith('#8 ') && !pickPlayback);
+  assert.equal(await page.locator('#varNext').isDisabled(), true);
+  assert.equal((await page.locator('#varNext').boundingBox()).y, anchor);
+  assert.equal(await page.locator(picker + 'lift]').isDisabled(), true);
+  assert.equal(await page.locator(picker + 'approach]').getAttribute('aria-keyshortcuts'), '4');
+  await page.keyboard.press('2');
+  assert.equal(await page.evaluate(() => pickPlayback), null);
+  assert.equal(await page.locator('#form [type=submit]').isDisabled(), true);
+  await click('#varPrev');
+  await page.waitForFunction(() => $('#varAt')?.title.startsWith('#7 '));
+  await click(picker + 'approach]');
+  await page.waitForFunction(() => pickPlayback?.repeat);
+  const oldKey = await page.evaluate(() => pickPlayback.key);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(
+    (key) => $('#varAt')?.title.startsWith('#6 ') && pickPlayback?.repeat && pickPlayback.key !== key,
+    oldKey,
+  );
+  await page.keyboard.press('0');
+  await page.waitForFunction(() => !pickPlayback);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => $('#varAt')?.title.startsWith('#7 '));
+  assert.equal(await page.evaluate(() => pickPlayback), null);
+  await click(picker + 'lift]');
+  await page.waitForSelector('[data-variation=lift][aria-pressed=true]');
+  await click('#form [type=submit]');
+  await idle();
+  const localized = JSON.parse(JSON.stringify(original.p));
+  localized.tracks[0].notes[6].step++;
+  assert.deepEqual((await score()).p, localized);
+  assert.deepEqual(await page.evaluate(() => [...selected]), [7]);
+  await page.evaluate(() => historyStep(false));
+  assert.deepEqual((await score()).p, original.p);
   // Dense grids have many candidate thirds. Keep the five rows within
   // a small plug-in window and leave a new root local to this comparison.
   await page.evaluate(async () => {

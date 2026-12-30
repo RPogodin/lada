@@ -1,6 +1,6 @@
 //! Compare shifts around the third and seventh, or approach one sustained
 //! pitch with a bend. Protect chord voices and the rest of the line.
-use super::{Choice, approach, choices};
+use super::{Choice, approach, choices, focus};
 use crate::{
     Result,
     edit::{Edit, ids_checked},
@@ -16,8 +16,10 @@ use std::collections::BTreeMap;
 pub struct Selection {
     pub track: u32,
     pub ids: Vec<u32>,
-    /// Optional lower part. Compare against one steady note on this track per melody note.
+    /// Reference track with a single held bass note per melody note.
     pub bass_track: Option<u32>,
+    /// Change just this selected note. Try five_notes.focus.note.
+    pub focus_id: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -59,11 +61,15 @@ pub(crate) struct Comparison {
     pub variations: Vec<Variation>,
     pub approach: Option<approach::Approach>,
     bass: Option<(u32, usize)>,
+    focus: Option<focus::Focus>,
 }
 
 impl Comparison {
     pub(crate) fn attach(self, sets: &mut serde_json::Value) {
         sets["variations"] = serde_json::json!(self.variations);
+        if let Some(target) = self.focus {
+            sets["focus"] = serde_json::json!(target);
+        }
         if let Some((track, covered)) = self.bass {
             sets["bass"] = serde_json::json!({"track":track,"covered":covered});
         }
@@ -190,7 +196,8 @@ impl Selection {
             line.iter().map(|&(i, _)| (i, tonic)).collect()
         };
         let bass = self.bass_track.map(|id| (id, references.len()));
-        let approach = approach::suggest(p, clock, self.track, &notes, &line);
+        let mut targets = focus::Targets::new(self.focus_id, notes.len());
+        let approach = approach::suggest(p, clock, self.track, &notes, &line, &mut targets);
         let mut result: Vec<Variation> = vec![];
         // Equal grids share one projection at every root. An unequal
         // grid needs a separate projection for each rotation we use.
@@ -217,7 +224,20 @@ impl Selection {
                 if (-5 * p.edo..=4 * p.edo).contains(&next)
                     && (p.cents(next) - p.cents(note.step)).abs() <= MAX_MOVE
                 {
-                    deltas[i] = target - old;
+                    let delta = target - old;
+                    // A shift that works in parallel may flatten an interval
+                    // by itself. Test each side with its neighbour unchanged.
+                    let alone = delta != 0
+                        && (i == 0 || keeps_direction(p, notes[i - 1], note, 0, delta))
+                        && notes
+                            .get(i + 1)
+                            .is_none_or(|next| keeps_direction(p, note, next, delta, 0));
+                    if alone {
+                        targets.offer(i, focus::Change::Shift);
+                    }
+                    if self.focus_id.is_none() || (alone && targets.accepts(note)) {
+                        deltas[i] = delta;
+                    }
                 }
             }
 
@@ -264,6 +284,7 @@ impl Selection {
             variations: result,
             approach,
             bass,
+            focus: targets.resolve(&notes, clock)?,
         })
     }
 }
@@ -353,6 +374,7 @@ mod tests {
                 track: 1,
                 ids,
                 bass_track: None,
+                focus_id: None,
             },
         )
     }
@@ -371,6 +393,81 @@ mod tests {
         p.validate().unwrap();
         s.bass_track = Some(2);
         (p, s)
+    }
+
+    #[test]
+    fn focus_keeps_the_rest_of_a_repeated_line_and_the_whole_bass() {
+        let (p, mut s) = with_bass(&[6, 14, 10, 18], &[-24, -24, -20, -20]);
+        s.ids.reverse();
+        let all = s.compare(&p, 0).unwrap();
+        let target = all.focus.as_ref().unwrap();
+        assert_eq!((target.note, target.index, target.count), (3, 3, 4));
+        assert_eq!((target.previous, target.next), (Some(2), Some(4)));
+        assert_eq!(all.approach.as_ref().unwrap().note, 4);
+        s.focus_id = Some(3);
+        let one = s.compare(&p, 0).unwrap();
+        assert_eq!(one.bass, Some((2, 4)));
+        assert_eq!(one.approach.as_ref().unwrap().note, 3);
+        assert!(!one.variations.is_empty());
+        for variant in &one.variations {
+            assert_eq!(variant.changed, 1);
+            assert_eq!(variant.edits[0].ids, [3]);
+            assert_eq!(variant.intervals.len(), 1);
+        }
+        let mut expected = p.clone();
+        expected.tracks[0].notes[2].step += 1;
+        assert_eq!(edited(&p, one.edits("lift").unwrap()).unwrap(), expected);
+        s.focus_id = Some(2);
+        let only_bend = s.compare(&p, 0).unwrap();
+        assert!(only_bend.variations.is_empty());
+        assert_eq!(only_bend.approach.unwrap().note, 2);
+        assert_eq!(s.compare(&p, 0).unwrap().focus.unwrap().previous, Some(1));
+        s.ids.retain(|&id| id != 2);
+        assert!(s.compare(&p, 0).is_err());
+    }
+
+    #[test]
+    fn focus_never_promises_a_shift_that_requires_a_second_change() {
+        let (mut p, mut s) = with_bass(&[0, 1, 2, 3], &[-30, -29, -28, -27]);
+        for n in &mut p.tracks[0].notes {
+            n.duration = 30;
+        }
+        assert!(s.compare(&p, 0).unwrap().edits("lift").is_some());
+        // The middle notes are trapped between two unchanged neighbours
+        // and are too short for an approach. Only the ends can move.
+        s.focus_id = Some(2);
+        assert!(s.compare(&p, 0).is_err());
+        s.focus_id = Some(1);
+        let first = s.compare(&p, 0).unwrap();
+        let a = first.focus.as_ref().unwrap();
+        assert_eq!((a.count, a.previous, a.next), (2, None, Some(4)));
+        assert!(first.edits("lift").is_none());
+        s.focus_id = Some(4);
+        let last = s.compare(&p, 0).unwrap();
+        let b = last.focus.as_ref().unwrap();
+        assert_eq!((b.count, b.previous, b.next), (2, Some(1), None));
+        assert!(last.edits("lift").is_some());
+    }
+
+    #[test]
+    fn focus_suggestion_uses_the_playback_clock_and_ignores_chords() {
+        let (mut p, mut s) = line(&[6, 0, 6, 6]);
+        p.tracks[0].notes[3].duration = 480;
+        p.tracks[0].notes[1].duration = 540;
+        p.tempo = vec![crate::tempo::Point {
+            tick: 480,
+            bpm: 220.,
+        }];
+        p.bpm = 60.;
+        let pick = s.compare(&p, 0).unwrap().focus.unwrap();
+        assert_eq!((pick.note, pick.next), (1, Some(4)));
+        let host = crate::tempo::Clock::host(120.).unwrap();
+        let other = s.compare_at(&p, 0, &host).unwrap().focus.unwrap();
+        assert_eq!((other.note, other.previous), (4, Some(1)));
+        s.focus_id = Some(3);
+        assert!(s.compare(&p, 0).is_err());
+        s.focus_id = Some(99);
+        assert!(s.compare(&p, 0).is_err());
     }
 
     #[test]
@@ -419,6 +516,67 @@ mod tests {
             retain_contour(&p, &ns, &mut changes);
             assert!(valid(&changes));
             assert_eq!(count(&changes), best);
+        }
+    }
+
+    #[test]
+    fn focused_choices_match_single_note_edits_on_every_grid() {
+        use Temperament::*;
+        let equal = (2..=600).map(|edo| (edo, None));
+        let unequal = [Just, Pythagorean, Meantone, Slendro, Pelog]
+            .into_iter()
+            .map(|t| (t.rows(), Some(t)));
+        for (edo, temperament) in equal.chain(unequal) {
+            let (mut p, mut s) = line(&[0; 8]);
+            p.edo = edo;
+            p.temperament = temperament;
+            p.bpm = 120.;
+            let root = edo - 1;
+            let grid = p.grid();
+            for (note, cents) in p.tracks[0]
+                .notes
+                .iter_mut()
+                .zip([0., 300., 400., 400., 700., 950., 1000., 1200.])
+            {
+                note.step = grid.nearest(grid.cents(root) + cents);
+                note.fine = note.id as f64 - 4.;
+                if note.id % 3 == 0 {
+                    note.bend.push(Bend { at: 0., cents: 15. });
+                }
+                if note.id % 2 == 1 {
+                    note.duration = 90;
+                }
+            }
+            p.validate().unwrap();
+            let mut candidates = Vec::new();
+            for id in s.ids.iter().copied() {
+                let single = Selection {
+                    track: 1,
+                    ids: vec![id],
+                    bass_track: None,
+                    focus_id: None,
+                };
+                let expected = single.compare(&p, root).unwrap();
+                s.focus_id = Some(id);
+                let result = s.compare(&p, root);
+                if expected.variations.is_empty() && expected.approach.is_none() {
+                    assert!(result.is_err(), "{edo} #{id}");
+                    continue;
+                }
+                let actual = result.unwrap();
+                assert_eq!(json!(actual.variations), json!(expected.variations));
+                assert_eq!(json!(actual.approach), json!(expected.approach));
+                candidates.push(actual.focus.unwrap());
+            }
+            for (index, spot) in candidates.iter().enumerate() {
+                assert_eq!(spot.count, candidates.len());
+                assert_eq!(spot.index, index + 1);
+                assert_eq!(
+                    spot.previous,
+                    index.checked_sub(1).map(|i| candidates[i].note)
+                );
+                assert_eq!(spot.next, candidates.get(index + 1).map(|x| x.note));
+            }
         }
     }
 

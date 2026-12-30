@@ -201,7 +201,8 @@ struct Instance {
         data.processContext = &context;
         int notes = 0, offs = 0, bends = 0, detuned = 0;
         const bool pair = [label isEqual:@"test-pair"];
-        const bool bass = [label isEqual:@"bass-reference"];
+        const bool focus = [label isEqual:@"bass-focus"];
+        const bool bass = focus || [label isEqual:@"bass-reference"];
         unsigned matched[2]{};
         const bool repeat = [label isEqual:@"approach-repeat"];
         int wheel[16]{};
@@ -237,8 +238,9 @@ struct Instance {
                         printf("Bass comparison channel %d, attack %u, frame %d, key %d, wheel %d, pitch %.3f\n",
                                ch + 1, k, i + e.sampleOffset, e.noteOn.pitch, wheel[ch], pitch);
                         check(k < 4 && i + e.sampleOffset == 24000 * k, "bass and melody start together");
-                        check(std::abs(pitch - (ch ? 54. : 69.5) - 0.5 * k) < 0.001,
-                              "move the third above each bass, keep the lower note");
+                        const double lead = focus && k < 3 ? 69. : 69.5;
+                        check(std::abs(pitch - (ch ? 54. : lead) - 0.5 * k) < 0.001,
+                              "move only the requested thirds, keep the lower note");
                     }
                     if (pair) {
                         const int ch = e.noteOn.channel;
@@ -561,6 +563,15 @@ static void test(NSString *which) {
                                   "el.click();await rpc('vstInfo');return $('#dialogError').hidden;")
                     boolValue], "preview a moving reference on the selected MIDI output");
             duet.play(@"bass-reference", true, false, true, 8);
+            check([js(duet.web, @"await poll();$('#varOne').click();await rpc('vstInfo');"
+                                  "const el=$('[data-variation=lift]');"
+                                  "if(!el || el.disabled || !$('#varAt').title.startsWith('#4 '))return false;"
+                                  "el.click();await rpc('vstInfo');"
+                                  "const d=$('#dialogBody');"
+                                  "return d.scrollHeight<=d.clientHeight+1 && d.scrollWidth<=d.clientWidth+1 &&"
+                                  "!$('#varStop').disabled && $('#dialogError').hidden;")
+                    boolValue], "target only the last third over the moving bass");
+            duet.play(@"bass-focus", true, false, true, 8);
             check([js(duet.web, @"$('#cancel').click();await rpc('vstInfo');"
                                   "return p.tracks[0].notes.every((n,i)=>n.step===i) &&"
                                   "p.tracks[1].notes.every((n,i)=>n.step===i-30);") boolValue],

@@ -398,6 +398,22 @@ try {
     assert.equal(suggestion.octave.degrees,5);
     assert.equal(suggestion.draft_id, draft_id);
     assert.equal(suggestion.five_notes.revision, revision);
+    const firstSpot = suggestion.five_notes.focus;
+    assert.ok([2,5].includes(firstSpot.note));
+    const spot = await call('tuning', {revision, draft_id, selection:{...selection, focus_id:2}});
+    assert.equal(spot.five_notes.focus.note, 2);
+    assert.equal(spot.five_notes.focus.previous, 1);
+    assert.equal(spot.five_notes.focus.next, 3);
+    assert.equal(spot.five_notes.approach.note, 2);
+    assert.ok(spot.five_notes.variations.length > 0);
+    for (const v of spot.five_notes.variations) {
+      assert.equal(v.changed, 1);
+      assert.deepEqual(v.edits.flatMap(e => e.ids), [2]);
+    }
+    const invalidSpot = await client.callTool({name:'tuning', arguments:{
+      revision, draft_id, selection:{...selection, focus_id:7},
+    }});
+    assert.equal(invalidSpot.isError, true);
     const higher = suggestion.five_notes.variations.find(v => v.id === 'lift');
     assert.deepEqual(higher.edits, [{op:'shift', track:1, ids:[2], steps:1}]);
     const other = await call('edit', {revision, draft_id, edits:higher.edits, dry_run:true});

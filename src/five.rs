@@ -5,6 +5,7 @@ use serde::Serialize;
 
 mod approach;
 mod bass;
+mod focus;
 mod phrase;
 pub use phrase::{Selection, Variation};
 

@@ -748,6 +748,33 @@ output {
 .varHead {
   padding: 0 12px 0 64px;
 }
+#varScope {
+  font-size: 12px;
+  gap: 12px;
+}
+#varFocus {
+  gap: 2px;
+}
+#varFocus[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+#varFocus button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+#dialogBody #varHint {
+  line-height: 1.4;
+  min-height: 2.8em;
+}
+#varAt {
+  font: 12px var(--mono);
+  color: var(--green);
+  text-align: center;
+  min-width: 62px;
+}
 #varStop {
   margin-right: auto;
 }
@@ -847,6 +874,13 @@ output {
   color: var(--muted);
 }
 @media (max-height: 600px) {
+  #dialog:has(#variations) {
+    max-height: 96dvh;
+  }
+  #dialog:has(#variations) .dialogHead {
+    min-height: 46px;
+    padding-block: 6px;
+  }
   #dialogBody:has(#fiveChoices, #variations) {
     padding-block: 12px;
   }

@@ -199,6 +199,7 @@
   "В этом месте нет звучащих нот": "No notes are sounding here",
   "Проверьте лад и тонику": "Check the scale and tonic",
   "Выберите ноты мелодии": "Select melody notes",
+  "Для этой ноты нет отдельного варианта. Выберите другую ноту в выделении": "This note has no individual variation. Choose another note in the selection",
   "Для сравнения фразы используйте строй и частоту проекта": "Use the project's tuning and reference frequency to compare a phrase",
   "Этот вариант недоступен для выбранных нот": "This variation is unavailable for the selected notes",
   "Дорожка не звучит в миксе. Включите её или выберите соло": "This track is silent in the mix. Enable it or listen solo",

@@ -1,5 +1,6 @@
 //! Suggest one short pitch approach. Do not shift the target, replace an
 //! existing bend, or guess which of several overlapping notes is the melody.
+use super::focus;
 use crate::{
     edit::Edit,
     music::{Bend, Note, Project, TOTAL_POINTS},
@@ -62,6 +63,7 @@ pub(super) fn suggest(
     track: u32,
     notes: &[&Note],
     eligible: &[(usize, bool)],
+    targets: &mut focus::Targets,
 ) -> Option<Approach> {
     if eligible.is_empty()
         || p.tracks
@@ -93,6 +95,10 @@ pub(super) fn suggest(
         let Some(cents) = depth(p, n, prev) else {
             continue;
         };
+        targets.offer(i, focus::Change::Approach);
+        if !targets.accepts(n) {
+            continue;
+        }
         // One audible change, even for long selections. Prefer a sustained
         // note, then a stronger attack, then the earliest matching note.
         let key = ((duration * 1000.).round() as u32, n.velocity);

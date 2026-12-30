@@ -59,7 +59,20 @@ function variationPanel(root = p.tonic) {
       </label>
     </div>
     <div class="stack tight">
-      <div class="row varHead"><small>Вариант</small><span class="spacer"></span><small>Изменено</small></div>
+      <div class="row varHead">
+        <small>Вариант</small>
+        <div id="varScope" class="row" hidden>
+          <label class="check" title="Оставить всю фразу для сравнения и менять только одну ноту.">
+            <input id="varOne" type="checkbox">Одна нота
+          </label>
+          <div class="row" id="varFocus" hidden>
+            <button type="button" class="icon" id="varPrev" aria-label="Предыдущая нота" aria-keyshortcuts="ArrowLeft" title="Предыдущая нота">${icon('left', 14)}</button>
+            <output id="varAt"></output>
+            <button type="button" class="icon" id="varNext" aria-label="Следующая нота" aria-keyshortcuts="ArrowRight" title="Следующая нота">${icon('right', 14)}</button>
+          </div>
+        </div>
+        <small>Изменено</small>
+      </div>
       <div id="variations" role="group" aria-label="Сравнить на слух"></div>
     </div>
     <p id="varHint" aria-live="polite"></p>`,
@@ -69,18 +82,26 @@ function variationPanel(root = p.tonic) {
       await enqueue(async () => {
         const s = await rpc('edit', { revision: base, label: title, edits });
         applyState(s);
-        if (note != null) select([note]);
+        if (one.checked) select([focus.note]);
+        else if (note != null) select([note]);
       });
       key = null;
     },
     600,
   );
   const field = $('#varRoot');
+  const one = $('#varOne');
+  const prev = $('#varPrev');
+  const next = $('#varNext');
+  let focus, slots;
   const referenceLabel = $('label[for=varRoot]');
   const defaultLabel = referenceLabel.textContent;
-  function reference() {
-    if (!field.value.startsWith('bass-')) return { tonic: +field.value, selection };
-    return { tonic: root, selection: { ...selection, bass_track: +field.value.slice(5) } };
+  function reference(note = one.checked ? focus?.note : undefined) {
+    const bass = field.value.startsWith('bass-');
+    return {
+      tonic: bass ? root : +field.value,
+      selection: { ...selection, focus_id: note, bass_track: bass ? +field.value.slice(5) : undefined },
+    };
   }
   if (!lastDoc.supports_variations) {
     field.hidden = true;
@@ -110,6 +131,12 @@ function variationPanel(root = p.tonic) {
   stop.onclick = pause;
   function shortcuts(e) {
     if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target === field) return;
+    if (one.checked && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      e.stopPropagation();
+      (e.key === 'ArrowLeft' ? prev : next).click();
+      return;
+    }
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (!digit) return;
     const index = Number(digit[1]);
@@ -117,7 +144,10 @@ function variationPanel(root = p.tonic) {
     if (!button) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.repeat) button.click();
+    if (!e.repeat) {
+      if (index === 0) pause();
+      else button.click();
+    }
   }
   dialog.addEventListener('keydown', shortcuts);
   whenPanelCloses(() => {
@@ -163,9 +193,12 @@ function variationPanel(root = p.tonic) {
     }
   }
 
-  async function populate() {
+  async function populate(target, replay = false) {
     const stamp = ++load;
+    const resume = replay && !stop.disabled ? chosen?.id : null;
     pause();
+    const stopped = play;
+    prev.disabled = next.disabled = true;
     chosen = null;
     submit.disabled = true;
     list.replaceChildren();
@@ -175,20 +208,46 @@ function variationPanel(root = p.tonic) {
         variations,
         approach,
         bass,
+        focus: offered,
         host_bpm: offeredTempo,
       } = await rpc('fiveNotes', {
         revision: base,
-        ...reference(),
+        ...reference(target),
       });
       if (stamp !== load || !active()) return;
       host_bpm = offeredTempo;
+      focus = offered;
+      $('#varScope').hidden = !focus || (focus.count < 2 && !one.checked);
+      $('#varFocus').hidden = !one.checked;
+      if (one.checked && focus) {
+        const note = notes.find((n) => n.id === focus.note);
+        $('#varAt').textContent = timeAt(note.start);
+        $('#varAt').title = '#' + note.id + ' · ' + focus.index + ' / ' + focus.count;
+        prev.disabled = focus.previous == null;
+        next.disabled = focus.next == null;
+      }
       referenceLabel.textContent = bass ? uiText('Бас') : defaultLabel;
       field.title = field.selectedOptions[0]?.textContent || '';
       $('#dialogError').hidden = true;
-      const all = [{ id: 'original', changed: 0, intervals: [] }, ...variations];
-      if (approach) all.push({ id: 'approach', changed: 1, intervals: [], ...approach });
+      const offeredRows = [{ id: 'original', changed: 0, intervals: [] }, ...variations];
+      if (approach) offeredRows.push({ id: 'approach', changed: 1, intervals: [], ...approach });
+      // Keep each shortcut and the arrows under the same finger when a
+      // different note only accepts a subset of the available changes.
+      if (!one.checked) slots = [];
+      for (const { id } of offeredRows) if (!slots.includes(id)) slots.push(id);
+      const all = slots.map((id) => offeredRows.find((v) => v.id === id) || { id, unavailable: true });
       list.innerHTML = all
         .map((v, i) => {
+          if (v.unavailable) {
+            const name = v.id === 'approach' ? uiText('Подъезд') : fiveLabels[v.id];
+            const tip = uiText('Для этой ноты вариант недоступен');
+            return `<button type="button" data-variation="${v.id}" disabled title="${tip}" aria-label="${name} · ${tip}">
+              <kbd aria-hidden="true">${i + 1}</kbd>
+              <span></span><span>${name}</span>
+              <canvas width="536" height="76" aria-hidden="true"></canvas>
+              <b>—</b>
+            </button>`;
+          }
           const asCents = (n) => fmt(n, 1).replace(/[.,]0$/, '');
           const lines = v.intervals.map(([a, b]) => asCents(a) + ' → ' + asCents(b) + ' ¢');
           const label = lines.length
@@ -227,8 +286,8 @@ function variationPanel(root = p.tonic) {
         })
         .join('');
       for (const [i, button] of [...list.children].entries()) {
-        button.onclick = () => hear(all[i]);
-        drawVariation(button.querySelector('canvas'), notes, all[i].edits);
+        if (!all[i].unavailable) button.onclick = () => hear(all[i]);
+        drawVariation(button.querySelector('canvas'), notes, all[i].edits, one.checked ? focus.note : null);
       }
       initialHint = variations.length
         ? compareText
@@ -251,18 +310,27 @@ function variationPanel(root = p.tonic) {
           : uiText('Выберите дорожку, где одна нижняя нота звучит от начала до конца ноты мелодии.');
       }
       hint.textContent = initialHint;
+      const repeat = all.find((v) => v.id === resume);
+      if (repeat && !repeat.unavailable && play === stopped) hear(repeat);
     } catch (e) {
       if (active() && stamp === load) fail(e);
     }
   }
-  field.onchange = populate;
+  field.onchange = () => {
+    one.checked = false;
+    $('#varScope').hidden = true;
+    populate();
+  };
+  one.onchange = () => populate(one.checked ? focus.note : undefined, true);
+  prev.onclick = () => populate(focus.previous, true);
+  next.onclick = () => populate(focus.next, true);
   mix.onchange = loop.onchange = () => {
     if (chosen) hear(chosen);
   };
   populate();
 }
 
-function drawVariation(canvas, notes, edits = []) {
+function drawVariation(canvas, notes, edits = [], focusID = null) {
   const shift = new Map();
   const bends = new Map();
   for (const edit of edits)
@@ -288,6 +356,15 @@ function drawVariation(canvas, notes, edits = []) {
   const x = w / (to - from);
   const y = (h - 34) / (high - low + 200);
   const top = (pitch) => Math.round((high + 100 - pitch) * y + 13);
+  if (focusID != null) {
+    const n = notes.find((v) => v.id === focusID);
+    const width = Math.max(6, Math.round(n.duration * x));
+    const left = Math.min(w - width, Math.round((n.start - from) * x));
+    c.fillStyle = '#7ce4bd1f';
+    c.fillRect(left, 0, width, h);
+    c.fillStyle = '#7ce4bd';
+    c.fillRect(left, h - 3, width, 3);
+  }
   for (const n of notes) {
     const dx = Math.min(w - 2, Math.round((n.start - from) * x));
     const width = Math.max(2, Math.round(n.duration * x) - 3);

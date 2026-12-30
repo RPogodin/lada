@@ -31,7 +31,7 @@ Click **Draw**. Play **Z X C V B** from left to right and **N** to return to the
 
 Select one or more melody notes. Click **Variations** next to **Listen** in the footer. In a narrow window, look for the branching arrow. You can also search for **Phrase variations** with **⌘K**.
 
-![Two ways to shift the thirds of an eight-note phrase, plus a short pitch approach to the last note.](figures/variations.png)
+![One note highlights the seventh of eight notes. The second occurrence of the third moves from 300 to 350 cents.](figures/variations.png)
 
 1. Choose a root to listen against. It only affects this comparison. With **In mix** checked, each pass includes one beat on either side where possible. Uncheck it to hear the selected notes alone.
 2. Click **Original**, then an interval row. In 24 EDO, try **300 → 350 ¢** over a held bass. Each green mark shows a proposed change. The count on the right tells you how many selected notes will move.
@@ -40,11 +40,15 @@ Select one or more melody notes. Click **Variations** next to **Listen** in the 
 
 Lada looks for thirds and sevenths relative to the chosen root. It moves a note by at most 100 cents and avoids reversing or flattening a rise or fall into the next attack. Notes that overlap on the same track stay in place. If no shift fits, change the listening root or try a single melody line.
 
+To change the second of two repeated thirds, keep the full phrase selected and check **One note**. Use **←** and **→** or the arrows beside the time to move the highlighted strip to the second third. Compare **Original** with **300 → 350 ¢**. You still hear the first third. **Apply** changes and selects just the marked note.
+
+The arrows skip notes with no individual variation. Grey rows keep their shortcuts but stay silent. Clear **One note** to return to the whole selection. The control appears when at least two notes offer an individual change.
+
 If another part overlaps your selection, open **Reference** and choose its track under **Follow bass**. The reference now follows the nearest grid row of each held bass note. In 24 EDO, try row 6 above a bass on −24, then row 10 above −20. Both intervals are an octave plus 300 cents. Choose **300 → 350 ¢** to raise both melody notes one step.
 
 The count below the choices shows how many selected notes have one steady lower note throughout. Chords, gaps and moving bass pitches leave that part of the melody alone. The count beside a choice shows how many melody notes it changes. The bass track and project root stay as written.
 
-Try **Pitch approach** to ease into one sustained note. In the example, **+50 ¢ · 67 ms** starts a quarter tone above the last note and settles in 67 milliseconds. Alternate **4** and **1** to hear the difference. Applying selects the changed note. Press **H** to edit its curve.
+Try **Pitch approach** to ease into one sustained note. In the example, **+50 ¢ · 50 ms** starts a quarter tone above the seventh note and settles in 50 milliseconds. Alternate **4** and **1** to hear the difference. Applying selects the changed note. Press **H** to edit its curve.
 
 Lada Roll uses the host tempo when you open the list. If the tempo changes, the bend keeps its place in beats. Reopen the list to calculate a new approach at the current tempo.
 

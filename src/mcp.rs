@@ -160,7 +160,7 @@ fn compact_operations(schema: &mut Value) {
     };
     schema["$defs"]["Edit"] = json!({
         "type":"object","required":["op"],"properties":{"op":{"type":"string","enum":ops}},
-        "description":"Same fields as edit. Prefer draft_id to repeated edits."
+        "description":"Fields as in edit. Reuse draft_id if available."
     });
     // Keep definitions referenced by the remaining types, including any
     // nested or cyclic references. Never change the top-level tool arguments.
@@ -225,7 +225,7 @@ pub fn tools() -> Vec<Value> {
     add!(
         "tuning",
         Tune,
-        "2–600 EDO or temperament. Omit both for current grid. Unequal rows use preset.cents. five_notes:true for up to three scales with real cents from tonic (row 0..edo-1). Pass revision, selection:{track,ids,bass_track?} and optional draft_id for five_notes.variations (shifts) and optional five_notes.approach (a brief bend into one note). With bass_track, only compare against single held lower notes on that track. See five_notes.bass.covered. Preview edits via edit(dry_run=true). keyboard:{} maps 40 keys. octave:true maps MIDI keys 0..127 to project steps (72=tonic, null outside range). piano:true for spelling/layout. scl accepts Scala text, see scala.fit.",
+        "2–600 EDO or temperament (preset.cents). Omit both for current grid. five_notes:true for scales above tonic (row 0..edo-1). With revision, selection and optional draft_id, see five_notes.variations (shifts), approach (bend), bass.covered and focus (note/previous/next IDs). Try edits via edit(dry_run=true). keyboard:{} maps 40 keys, octave:true maps MIDI 0..127 (72=tonic, null outside range), piano:true adds spelling. scl accepts Scala text, see scala.fit.",
         true,
         false
     );

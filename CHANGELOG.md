@@ -4,8 +4,11 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
 ### Added
 
+- **One note** in **Phrase variations** keeps the entire selection playing while you change one pitch or bend. Move the highlight with **←** and **→**. MCP clients can pass `selection.focus_id` to `tuning` and use the neighbouring IDs in `five_notes.focus`.
 - Lada Roll flags the first bar and beat where overlapping MIDI notes would cut each other short. Open **Note cut** to review a channel layout for the written part. You can try it in the settings form before applying it.
 - **Follow bass** in **Phrase variations** compares thirds and sevenths above a moving bass. Pick a reference track and audition the changes in the mix. The bass and the project root stay in place. MCP clients can pass `selection.bass_track` to `tuning` and check `five_notes.bass.covered`.
 - **Test** in Lada Roll shows the target and measured interval from the test tone or a directly hosted synth. The display includes both frequencies, the difference in cents and a hint when the pitch is unstable. The check runs locally with the transport stopped.
@@ -79,7 +82,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/RPogodin/lada/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/RPogodin/lada/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/RPogodin/lada/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/RPogodin/lada/compare/v1.2.0...v1.3.0

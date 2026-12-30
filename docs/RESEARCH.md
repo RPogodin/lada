@@ -27,6 +27,12 @@ The **Phrase variations** command keeps all attacks, durations and expressive co
 
 We use two editable regions of the octave, from the nearest row to 7/6 through the nearest to 400 cents, and from 7/4 through 9/5, plus the third and seventh rows of the available templates. This includes the distinct 6/5 and 5/4 approximations in 53 EDO. The 100-cent maximum move, one beat of listening context and these interval ranges are design choices. They provide a starting point for comparison.
 
+## Which note should change?
+
+A [pooled analysis of 12 frequency discrimination studies](https://doi.org/10.1016/j.heares.2012.07.004) found that tone duration affects the size of a detectable pitch difference. The experiments used pure tones. A busy mix, an instrument's envelope and expressive bends make a melody a different listening task.
+
+**One note** keeps the listening passage intact. Lada suggests a note that can move on the grid, falling back to a note that can take a pitch approach. Within a group it favours a longer duration at the playback tempo, then a stronger attack, then a later occurrence. This last choice leaves the opening intact when the same figure repeats. These are editing defaults. The arrows let the player choose any other eligible note.
+
 ## When the bass changes
 
 [Emily Schwitzgebel and Christopher Wm. White](https://doi.org/10.1525/mp.2021.39.1.41) asked musicians how chord progressions could end. Bass motion and chord tones both influenced their ratings. The effect varied across progressions. Their study concerned tonal harmony. It offers no rule for choosing the most appealing microtonal interval.
