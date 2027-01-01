@@ -273,12 +273,20 @@ Press **⌘K** and type a few letters of a command, track name or marker. You ca
 
 ## Edit the piano roll
 
+Switch between **Piano** and **Continuum** above the roll. Both views edit the same notes. The miniature in each track shows its rhythm and pitch contour over the whole project. Each miniature fits its own pitch range. Press **⌘B** to keep just the track numbers and contours in view. Click a number to switch parts.
+
+Drag the window in **Overview** to pan. Pull either edge to zoom while keeping the other edge fixed. Click outside the window to jump. Double-click the overview to see the entire timeline. To give velocity or automation more space, drag the divider above it. Double-click the divider to reset its height. Piano and Continuum remember their own heights while the editor is open.
+
+In **Analyze**, compare the lengths of the bars to see how far each tuning would move your notes. Click a tuning to open the listening comparison for that track. In the plug-in, the same action opens the tuning dialog. Your notes stay unchanged until you apply a tuning.
+
 Use **Shift** while dragging to select a group. Shift-click toggles an individual note. Keep the pointer near a border to scroll during a drag. **Esc** exits an audition or closes the active panel. Keyboard letters refer to physical QWERTY positions.
 
 | Action | Key or gesture |
 | --- | --- |
 | Draw, select, erase, pan, draw a line | 1, 2, 3, 4, 5 |
 | Fit selection or track | 0 |
+| Show the entire timeline | ⇧⌘0 |
+| Collapse or expand the track list | ⌘B |
 | Pan horizontally, zoom time, resize rows | ⇧, ⌘, ⌥ with the wheel |
 | Move in time or pitch | Arrow keys |
 | Move one octave, resize by a grid unit | ⇧↑ or ⇧↓, ⇧← or ⇧→ |

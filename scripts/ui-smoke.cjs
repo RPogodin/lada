@@ -235,6 +235,7 @@ async function run() {
     const snapshot = await page.locator('body').ariaSnapshot();
     assert.ok(snapshot.includes('Тёплое течение'));
     await shot('editor');
+    await require('./qa-workspace.cjs')(page);
     if (process.env.LADA_CHAT) {
       const ref = score();
       const requested = ref.project.tracks[0].notes.slice(2, 7);
@@ -1357,10 +1358,30 @@ async function run() {
       const prior = score().project;
       assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'monitor.json'), 'utf8')).snap_percent, 0);
       await click('#stop');
-      await click('#record');
+      await page.waitForFunction(() => !playing);
+      // A key can be timestamped immediately after Record but delivered
+      // after the transport reply. Stale input from before Record stays out.
+      const firstAttack = await page.evaluate(() => {
+        $('#record').click();
+        return performance.now();
+      });
       await page.waitForFunction(
         () => armed && playing && !counting() && performance.now() - takeStarted > 700,
       );
+      const gate = await page.evaluate((stamp) => {
+        return [captureFrom - 1, stamp].map((when) => {
+          beginKey('KeyB', 104, 0, 96, when);
+          window.ladaMidi(0x90, 69, 101, when);
+          const flags = [held.get('KeyB').record, held.get('midi0-69').record];
+          release('KeyB', false);
+          release('midi0-69', false);
+          return flags;
+        });
+      }, firstAttack);
+      assert.deepEqual(gate, [
+        [false, false],
+        [true, true],
+      ]);
       const timing = await page.evaluate(() => {
         const now = performance.now(),
           host = 87654321000;

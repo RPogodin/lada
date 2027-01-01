@@ -138,7 +138,9 @@ function inkRibbon(path, tint, sel, ghost = false, live = false) {
     ctx.beginPath();
     for (const [x, y] of [...left, ...right.reverse()]) ctx.lineTo(x, y);
     ctx.closePath();
-    ctx.fillStyle = tint + (sel ? 'ee' : live ? 'cc' : 'a9');
+    // The thin centreline carries pitch. Use a stronger leading edge to
+    // make starts legible when strokes overlap in a small viewport.
+    ctx.fillStyle = tint + (sel ? 'ee' : live ? 'd4' : 'b9');
     ctx.fill();
     ctx.strokeStyle = tint + (sel ? '99' : '55');
     ctx.lineWidth = 0.85;
@@ -146,7 +148,7 @@ function inkRibbon(path, tint, sel, ghost = false, live = false) {
   }
   inkTrace(path, false, sel || live ? '#f5fffb' : tint, sel ? 1.65 : 1.25);
   if (!ghost) {
-    inkDot(a.x, a.y, sel ? 3.5 : 2, sel ? '#152126' : tint, sel ? '#fff' : null);
+    inkDot(a.x, a.y, sel ? 3.5 : 2.4, sel ? '#152126' : tint, sel ? '#fff' : '#101820bb');
     if (sel || live) inkDot(b.x, b.y, live ? 3.4 : 2.6, tint, '#f4faf9');
   }
   ctx.restore();
@@ -160,6 +162,10 @@ function inkScene(t, accent, notes, dense) {
     if (n.start + n.duration < scrollXTick || n.start > scrollXTick + span) return;
     const sel = selected.has(n.id) && !ghost;
     const path = inkStrokePoints(n);
+    // A tilted projection can bring a pitch outside the visible register
+    // back into the canvas, beyond the far edge of the floor.
+    if (ink.face && (path.every(pt => pt.cents < ink.center - ink.range / 2)
+      || path.every(pt => pt.cents > ink.center + ink.range / 2))) return;
     if (
       !path.some((pt) => pt.y <= BOTTOM && pt.by >= TOP) &&
       (path.every((pt) => pt.y > BOTTOM) || path.every((pt) => pt.by < TOP))
@@ -168,6 +174,11 @@ function inkScene(t, accent, notes, dense) {
     if (!ghost && !live) ink.shapes.push({ n, path });
     if (dense && !sel) inkTrace(path, false, tint + (ghost ? '44' : 'bd'), 2.4);
     else inkRibbon(path, tint, sel, ghost, live);
+    if (!ghost && !d && !dense && ink.hover?.n?.id === n.id && !ink.axis) {
+      const edge = tool === 'erase' ? '#ff9b94' : '#f3fff9';
+      inkDot(path[0].x, path[0].y, 3.6, '#14181d', edge);
+      inkDot(path.at(-1).x, path.at(-1).y, 3.6, '#14181d', edge);
+    }
     if (sel && ink.axis && !dense && !d && tool==='select') {
       for (const b of n.modulation?.[ink.axis] || []) {
         const pt = inkProjected(n.start + n.duration * b.at, inkAt(n, b.at), b.value);
@@ -228,6 +239,16 @@ function inkScene(t, accent, notes, dense) {
       line(pos.x, TOP, pos.x, pos.y - 5, accent + '40');
     }
     if (!d || ['stroke', 'reshape'].includes(d.kind)) inkDot(pos.x, pos.y, 4, '#1a2024', '#f4f9fa');
+    if (!d && inkH() > 84 && !pos.n && tool === 'draw') {
+      const row = nearestRow(pos.cents);
+      const diff = pos.cents - stepCents(row);
+      const text = fmt(toHz(0, pos.cents), 2) + lab(' Hz', ' Гц') + '  ·  ' +
+        lab('Step ', 'Шаг ') + signed(row) + '  ' + signed(fmt(diff, 1)) + ' ¢';
+      ctx.save();
+      ctx.translate(KEYS, TOP);
+      plotReadout(ctx, viewWidth(), inkH(), pos.x - KEYS, pos.y - TOP, text, '#e1eff8');
+      ctx.restore();
+    }
   }
   if (!notes.length && !t.notes.length && !d && !ink.axis) {
     label(

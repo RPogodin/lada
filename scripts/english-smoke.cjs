@@ -127,6 +127,7 @@ async function check() {
     );
     if (badBank.length) errors.push('Untranslated patches ' + badBank.length + ': ' + badBank.slice(0, 4));
     await shot('editor');
+    await require('./qa-workspace.cjs')(page);
     for (const width of [900, 960, 1081, 1220, 1366]) {
       await page.setViewportSize({ width, height: width < 1080 ? 620 : 840 });
       await page.evaluate(() =>

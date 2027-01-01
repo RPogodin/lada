@@ -18,7 +18,7 @@ function beginKey(code, token, step, velocity, when = performance.now()) {
   held.set(code, {
     token,
     step,
-    record: armed && !counting() && when >= takeStarted,
+    record: canRecordAttack(when),
     entry: stepEntry && !playing,
     at: attack,
     recordAt: armed ? recordTime(attack, when) : attack,

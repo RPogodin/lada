@@ -133,8 +133,8 @@ function inkFloor(accent, heldSteps) {
     c = pt(R, high),
     d = pt(L, high);
   const bg = ctx.createLinearGradient(0, TOP, 0, BOTTOM);
-  bg.addColorStop(0, '#1a242e');
-  bg.addColorStop(1, '#243038');
+  bg.addColorStop(0, '#17202c');
+  bg.addColorStop(1, '#243039');
   ctx.save();
   ctx.shadowOffsetY = 10;
   ctx.shadowBlur = 27;
@@ -172,7 +172,11 @@ function inkFloor(accent, heldSteps) {
       const tick = i * skip * ppq,
         q = pt(tick, low),
         major = tick % bar === 0;
-      reliefLine(q, pt(tick, high), major ? '#7189959c' : '#8ba4b254', major ? 1.2 : 1);
+      if (major && tick < R && (tick / bar) % 2 === 1) {
+        const end = Math.min(tick + bar, R);
+        reliefPoly([q, pt(end, low), pt(end, high), pt(tick, high)], '#aac4ff09');
+      }
+      reliefLine(q, pt(tick, high), major ? '#819ba8b5' : '#8ba4b254', major ? 1.2 : 1);
       if (major || (cam.rx * ppq) / span > 64)
         label(
           major ? 1 + tick / bar : Math.floor(1 + tick / bar) + '.' + (((tick / ppq) % p.beats_per_bar) + 1),
@@ -341,4 +345,11 @@ function reliefCursor(q, accent) {
   reliefLine(q, { x: q.bx, y: q.by }, tint, 1.3);
   inkDot(q.bx, q.by, 3, '#151c25', tint);
   inkDot(q.x, q.y, 4, tint, '#ffffff');
+  if (cam.h > 96 && q.z != null && !d) {
+    ctx.save();
+    ctx.translate(KEYS, TOP);
+    plotReadout(ctx, cam.w, cam.h, q.x - KEYS, q.y - TOP,
+      depthLabels[ink.axis] + '  ' + inkValueText(ink.axis, q.z), tint);
+    ctx.restore();
+  }
 }

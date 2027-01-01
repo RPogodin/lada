@@ -393,7 +393,8 @@ module.exports = async function checkContinuum(page, mcp) {
 async function pictures(page, en) {
   const folder = 'output/playwright/' + (en ? 'en/' : '');
   require('node:fs').mkdirSync(folder,{recursive:true});
-  await page.setViewportSize({ width: 1366, height: 840 });
+  // Keep the full-width 3D view inside the offline guide's per-image budget.
+  await page.setViewportSize({ width: 1366, height: 790 });
   await page.mouse.move(5, 5);
   await page.evaluate(async () => {
     Object.assign(ink, { spacing: 0, zStep: 0, smooth: 1, zZoom: 1 });

@@ -7,7 +7,9 @@ Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) bef
 | Pitch | Every division from 2 to 600, negative steps, ratios, cent offsets and five unequal grids |
 | Score | Undo, stale revisions, portable projects, sample round trips and independent plug-in state |
 | Playback | Tempo changes, looping, voice limits, MIDI input, bends, pressure and CC74 |
+| Recording | Keyboard and MIDI attacks across the Record press, delayed input, count-in and the last note held while closing |
 | Editor | Window sizing, selection, transport, 50,000 notes in 600 EDO and concurrent MCP clients |
+| Workspace | Track previews, compact sidebar, overview pan and edge zoom, Escape, lane height and tuning comparisons without changing the score |
 | Continuum | Both languages at 840 × 500, freehand and reverse drawing, Z locking, region erasing, cuts, pen pressure samples, exact values, per-axis zoom and reduced motion |
 | Expression | Eight independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
 | Wave library | Round-trip a patch with two 16-frame tables through a workspace and a portable file, check score isolation, case-insensitive Cyrillic search, recall, undo and MCP permissions |

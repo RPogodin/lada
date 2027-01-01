@@ -252,6 +252,9 @@ async function instrumentPanel(suggested) {
     selection = selNotes(),
     started = revision,
     families = [...new Set(bank.filter((i) => !i.registers).map((i) => i.family))];
+  const familySizes = new Map();
+  for (const patch of bank) familySizes.set(patch.family, (familySizes.get(patch.family) || 0) + 1);
+  familySizes.set(uiText('Все'), bank.length);
   const loop = p.loop_on && t.notes.some((n) => n.start < p.loop_end && n.start + n.duration > p.loop_start);
   const from = selection.length
     ? Math.min(...selection.map((n) => n.start))
@@ -488,17 +491,18 @@ async function instrumentPanel(suggested) {
     );
     if (listening && order.value !== 'number') sounds.sort((a, b) => key(a.id) - key(b.id) || a.id - b.id);
     $('#found').textContent = sounds.length + uiText(' из ') + bank.length;
+    familySizes.set(uiText('Избранное'), favorites.size);
     $('#categories').innerHTML = [uiText('Все'), uiText('Избранное'), uiText('Акустика'), ...families]
       .map(
         (s) =>
-          `<button data-family="${esc(s)}" class="${category === s ? 'on' : ''}">${s}${s === uiText('Акустика') ? '<small>VSCO</small>' : ''}</button>`,
+          `<button data-family="${esc(s)}" aria-pressed="${category === s}" class="${category === s ? 'on' : ''}"><span>${esc(s)}</span>${s === uiText('Акустика') ? '<small>VSCO</small>' : ''}<i>${familySizes.get(s) || 0}</i></button>`,
       )
       .join('');
     $('#sounds').innerHTML =
       sounds
         .map(
           (i) =>
-            uiText`<div data-patch="${i.id}" class="soundRow ${choice === i.id ? 'on' : ''}"><button><small>${pad(i.id, 3)}</small>${esc(i.name)}${i.registers ? uiText`<span class="registerRange" title="Опорные частоты записей до транспонирования">${i.registers} WAV　${i.range_hz.map(Math.round).join('–')} Гц</span>` : ''}${glyph(i.id)}</button><button title="В избранное" class="icon ${favorites.has(i.id) ? 'fav' : ''}">${icon('star', 16, favorites.has(i.id))}</button></div>`,
+            uiText`<div data-patch="${i.id}" class="soundRow ${choice === i.id ? 'on' : ''}"><button><small>${pad(i.id, 3)}</small><span class="patchTitle" title="${esc(i.name)}">${esc(i.name)}</span>${i.registers ? uiText`<span class="registerRange" title="Опорные частоты записей до транспонирования">${i.registers} WAV　${i.range_hz.map(Math.round).join('–')} Гц</span>` : ''}${glyph(i.id)}</button><button title="В избранное" aria-label="${uiText('В избранное')} · ${esc(i.name)}" aria-pressed="${favorites.has(i.id)}" class="icon ${favorites.has(i.id) ? 'fav' : ''}">${icon('star', 16, favorites.has(i.id))}</button></div>`,
         )
         .join('') || uiText('<p>Подходящих тембров нет</p>');
     $('#libPick').textContent = bank[choice - 1].name;
@@ -684,11 +688,13 @@ function tuningPanel(suggested) {
     const temperament = preset?.id;
     const r = await rpc('tuning', { edo: n, temperament });
     if (!step.isConnected || +$('#edo').value !== n || temperament !== preset?.id) return;
-    $('#ratios').innerHTML = r.ratios
-      .filter((x) => ['6/5', '5/4', '4/3', '3/2', '7/4', '11/8'].includes(x.ratio))
+    // All six detuning markers use the same zero and the same cents scale.
+    const ratios = r.ratios.filter(x => ['6/5', '5/4', '4/3', '3/2', '7/4', '11/8'].includes(x.ratio));
+    const spread = Math.max(25, ...ratios.map(x => Math.abs(x.error)));
+    $('#ratios').innerHTML = ratios
       .map(
         (x) =>
-          uiText`<button type="button" data-interval="${x.steps}"><span><b>${x.ratio} · ${x.steps} ст.</b>${x.error >= 0 ? '+' : ''}${fmt(x.error, 1)} ¢</span></button>`,
+          uiText`<button type="button" data-interval="${x.steps}"><span><b>${x.ratio} · ${x.steps} ст.</b>${x.error >= 0 ? '+' : ''}${fmt(x.error, 1)} ¢<i class="detuneAxis" aria-hidden="true" style="--error:${50 + (x.error / spread) * 47}%"></i></span></button>`,
       )
       .join('');
     $$('[data-interval]').forEach(
@@ -880,9 +886,12 @@ async function analyzePanel() {
   const intervals = Object.entries(report.melodic_steps)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
+  const targets = report.retune_to_grid.filter(t => t.edo !== p.edo).sort((a,b) => a.rms_cents - b.rms_cents);
+  const ceiling = Math.max(1, ...targets.map(t => t.rms_cents));
+  const compare = lab('Compare by ear', 'Сравнить на слух');
   modal(
     uiText('Анализ · ') + current().name,
-    uiText`<div class="stack">
+    uiText`<div class="stack" id="trackAnalysis" style="--track:${color(current())}">
     <div class="sheet">${[
       [uiText('Диапазон'), range + uiText(' Гц')],
       [uiText('Нот вне лада'), report.outside_highlight + uiText(' из ') + report.notes],
@@ -895,15 +904,19 @@ async function analyzePanel() {
     <div class="fields">
     <button class="action big" id="openIntonation">${icon('steps', 16)}Интонация аккорда · ⇧J</button>
     <button class="action big" id="analyzeListen">${icon('wave', 16)}Сравнить строи на слух</button></div>
-    <h3>Частые переходы в шагах</h3><div class="ratios">${intervals.map(([s, n]) => `<span>${signed(+s)} · ${n}×</span>`).join('') || uiText('<small>Нет последовательных одиночных нот</small>')}</div>
+    <h3>Частые переходы в шагах</h3><div id="moveCounts">${intervals.map(([s, n]) => `<div><b>${signed(+s)}</b><i style="--ratio:${100 * n / intervals[0][1]}%" aria-hidden="true"></i>${n}×</div>`).join('') || uiText('<small>Нет последовательных одиночных нот</small>')}</div>
     <h3>При смене строя</h3><p>Среднеквадратичная ошибка высоты при округлении до ступени. Меньшее значение означает более близкое звучание.</p>
-    <div class="ratios">${report.retune_to_grid
-      .filter((t) => t.edo !== p.edo)
-      .map((t) => `<span><b>${t.edo} EDO</b>${fmt(t.rms_cents, 2)} ¢</span>`)
+    <div id="retuneChart" style="--rows:${Math.max(1, Math.ceil(targets.length / 2))}">${targets
+      .map(t => `<button type="button" data-compare-edo="${t.edo}" title="${compare} · ${t.edo} EDO">
+        <b>${t.edo} EDO</b><i style="--ratio:${100 * t.rms_cents / ceiling}%" aria-hidden="true"></i>
+        <span>${fmt(t.rms_cents, 2)} ¢</span>${icon('right', 14)}</button>`)
       .join('')}</div>
   </div>`,
-    620,
+    786,
   );
+  $$('#retuneChart button').forEach(button => {
+    button.onclick = () => listeningPanel(Number(button.dataset.compareEdo), trackID);
+  });
   $('#openIntonation').onclick = intonationPanel;
   $('#analyzeListen').onclick = () => listeningPanel(report.contrast.to_edo, trackID);
 }
@@ -1331,6 +1344,8 @@ function helpPanel() {
     [uiText('Масштаб по времени'), uiText('⌘ + колесо')],
     [uiText('Перемещаться во времени'), uiText('⇧ + колесо')],
     [uiText('Уместить ноты в окне'), '0'],
+    [lab('Show the whole timeline', 'Показать весь проект по времени'), '⇧⌘0'],
+    [lab('Collapse or expand tracks', 'Свернуть или развернуть дорожки'), '⌘B'],
     [uiText('Петля'), 'L'],
     [uiText('Сдвиг по ладу, шагам, центам и времени'), '⌥S'],
     [uiText('На одну ступень или один тик'), uiText('⌥ + стрелки')],

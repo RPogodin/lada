@@ -140,30 +140,6 @@ function illuminatePlayback(tick) {
     pitch.textContent = uiText`♪ ${signed(n.step)} · ${fmt(toHz(n.step, cents), 2)} Гц${notes.length > 1 ? uiText(' · ещё ') + (notes.length - 1) : ''}`;
   }
 }
-const overview = document.createElement('canvas');
-let overviewKey = '';
-function paintOverview(t, k) {
-  const w = viewWidth(),
-    h = H - END,
-    dpr = window.devicePixelRatio || 1;
-  const key = [revision, t.id, w, h, centerStep, ghosts, dpr].join('/');
-  if (key !== overviewKey) {
-    overviewKey = key;
-    overview.width = Math.round(w * dpr);
-    overview.height = Math.round(h * dpr);
-    const g = overview.getContext('2d');
-    g.scale(dpr, dpr);
-    for (const tr of p.tracks) {
-      if (tr !== t && !ghosts) continue;
-      g.fillStyle = color(tr) + (tr === t ? 'da' : '55');
-      for (const n of tr.notes) {
-        const y = 11 - clamp(((n.step - centerStep) / p.edo) * 4, -8, 8);
-        g.fillRect(n.start * k, y, Math.max(1, n.duration * k), 1.6);
-      }
-    }
-  }
-  ctx.drawImage(overview, KEYS, END, w, h);
-}
 function intervalName(s) {
   const ref = selNotes()[0]?.step ?? p.tonic;
   const delta = s - ref,
@@ -214,8 +190,10 @@ function closestIndex(step) {
 }
 function geometry() {
   if(ink.active)return inkGeometry();
-  const desired = H < 630 ? 76 : 100;
-  BOTTOM = TOP + Math.max(1, Math.floor((END - desired - TOP) / rowHeight)) * rowHeight;
+  const desired = laneSpace(H < 630 ? 76 : 100);
+  BOTTOM = laneSizes.piano === null && END - TOP - desired >= rowHeight
+    ? TOP + Math.floor((END - desired - TOP) / rowHeight) * rowHeight
+    : Math.max(TOP + 1, Math.round(END - desired));
   VEL = END - BOTTOM;
   const count = pSteps();
   topIndex = clamp(
@@ -252,13 +230,15 @@ function rebuild() {
   paint();
 }
 function resizeRoll() {
+  rollPreview = null;
   const rect = roll.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   W = Math.round(rect.width);
   H = Math.round(rect.height);
   KEYS = W < 800 ? 92 : 112;
   TOP = 40;
-  END = H - 24;
+  END = H - (H >= 520 ? 40 : H >= 340 ? 30 : 22);
+  $('#canvasArea').style.setProperty('--map-height', H - END + 'px');
   VEL = H < 630 ? 76 : 100;
   BOTTOM = END - VEL;
   // Assigning a backing size clears every pixel, even if the dimension did
@@ -350,11 +330,11 @@ function crop(x, y, w, h) {
 function draw() {
   const t = current(),
     accent = color(t),
-    len = tickTotal(),
     bar = p.beats_per_bar * ppq;
-  box(0, 0, W, H, '#181a1f');
-  box(0, 0, W, TOP, '#202228');
-  box(0, BOTTOM, W, VEL, '#191b20');
+  box(0, 0, W, H, '#14171c');
+  box(0, 0, W, TOP, '#1b1f26');
+  box(0, BOTTOM, W, VEL, '#14171d');
+  box(0, BOTTOM, KEYS, VEL, '#1b1f26');
   const heldSteps = new Set([...held.values()].map((v) => v.step));
   if (window.LADA_VST) for (const step of vstHeldSteps) heldSteps.add(step);
   if (keysOpen) illuminateBoard(heldSteps);
@@ -362,13 +342,12 @@ function draw() {
   else if(ink.active) inkBackdrop(t,accent,heldSteps);
   else drawStepRows(t,accent,heldSteps);
   laneHeader(accent);
-  label(uiText('Обзор'), 12, END + 12, '#acb3be', '11px -apple-system,sans-serif');
   crop(KEYS, 0, viewWidth() + 1, END);
   if (intervalGuide.open) drawIntervals();
   if (p.loop_on) {
     const l = xAt(p.loop_start),
       r = xAt(p.loop_end);
-    box(l, 0, r - l, TOP, '#263934');
+    box(l, 0, r - l, TOP, '#212e2e');
     box(l, 0, r - l, 3, '#77caaa');
     box(l, 0, Math.min(7, r - l), 8, '#87e3bf');
     box(r - 7, 0, 7, 8, '#87e3bf');
@@ -396,19 +375,23 @@ function draw() {
     box(x + 2, 7, 2, 9, '#87e3bf');
     if (width < 29) continue;
     crop(x + 7, 4, width - 10, 15);
-    label(marker.name, x + 8, 11, '#87e3bf', '500 11px -apple-system,sans-serif');
+    label(marker.name, x + 9, 12, '#a2e3cc', '560 11px -apple-system,sans-serif');
     ctx.restore();
   }
   const skip = Math.max(1, 2 ** Math.ceil(Math.log2(52 / (pixels * p.beats_per_bar))));
   for (let b = Math.floor(scrollXTick / ppq); b <= (scrollXTick + span) / ppq; b++) {
     const x = Math.round(xAt(b * ppq)),
       measure = b % p.beats_per_bar === 0;
-    if (measure || pixels > 9) box(x, gridTop, 1, END - gridTop, measure ? '#4a4e57' : '#353840');
+    if (measure || pixels > 9) box(x, gridTop, 1, END - gridTop, measure ? '#505866' : '#333944');
+    if (measure && gridTop < BOTTOM && ((b / p.beats_per_bar) % 2 === 1) && pixels * p.beats_per_bar > 34)
+      box(x + 1, gridTop, Math.round(pixels * p.beats_per_bar) - 1, END - gridTop, '#b7caff06');
     if (measure && (b / p.beats_per_bar) % skip === 0) {
       label(1 + b / p.beats_per_bar, x + 8, rulerY, '#e1e6ed', fs(12));
       box(x, TOP - 9, 1, 9, '#767e88');
     } else if (!measure && pixels >= 42) {
-      label((b % p.beats_per_bar) + 1, x + 6, rulerY, '#8d96a3', fs(10));
+      const beat = (b % p.beats_per_bar) + 1;
+      const count = Math.floor(b / p.beats_per_bar) + 1;
+      label(count + '.' + beat, x + 6, rulerY, '#9ca9b9', fs(10));
       box(x, TOP - 6, 1, 6, '#626974');
     }
   }
@@ -432,30 +415,15 @@ function draw() {
   crop(KEYS, BOTTOM + 1, viewWidth(), VEL - 1);
   if (lowerLane !== 'velocity') drawLane(accent);
   else if (dense) drawVelocityRange(ns, accent);
-  else
-    for (const n of ns) {
-      const x = Math.round(xAt(n.start)) + 3,
-        h = ((VEL - 18) * n.velocity) / 127;
-      if (x < KEYS - 4 || x > W) continue;
-      const c = selected.has(n.id) ? '#ffffff' : accent;
-      box(x - 1, END - 6 - h, 3, h, c + 'c0');
-      box(x - 3, END - 9 - h, 7, 6, c, 2);
-    }
+  else drawVelocityNotes(ns, accent);
   ctx.restore();
+  paintLaneGrip();
   box(KEYS - 1, 0, 1, H, '#454952');
   box(W - 9, TOP, 9, BOTTOM - TOP, '#15171a');
   const thumb = Math.max(24, (BOTTOM - TOP) * Math.min(1, ink.active ? ink.range/10800 : pSteps() / rows.length));
   const pos = ink.active ? (4800-ink.center-ink.range/2)/Math.max(1,10800-ink.range) : (rows.length - 1 - topIndex) / Math.max(1, rows.length - pSteps());
   box(W - 7, TOP + pos * (BOTTOM - TOP - thumb), 5, thumb, '#535965', 2);
-  box(KEYS, END, W - KEYS, H - END, '#14161b');
-  crop(KEYS, END, W - KEYS, H - END);
-  const cat = viewWidth() / len;
-  paintOverview(t, cat);
-  box(KEYS + scrollXTick * cat, END + 1, span * cat, 22, '#ffffff0d');
-  ctx.strokeStyle = '#7d858f';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(KEYS + scrollXTick * cat + 0.5, END + 1.5, span * cat - 1, 21);
-  ctx.restore();
+  paintOverview(t);
   updateHead();
 }
 // Summarize velocity inside a narrow column using its range and mean.
@@ -491,16 +459,21 @@ function drawNote(n, t, ghost, recording = false) {
   if (!Number.isFinite(y) || y < TOP - h || y >= BOTTOM || x + w < KEYS || x > W) return;
   const c = recording ? '#ff949a' : color(t),
     sel = !ghost && selected.has(n.id),
-    r = Math.min(3, w / 2, h / 2);
+    hot = !ghost && !drag && !recording && rollPreview?.id === n.id,
+    r = Math.min(2.6, w / 2, h / 2);
   if (ghost) {
-    box(x, y, w, h, c + '25', r);
-    box(x + 1, y + h - 2, w - 2, 1, c + '48');
+    box(x, y, w, h, c + '21', r);
+    box(x + 1, y + h - 2, w - 2, 1, c + '79');
     return;
   }
   box(x, y, w, h, sel ? '#f4fcff' : c, r);
   if (!sel) box(x, y, w, h, 'rgba(11,14,18,' + 0.34 * (1 - n.velocity / 127) + ')', r);
   if (sel && w > 6) box(x + 2, y + 2, w - 4, h - 4, c, Math.max(1, r - 1));
-  if (w > 12 && h > 8) box(x + 3, y + 1, w - 6, 1, '#ffffff46');
+  if (hot) box(x, y, w, h, tool === 'erase' ? '#fa736fce' : '#ffffff43', r);
+  if (!sel && w > 8 && h > 6) {
+    box(x + 1, y + 1, w - 2, 1, '#ffffff38');
+    box(x + 1, y + h - 1, w - 2, 1, '#11171d33');
+  }
   const text =
     keyboardMode === 'degree'
       ? degreeName(n.step)
@@ -528,7 +501,13 @@ function drawNote(n, t, ghost, recording = false) {
       }
     }
     if (n.bend?.length) bendThumbnail(ctx, n.bend, x + offset + 3, y + 1, w - offset - 7, h - 2);
-  } else if (w > titleWidth + 5 && h > 13) label(text, x + 6, y + h / 2, '#152927', fs(10), 'left', w - 13);
+  } else if (w > titleWidth - 3 && h > 12) {
+    const fine = n.fine ? ' ' + signed(fmt(n.fine, 1)) + '¢' : '';
+    const display = fine && w > titleWidth + fine.length * 7 ? text + fine : text;
+    label(display, x + 5, y + h / 2, '#101e25', fs(h >= 16 ? 11 : 10), 'left', w - 10);
+  }
+  if (hot && rollPreview.edge)
+    box(rollPreview.edge === 'start' ? x : x + w - 3, y, 3, h, '#f8fafc', 1);
   if (w > 18 && h > 10 && (sel || drag?.id === n.id)) {
     box(x + 3, y + 3, 1.5, h - 6, '#1126279c');
     box(x + w - 4.5, y + 3, 1.5, h - 6, '#1126279c');
@@ -701,13 +680,17 @@ function moveDrag(e) {
   hoverStep = y >= TOP && y < BOTTOM ? stepAt(y) : null;
   if (!d) {
     const n = hit(x, y);
+    updateRollPreview(e, x, y, n);
     if (fiveGuide && hoverStep !== null && x >= KEYS && x < W - 9 && !n && tool === 'draw'
       && !e.shiftKey && !e.metaKey && !e.ctrlKey && !intervalGuide.listen && !e.altKey)
       hoverStep = pencilStep(hoverStep);
     let cursor = { draw: 'crosshair', select: 'default', erase: 'cell', hand: 'grab', contour: 'crosshair' }[
       tool
     ];
-    if (y >= END || x >= W - 9) cursor = 'grab';
+    const wasGrip = roll.style.cursor === 'row-resize';
+    if (laneGrip(y)) cursor = 'row-resize';
+    else if (y >= END) cursor = x < KEYS ? 'pointer' : mapEdge(x) ? 'ew-resize' : 'grab';
+    else if (x >= W - 9) cursor = 'grab';
     else if (y >= BOTTOM)
       cursor =
         x < KEYS
@@ -737,12 +720,20 @@ function moveDrag(e) {
       if (x < KEYS)
         $('#hover').textContent =
           uiText`${spelled(step).name} · ${signed(step)}　${fmt(toHz(step), 2)} Гц · ⇧ соседи · ⌥ лад · ПКМ метка`;
+    } else if (rollPreview?.velocity && y >= BOTTOM && y < END) {
+      $('#hover').textContent = timeAt(rollPreview.start) + '  ·  ' + uiText('Сила ') + rollPreview.velocity;
+    } else if (y >= END) {
+      $('#hover').textContent = x < KEYS
+        ? lab('Show the whole timeline · ⇧⌘0', 'Показать весь проект по времени · ⇧⌘0')
+        : lab('Drag to pan · Drag edges to zoom · Double-click to fit', 'Тяните за центр для сдвига, за края для масштаба · Двойной щелчок покажет всё');
     } else if (x < KEYS && y < TOP) $('#hover').textContent = uiText('Щелчок · подписи клавиш　⌥F · сетка и метки');
     else if (y >= BOTTOM && y < END && x >= KEYS && lowerLane !== 'velocity') {
       const tick = clamp(Math.round(tickAt(x)), 0, tickTotal());
       $('#hover').textContent = timeAt(tick) + ' · ' + laneLabel(laneValue(lanePoints(), tick));
     } else $('#hover').textContent = '';
-    if (oldHover !== hoverStep) paint();
+    if (laneGrip(y))
+      $('#hover').textContent = lab('Drag to resize · Double-click to reset', 'Тяните для изменения высоты · Двойной щелчок для сброса');
+    if (oldHover !== hoverStep || wasGrip !== laneGrip(y)) paint();
     return;
   }
   d.x = x;
@@ -759,10 +750,8 @@ function moveDrag(e) {
     scrollXTick = d.left - ((x - d.x0) * span) / viewWidth();
     panRows(Math.round((y - d.y0) / rowHeight), d.center);
   }
-  if (d.kind === 'overview') {
-    scrollXTick = ((x - KEYS) / viewWidth()) * tickTotal() - span / 2;
-    geometry();
-  }
+  if (d.kind === 'overview') moveMap(d, x);
+  if (d.kind === 'laneHeight' && d.moved) changeLaneHeight(d.size + d.y0 - y);
   if (d.kind === 'scroll') {
     const index = Math.round((1 - (y - TOP) / (BOTTOM - TOP)) * (rows.length - 1));
     centerStep = rows[clamp(index, 0, rows.length - 1)];
@@ -863,6 +852,7 @@ function previewMove(note, group) {
 
 function pointerDown(e) {
   if (drag || !p || e.button > 2) return;
+  rollPreview = null;
   if(ink.active && inkDown(e))return;
   e.preventDefault();
   roll.focus();
@@ -893,14 +883,26 @@ function pointerDown(e) {
     cycleKeys();
     return;
   }
-  if (y >= END && x >= KEYS) {
-    d.kind = 'overview';
+  if (y >= END) {
+    if (x < KEYS) {
+      d.kind = 'showTimeline';
+      return;
+    }
+    startMapDrag(d, x);
     moveDrag(e);
     return;
   }
   if (y < TOP) {
     d.kind = 'loop';
     d.edge = loopEdge(x);
+    return;
+  }
+  if (laneGrip(y)) {
+    d.kind = 'laneHeight';
+    d.size = VEL;
+    d.previousSize = laneSizes[laneProjection()];
+    roll.style.cursor = 'row-resize';
+    paint();
     return;
   }
   if (x >= W - 9) {
@@ -999,12 +1001,8 @@ function pointerDown(e) {
     return;
   }
   d.kind = 'draw';
-  const start = clamp(snap(tickAt(x), 'floor'), 0, tickTotal() - 1);
-  const target = pencilStep(step);
-  d.draft = [
-    { id: 0, step: target, start, duration: Math.min(noteLen(), tickTotal() - start), velocity: 100, fine: 0 },
-  ];
-  preview(target);
+  d.draft = [pencilNote(x, step)];
+  preview(d.draft[0].step);
   select([]);
 }
 function endDrag(e, cancel = false) {
@@ -1015,6 +1013,23 @@ function endDrag(e, cancel = false) {
   const bounds = d.kind === 'loop' ? loopBounds() : null;
   drag = null;
   $('#hint').hidden = true;
+  if (d.kind === 'overview') {
+    if (cancel) {
+      scrollXTick = d.left;
+      span = d.initialSpan;
+      geometry();
+    }
+    roll.style.cursor = d.edge ? 'ew-resize' : 'grab';
+    paint();
+    return;
+  }
+  if (d.kind === 'laneHeight') {
+    if (cancel) changeLaneHeight(d.previousSize);
+    roll.style.cursor = 'default';
+    paint();
+    return;
+  }
+  if (d.kind === 'showTimeline' && !cancel && !d.moved) fullTimeline();
   if (d.kind === 'key') rpc('off', { token: 9000 });
   if (cancel) {
     $('#hover').textContent = '';
@@ -1066,6 +1081,8 @@ function bindRoll() {
   });
   roll.addEventListener('pointerleave', () => {
     if(!drag)ink.hover=null;
+    if (!drag && roll.style.cursor === 'row-resize') roll.style.cursor = 'default';
+    rollPreview = null;
     hoverStep = null;
     if (intervalGuide.open) updateIntervalInfo();
     $('#hover').textContent = '';
@@ -1075,6 +1092,8 @@ function bindRoll() {
   roll.addEventListener('dblclick', (e) => {
     const { x, y } = point(e);
     if (intervalGuide.listen && x >= KEYS && y >= TOP && y < BOTTOM) return;
+    if (y >= END) return fullTimeline();
+    if (laneGrip(y)) return changeLaneHeight(null);
     if (y < TOP && x >= KEYS) {
       settings({ loop_start: 0, loop_end: tickTotal() }, uiText('Вся петля'));
       return;
@@ -1267,6 +1286,7 @@ function toggleRecord() {
   if (stepEntry) toggleStepEntry();
   if (window.LADA_AUDIO) return fail(uiText('Аудиовыход недоступен'));
   if (!held.size && !scheduledMidi.length) midiEpoch = null;
+  captureFrom = performance.now();
   armed = true;
   recorded = [];
   on('#record', true);
@@ -1278,7 +1298,7 @@ function toggleRecord() {
         ? uiText('Запись · пианино. Пробел завершает запись')
         : uiText('Запись · 40 клавиш. Пробел завершает запись'),
   );
-  takeStarted = performance.now();
+  takeStarted = captureFrom;
   takeOrigin = playing
     ? estimated()
     : p.loop_on && (at < p.loop_start || at >= p.loop_end)
@@ -1448,7 +1468,8 @@ function keyDown(e) {
       N: newProject,
       Equal: () => zoom(1 / 1.3),
       Minus: () => zoom(1.3),
-      Digit0: () => focusNotes(true),
+      B: toggleTracks,
+      Digit0: () => e.shiftKey ? fullTimeline() : focusNotes(true),
     };
     if (actions[key]) {
       e.preventDefault();
@@ -1837,7 +1858,7 @@ window.ladaMidi = (status, key, velocity, when = performance.now()) => {
     bias,
     channel,
     wheel,
-    record: armed && !counting() && when >= takeStarted,
+    record: canRecordAttack(when),
     entry: stepEntry && !playing,
     at: attack,
     recordAt: armed ? recordTime(attack, when) : attack,
@@ -1878,16 +1899,18 @@ function drawStepRows(t,accent,heldSteps) {
       : keyboardMode === 'spelling'
         ? !spelled(s).natural
         : Math.abs(key.cents) > 20 || key.name.includes('♯');
-    box(0, y, W, rowHeight, tonic ? '#262e30' : plain ? '#1a1c21' : '#202329');
+    box(0, y, W, rowHeight, plain ? '#15181e' : '#1d2129');
+    if (tonic) box(0, y, W, rowHeight, accent + '10');
     if (guide) box(KEYS, y, W - KEYS, rowHeight, custom + '0e');
     if (s === hoverStep || heldSteps.has(s)) box(0, y, W, rowHeight, accent + '10');
-    box(0, y, KEYS, rowHeight, tonic ? '#344a44' : plain ? '#24272e' : '#333740');
+    box(0, y, KEYS, rowHeight, plain ? '#22262d' : '#343a44');
+    if (tonic) box(0, y, KEYS, rowHeight, accent + '20');
     if (guide) box(0, y, KEYS, rowHeight, custom + '1e');
     if (heldSteps.has(s) || s === hoverStep) box(0, y, KEYS, rowHeight, accent + '24');
     if (mark || (highlight && p.scale.length))
       box(0, y + 1, 3, rowHeight - 2, custom || (tonic ? accent : '#798894'));
     if (nearby) box(KEYS - 4, y, 3, rowHeight, s === localStep ? '#fac385' : '#fac38580');
-    box(0, y + rowHeight - 1, W, 1, tonic ? '#404e4c' : '#14161b');
+    box(0, y + rowHeight - 1, W, 1, tonic ? accent + '45' : '#101319');
     const ink = custom || (mark ? accent : plain ? '#a1a8b4' : '#e0e3e7');
     const mid = y + rowHeight / 2;
     if (rowHeight >= 15 || mark || s % 2 === 0) {
@@ -1958,6 +1981,7 @@ function drawStepNotes(t,accent,ns,dense) {
   if (ghosts)
     for (const other of p.tracks)
       if (other !== t) for (const n of visibleNotes(other)) drawNote(n, other, true);
+  drawPencilPreview(accent);
   if (drag?.copy && drag.kind === 'move') for (const n of drag.ns) drawNote(n, t, true);
   for (const n of ns) {
     if (dense && (n.duration * viewWidth()) / span < 4) {

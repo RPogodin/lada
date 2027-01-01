@@ -19,8 +19,8 @@
   <div class="topsection transport">
     <button id="stop" data-icon="stop" title="Стоп и в начало · Enter"></button>
     <button id="play" data-icon="play" title="Играть / пауза · Пробел&#10;Выделение соло · ⇧Пробел&#10;В миксе · ⌥⇧Пробел"></button>
-    <button id="loop" data-icon="loop" title="Повтор · L"></button>
-    <button id="record" data-icon="record" title="Запись с клавиатуры"></button>
+    <button id="loop" aria-pressed="false" data-icon="loop" title="Повтор · L"></button>
+    <button id="record" aria-pressed="false" data-icon="record" title="Запись с клавиатуры"></button>
     <button id="pulse" data-icon="pulse" title="Тональный метроном" aria-label="Тональный метроном" aria-pressed="false"></button>
     <button id="goTo" class="readout" title="Перейти к такту, тику или ноте · ⌘K" aria-label="Перейти к позиции"><span id="position">001.1.1</span><span id="clock">00:00.0</span></button>
     <div class="divide"></div>
@@ -35,7 +35,7 @@
 </header>
 <main>
   <aside>
-    <div class="strip"><h2>Дорожки <span id="trackCount"></span></h2><button id="arrange" data-icon="arrange" title="Разделы и дорожки · ⇧F"></button><button id="addTrack" data-icon="plus" title="Добавить дорожку"></button></div>
+    <div class="strip"><button id="sideToggle" data-icon="side" aria-expanded="true" aria-controls="tracks channel" aria-keyshortcuts="Meta+B Control+B"></button><h2>Дорожки <span id="trackCount"></span></h2><button id="arrange" data-icon="arrange" title="Разделы и дорожки · ⇧F"></button><button id="addTrack" data-icon="plus" title="Добавить дорожку"></button></div>
     <div id="tracks"></div>
     <section id="channel">
       <div class="row"><h3 id="channelName"></h3><button data-icon="wave" id="timbre" title="Изменить звучание инструмента · ⇧T"></button><button data-icon="settings" id="editTrack" title="Настройки дорожки"></button></div>
@@ -52,7 +52,10 @@
   </aside>
   <section id="editor">
     <div class="strip toolbar">
-      <button id="inkToggle" class="withText" aria-controls="inkBar" aria-pressed="false" title="Continuum Roll · 6"><i data-icon="ribbon"></i><span>Continuum</span></button>
+      <div id="rollModes" class="group">
+        <button id="stepRoll" class="withText on" aria-pressed="true" title="Piano Roll"><i data-icon="blocks"></i><span>Piano</span></button>
+        <button id="inkToggle" class="withText" aria-controls="inkBar" aria-pressed="false" title="Continuum Roll · 6"><i data-icon="ribbon"></i><span>Continuum</span></button>
+      </div>
       <div class="group" id="tools">
         <button data-tool="draw" data-icon="pencil" title="Рисовать · 1"></button>
         <button data-tool="select" data-icon="select" title="Выделить · 2"></button>
@@ -69,13 +72,13 @@
       <div class="divide"></div>
       <button class="withText" id="tuning" title="Строй и точность интервалов"><i data-icon="steps"></i><b></b><i data-icon="down"></i></button>
       <button class="withText" id="scale" title="Лад и тоника"><span></span><i data-icon="down"></i></button>
-      <button id="fold" data-icon="fold" title="Свернуть сетку · F. Сетка и клавиши · ⌥F или правая кнопка"></button>
-      <button id="stepEntry" data-icon="note" title="Пошаговый ввод с клавиатуры · D"></button>
+      <button id="fold" aria-pressed="false" data-icon="fold" title="Свернуть сетку · F. Сетка и клавиши · ⌥F или правая кнопка"></button>
+      <button id="stepEntry" aria-pressed="false" data-icon="note" title="Пошаговый ввод с клавиатуры · D"></button>
       <button id="playKeys" data-icon="keys" title="Игровая клавиатура · клавиша слева от 1" aria-controls="keyDock" aria-pressed="false"></button>
       <div class="spacer"></div>
-      <button id="ghosts" data-icon="layers" title="Ноты остальных дорожек · G"></button>
+      <button id="ghosts" aria-pressed="false" data-icon="layers" title="Ноты остальных дорожек · G"></button>
       <button id="intervals" data-icon="intervals" title="Карта созвучий · ⌥J" aria-label="Карта созвучий" aria-pressed="false" aria-controls="intervalBar"></button>
-      <button id="follow" data-icon="follow" title="Следить за воспроизведением"></button>
+      <button id="follow" aria-pressed="false" data-icon="follow" title="Следить за воспроизведением"></button>
       <div class="divide"></div>
       <button id="zoomOut" data-icon="minus" title="Уменьшить по времени"></button>
       <button id="fit" data-icon="fit" title="Показать ноты дорожки · 0"></button>
@@ -142,6 +145,7 @@
       <canvas id="roll" tabindex="0" role="application" aria-label="Редактор нот. Стрелки перемещают выделенные ноты, клавиша вопроса открывает справку."></canvas>
       <div id="playLights" aria-hidden="true"></div>
       <div id="playhead"></div>
+      <div id="mapHead" aria-hidden="true"></div>
       <div id="reliefHead" hidden></div>
       <div id="rendering" hidden>
         <div><span id="jobTitle" role="status"></span><progress id="jobProgress" value="0" max="100" aria-label="Ход экспорта"></progress></div>

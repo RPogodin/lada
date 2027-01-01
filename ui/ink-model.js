@@ -13,7 +13,7 @@ const inkAt = (n, at) => inkBase(n) + bendAt(n.bend || [], at);
 const inkPath = (n) =>
   withEnds(n.bend || []).map((b) => [n.start + Math.round(b.at * n.duration), inkBase(n) + b.cents]);
 function inkGeometry() {
-  VEL = Math.max(24, Math.min(64, Math.floor(H * 0.138)));
+  VEL = Math.max(24, Math.round(laneSpace(Math.min(64, H * 0.138))));
   BOTTOM = Math.max(TOP + 1, END - VEL);
   ink.center = clamp(ink.center, -6000 + ink.range / 2, 4800 - ink.range / 2);
   centerStep = nearestRow(ink.center);

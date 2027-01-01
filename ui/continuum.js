@@ -63,9 +63,9 @@ function toggleContinuum() {
   liveKeyStamp = '~';
   $('#editor').classList.toggle('inkOpen', ink.active);
   $('#editor').classList.remove('hasRelief');
-  $('#inkToggle').setAttribute('aria-pressed', String(ink.active));
   $('#inkBar').hidden = !ink.active;
   on('#inkToggle', ink.active);
+  on('#stepRoll', !ink.active);
   if (ink.active) {
     ink.center = stepCents(centerStep);
     $('#inkZoom').value = 'Y';

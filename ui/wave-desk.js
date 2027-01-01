@@ -56,6 +56,11 @@ function waveEnvelope(el, patch, refresh, update) {
       c.font = '600 11px Menlo, monospace';
       c.fillText('ADSR'[i], x, yy + 0.5);
     });
+    if (drag && h > 44) {
+      const [x, yy] = handles[drag.i];
+      const unit = drag.i === 2 ? '%' : lab(' ms',' мс');
+      plotReadout(c, w, h, x, yy, 'ADSR'[drag.i] + '  ' + fmt(patch[drag.k], 1) + unit, '#a2f5d1');
+    }
   };
   const hit = (e) => {
     const r = el.getBoundingClientRect();
@@ -459,6 +464,10 @@ function waveFilter(el, patch, refresh, update) {
     c.lineWidth = 1.5;
     c.strokeStyle = '#10213b';
     c.stroke();
+    if (drag && h > 42) {
+      const label = patch.cutoff + lab(' Hz', ' Гц') + '  ·  ' + fmt(patch.res, 1) + '%';
+      plotReadout(c, w, h, cx, clamp(cy, 4, h - 4), label, '#bddeff');
+    }
   };
   el.paintFilter();
   if (off) return;

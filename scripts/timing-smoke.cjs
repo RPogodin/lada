@@ -18,6 +18,12 @@ try {
 } finally {
   fs.rmSync(work, { force: true, recursive: true });
 }
+// MIDI overflow reports through uiText. Run the actual embedded translator
+// and its catalog so a missing warning is visible even in this DOM-free test.
+const language = fs.readFileSync(path.join(root, 'ui/language.js'), 'utf8');
+const langAt = js.indexOf(language);
+assert.ok(langAt >= 0, 'The tested binary has a stale language.js');
+const locale = process.env.LADA_LANG === 'ru' ? 'ru' : 'en';
 const local = ['tempo', 'record', 'miditime']
   .map((part) => {
     const code = fs.readFileSync(path.join(root, 'ui', part + '.js'), 'utf8');
@@ -28,7 +34,9 @@ const local = ['tempo', 'record', 'miditime']
 
 const sandbox = {
   performance: { now: () => 2000 },
-  window: {},
+  window: { LADA_LANG: locale },
+  document: { documentElement: {} },
+  p: null,
   setTimeout,
   clearTimeout,
   held: new Map(),
@@ -45,7 +53,9 @@ const sandbox = {
   recordedControls: () => undefined,
 };
 const api = vm.runInNewContext(
-  local +
+  js.slice(0, langAt + language.length) +
+    '\n' +
+    local +
     String.raw`
   ({
     setup(song,start,strength,lengths,latency){
@@ -60,11 +70,11 @@ const api = vm.runInNewContext(
   sandbox,
   { filename: 'Lada/timing.js', timeout: 2000 },
 );
-let warned = 0,
-  released = 0;
+const warnings = [];
+let released = 0;
 sandbox.midiWheel = Array(16).fill(100);
 sandbox.midiTouch = Array.from({ length: 16 }, () => [30, 91]);
-sandbox.toast = () => warned++;
+sandbox.toast = (text) => warnings.push(text);
 sandbox.releaseKeys = () => released++;
 const flood = Array.from({ length: 1024 }, (_, i) => [5000000 + i, 0x904070]).flat();
 for (let i = 0; i < 16; ++i) sandbox.window.ladaMidiPacket(flood, 2000000);
@@ -72,7 +82,11 @@ assert.equal(api.pending(), 16384);
 sandbox.window.ladaMidiPacket(flood, 2000000);
 assert.equal(api.pending(), 0);
 assert.equal(released, 1);
-assert.equal(warned, 1);
+assert.deepEqual(warnings, [
+  locale === 'ru'
+    ? 'Очередь MIDI переполнена. Клавиши отпущены. Запись продолжается.'
+    : 'MIDI queue full. All keys released. Still recording.',
+]);
 assert.ok(sandbox.midiWheel.every((v) => v === 0));
 assert.ok(sandbox.midiTouch.every(([a, b]) => a === 0 && b === 64));
 // Independent integral in seconds using direct overlap with each tempo region.

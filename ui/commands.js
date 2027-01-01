@@ -6,6 +6,8 @@ function commandActions() {
     ['steps', uiText('Деление октавы и строй'), 'EDO', tuningPanel, false, uiText('настройка ретюнинг tuning temperament')],
     ['keys', uiText('Лад и тоника'), '', scalePanel, false, uiText('ступени scale mos')],
     ['keys', uiText('Пять нот'), '', fivePanel, p.edo < 5, uiText('пентатоника простой режим five notes easy pentatonic')],
+    ['side', sideAction(), '⌘B', toggleTracks, false, 'focus sidebar tracks фокус панель дорожек'],
+    ['fit', lab('Show the whole timeline', 'Показать весь проект по времени'), '⇧⌘0', fullTimeline, false, 'overview zoom обзор масштаб'],
     ['ribbon','Continuum Roll','6',toggleContinuum,false,'brush depth paint Z кисть глубина мазок холст'],
     ['wave',lab('Lada Wave · Edit synth','Lada Wave · Синтезатор'),'',wavePanel,false,'synth preset oscillator гармоники осциллятор тембр пресеты'],
     ['wave',lab('Track instrument · VST3 / AU','Инструмент дорожки · VST3 / AU'),'',rackPanel,false,'Omnisphere plugin host audio unit плагин синтезатор'],

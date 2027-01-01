@@ -28,16 +28,18 @@ function laneValue(points, tick) {
 function laneHeader(accent) {
   const vel = lowerLane === 'velocity',
     pan = lowerLane === 'pan';
-  label(laneTitle() + ' ▾', 10, BOTTOM + 16, vel ? '#d7dbe1' : accent, '12px -apple-system,sans-serif');
+  label(laneTitle() + ' ▾', 10, BOTTOM + 16, vel ? '#d7dbe1' : accent, '500 12px -apple-system,sans-serif', 'left', KEYS - (vel ? 36 : 16));
+  if (VEL < 48) return;
   if (vel) {
     label('127', KEYS - 9, BOTTOM + 16, '#8e95a1', fs(10), 'right');
     label('1', KEYS - 9, END - 10, '#8e95a1', fs(10), 'right');
     const cnt = (current().automation?.pan?.length ?? 0) + (current().automation?.expression?.length ?? 0);
-    if (cnt) label(uiText('Линии · ') + cnt, 10, BOTTOM + 38, accent, fs(10));
+    if (cnt && VEL > 62) label(uiText('Линии · ') + cnt, 10, BOTTOM + 38, accent, fs(10));
+    if (VEL >= 72) label('64', KEYS - 9, END - VEL / 2, '#8e95a1', fs(10), 'right');
   } else {
     label(pan ? uiText('П') : '100%', KEYS - 9, BOTTOM + 33, '#a4abb8', fs(10), 'right');
     label(pan ? uiText('Л') : '0%', KEYS - 9, END - 11, '#a4abb8', fs(10), 'right');
-    label('⇧A', 10, END - 12, '#858d98', fs(10));
+    if (VEL > 58) label('⇧A', 10, END - 12, '#9ca7b5', fs(10));
   }
 }
 function drawLane(accent) {
@@ -69,7 +71,8 @@ function drawLane(accent) {
     if (pt.tick < lo) continue;
     const x = clamp(xAt(pt.tick), KEYS + 3, W - 6),
       y = laneY(pt.value);
-    const hot = drag?.kind === 'automation' && pt === drag.moving;
+    const hot = (drag?.kind === 'automation' && pt === drag.moving) ||
+      (!drag && rollPreview?.node === pt);
     if (!hot && x - nearest < 5) continue;
     nearest = x;
     ctx.beginPath();
@@ -79,8 +82,15 @@ function drawLane(accent) {
     ctx.strokeStyle = '#15171a';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    if (hot && !drag && VEL > 50) {
+      ctx.save();
+      ctx.translate(KEYS, BOTTOM);
+      plotReadout(ctx, viewWidth(), VEL, x - KEYS, y - BOTTOM,
+        timeAt(pt.tick) + ' · ' + laneLabel(pt.value), accent);
+      ctx.restore();
+    }
   }
-  if (!points.length)
+  if (!points.length && VEL > 46)
     label(
       uiText('Щелчок добавляет точку. Правый щелчок удаляет.'),
       KEYS + 16,
@@ -91,6 +101,7 @@ function drawLane(accent) {
 }
 function pickLane(lane) {
   lowerLane = lane;
+  rollPreview = null;
   $('#hover').textContent = '';
   roll.focus();
   paint();

@@ -159,8 +159,9 @@ function bendPanel(initialAxis='pitch') {
     $('#bendRange').value = range;
     $$('#bendRange option').forEach((o) => (o.disabled = +o.value < extent()));
   };
-  function draw() {
-    c.fillStyle = '#15171b';
+  let inspection = null;
+  function draw(sync = true) {
+    c.fillStyle = '#14171c';
     c.fillRect(0, 0, sw, sh);
     c.font = fs();
     c.textBaseline = 'middle';
@@ -207,13 +208,12 @@ function bendPanel(initialAxis='pitch') {
     c.beginPath();
     for (const b of withEnds(points)) c.lineTo(x(b), y(b));
     c.stroke();
-    if (!pitch()) {
-      c.lineTo(right, bottom);
-      c.lineTo(left, bottom);
-      c.closePath();
-      c.fillStyle = accent() + '15';
-      c.fill();
-    }
+    const baseline = pitch() || axis === 'pan' ? y({cents: 0}) : bottom;
+    c.lineTo(right, baseline);
+    c.lineTo(left, baseline);
+    c.closePath();
+    c.fillStyle = accent() + '1b';
+    c.fill();
     for (const [i, b] of points.entries()) {
       c.beginPath();
       c.arc(x(b), y(b), i === pick ? 5.8 : 4.3, 0, Math.PI * 2);
@@ -223,7 +223,24 @@ function bendPanel(initialAxis='pitch') {
       c.lineWidth = 1.5;
       c.stroke();
     }
-    controls();
+    const marker = dragging !== null ? points[pick] : inspection;
+    if (marker) {
+      const px = x(marker), py = y(marker);
+      c.setLineDash([3, 3]);
+      line(px, top, px, bottom, '#c1d5e577');
+      line(left, py, right, py, '#c1d5e555');
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(px, py, 4, 0, Math.PI * 2);
+      c.fillStyle = '#13171a';
+      c.fill();
+      c.strokeStyle = accent();
+      c.lineWidth = 1.6;
+      c.stroke();
+      const value = pitch() ? signed(fmt(marker.cents, 1)) + ' ¢' : inkValueText(axis, marker.cents + base());
+      plotReadout(c, sw, sh, px, py, fmt(marker.at * 100, 1) + '%  ·  ' + value, accent());
+    }
+    if (sync) controls();
   }
   function position(e) {
     const r = canvas.getBoundingClientRect();
@@ -305,6 +322,7 @@ function bendPanel(initialAxis='pitch') {
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
     e.preventDefault();
+    inspection = null;
     const [px, py] = position(e);
     const id = points.findIndex((b) => Math.hypot(x(b) - px, y(b) - py) < 9);
     if (e.button === 2) {
@@ -322,12 +340,24 @@ function bendPanel(initialAxis='pitch') {
   };
   canvas.onpointermove = (e) => {
     if (dragging === e.pointerId) change(pointAt(e));
+    else if (dragging === null) {
+      const [px, py] = position(e);
+      const near = points.find(b => Math.hypot(x(b)-px, y(b)-py) < 9);
+      inspection = near || pointAt(e);
+      canvas.style.cursor = near ? 'move' : 'crosshair';
+      draw(false);
+    }
+  };
+  canvas.onpointerleave = () => {
+    inspection = null;
+    draw(false);
   };
   canvas.onpointerup =
     canvas.onlostpointercapture =
     canvas.onpointercancel =
       () => {
         dragging = null;
+        draw(false);
       };
   function switchAxis(name) {
     if (dragging !== null) return;

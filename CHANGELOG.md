@@ -4,6 +4,25 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.16.0] - 2027-01-01
+
+### Added
+
+- **[Track previews](docs/EDITOR.md#edit-the-piano-roll)** show the rhythm, pitch contour and bends of each part. Press **⌘B** in Lada or Lada Roll to collapse the track list and keep the previews in view.
+- **Overview** lets you drag the visible window to pan or pull either edge to zoom. Double-click it or press **⇧⌘0** to see the whole timeline. Drag the divider above velocity or automation to resize that lane. Piano and Continuum remember their own heights while the editor is open.
+- **Analyze** ranks tunings by how far they would move the notes on the selected track. Click a row to compare by ear in the app or open tuning settings in the plug-in.
+- Read frequency and gain at an EQ point, inspect the position and pitch of a bend, and see peak and loudness values along a measured mix. Lada Wave shows envelope and filter values as you drag.
+
+### Changed
+
+- The toolbar puts Piano and Continuum side by side. The pencil previews the snapped note before you draw. Hover over a note to see which edge you can trim.
+- Updated the time ruler, velocity handles, automation curves and Continuum depth view. The instrument browser now shows sound counts for each family.
+
+### Fixed
+
+- A computer keyboard or MIDI note played immediately after pressing **Record** could be missed if its timestamp preceded the audio engine’s reply. Recording now accepts those attacks and still excludes events from before the take and during count-in.
+- Kept tuning and transport controls within the compact 840 × 500 plug-in window in English and Russian.
+
 ## [1.15.0] - 2026-12-31
 
 ### Added
@@ -230,7 +249,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/RPogodin/lada/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/RPogodin/lada/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/RPogodin/lada/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/RPogodin/lada/compare/v1.12.0...v1.13.0

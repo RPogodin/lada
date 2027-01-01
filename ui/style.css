@@ -3,15 +3,15 @@
 }
 :root {
   color-scheme: dark;
-  --base: #17191d;
-  --panel: #1e2025;
-  --high: #282b31;
-  --raised: #33373f;
-  --line: #34373e;
-  --border: #40444e;
+  --base: #121419;
+  --panel: #1c1f25;
+  --high: #262a32;
+  --raised: #333944;
+  --line: #333842;
+  --border: #434a57;
   --text: #f1f3f5;
-  --dim: #b3b8c2;
-  --muted: #969da9;
+  --dim: #bdc5d2;
+  --muted: #a0a9b9;
   --green: #87e3bf;
   --red: #ff8c8c;
   --side: 260px;
@@ -32,7 +32,7 @@ body {
   /* Status text and track names must never widen the piano roll between
      pointermove and pointerdown, even before ResizeObserver has run. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 68px 1fr 36px;
+  grid-template-rows: 64px minmax(0, 1fr) 38px;
   height: 100dvh;
   overflow: hidden;
   -webkit-user-select: none;
@@ -408,11 +408,11 @@ main {
 aside {
   display: flex;
   flex-direction: column;
-  background: #1b1d22;
+  background: #171a20;
   border-right: 1px solid var(--line);
 }
 .strip {
-  height: 56px;
+  height: 52px;
   flex-shrink: 0;
   padding: 0 16px;
   justify-content: space-between;
@@ -427,56 +427,6 @@ aside .strip h2 {
   font-weight: 400;
   color: var(--muted);
   margin-left: 4px;
-}
-#tracks {
-  overflow-y: auto;
-  flex: 1;
-  padding: 8px;
-}
-.track {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 68px;
-  padding: 0 8px 0 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  position: relative;
-  margin: 0 0 4px;
-}
-.track:hover {
-  background: var(--high);
-}
-.track.chosen {
-  background: #2b2e35;
-  border-color: #393d45;
-}
-.track .bar {
-  position: absolute;
-  height: 34px;
-  width: 3px;
-  border-radius: 4px;
-  background: var(--tc);
-  left: 0;
-  top: 16px;
-}
-.track.chosen .bar {
-  height: 44px;
-  top: 11px;
-}
-.track .pick {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-start;
-  flex: 1;
-  align-items: center;
-  text-align: left;
-  padding: 0;
-  height: 100%;
-  overflow: hidden;
-}
-.track .pick:hover {
-  background: none;
 }
 .tText,
 .patchText {
@@ -520,9 +470,6 @@ aside .strip h2 {
   background: #eb9792;
   color: #311313;
   border-color: transparent;
-}
-.track .mini {
-  color: var(--tc);
 }
 #channel {
   border-top: 1px solid var(--line);
@@ -1067,7 +1014,7 @@ output {
   pointer-events: none;
   position: absolute;
   top: 10px;
-  bottom: 22px;
+  bottom: var(--map-height);
   width: 1px;
   background: #ffc487;
   will-change: transform;
@@ -1550,9 +1497,6 @@ pre {
   .logo {
     margin-right: 2px;
   }
-  .track .pick {
-    gap: 8px;
-  }
   .ctl {
     grid-template-columns: 68px 1fr 38px;
   }
@@ -1571,19 +1515,9 @@ pre {
   #vu,
   .gridControl i,
   #tuning i:first-child,
-  .track .mini,
   #stepSize,
   .toolbar .divide:last-of-type {
     display: none;
-  }
-  .track {
-    height: 60px;
-  }
-  .track .bar {
-    top: 12px;
-  }
-  .track.chosen .bar {
-    top: 7px;
   }
   .toolbar {
     gap: 0;
@@ -1648,15 +1582,6 @@ pre {
   }
   .services {
     padding: 6px 10px;
-  }
-  .track {
-    height: 56px;
-  }
-  .track .bar {
-    top: 11px;
-  }
-  .track.chosen .bar {
-    top: 5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

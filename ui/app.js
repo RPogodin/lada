@@ -2,6 +2,8 @@
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 const icons = {
+  side: 'M4 3.5h16a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM9 4v16',
+  blocks: 'M3 15h6v3H3z M9 10.5h6v3H9z M15 6h6v3h-6z',
   sliders:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z',
   ribbon:'M2 14c5 0 5-9 10-9s3 13 10 13M2 18c6 0 6-10 10-10s3 13 10 13',
   depth:'M4 13l8 4 8-4M4 17l8 4 8-4M4 9l8-5 8 5-8 4z',
@@ -104,7 +106,12 @@ function rowAtCents(cents) {
   return lower + (cents - stepCents(lower)) / (stepCents(lower + 1) - stepCents(lower));
 }
 const toHz = (s, f = 0) => p.reference_hz * 2 ** ((stepCents(s) + f) / 1200);
-const on = (selector, flag) => $(selector).classList.toggle('on', flag);
+const on = (selector, flag) => {
+  const button = $(selector);
+  const pressed = button.classList.toggle('on', flag);
+  if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', String(pressed));
+  return pressed;
+};
 const pathName = (s) => String(s).split('/').pop();
 const notes12 = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 function pitch(s, fine = 0) {
@@ -403,6 +410,8 @@ function applyState(doc, externalChange = false) {
   }
   const centerCents = old && stepCents(centerStep);
   p = doc.p;
+  overviewKey = '';
+  rollPreview = null;
   if (fiveGuide && (!old || old.edo !== p.edo || old.temperament !== p.temperament ||
       old.tonic !== p.tonic || old.scale.join() !== p.scale.join())) fiveGuide = null;
   revision = doc.revision;
@@ -473,15 +482,18 @@ function paintTracks() {
         mute = v.mute || (!v.solo && p.tracks.some((o) => o.solo));
       const inst = bank[v.instrument - 1];
       return uiText`<div class="track ${chosen ? 'chosen' : ''} ${mute ? 'muted' : ''}" style="--tc:${color(v)}" data-id="${v.id}">
-      <span class="bar"></span>
-      <button class="pick" title="${esc(v.name)} · двойной щелчок для настройки">${bars(v.instrument, 24)}
+      <button class="pick" aria-pressed="${chosen}" aria-label="${esc(v.name)}" title="${esc(v.name)} · двойной щелчок для настройки">
+        <span class="trackIndex" aria-hidden="true">${pad(i + 1)}</span>
         <span class="tText"><span class="trackName">${esc(v.name)}</span><span class="trackSound">${v.external&&!v.external.connected?lab('Offline · ','Откл. · '):''}${esc(v.external?.name || v.patch_name || v.sample?.name || (v.tone.pure ? uiText('Синус') : inst.registers ? inst.name.split(' · ')[0] : inst.family))} · ${v.notes.length}</span></span>
+        <canvas aria-hidden="true" class="partPreview"></canvas>
       </button>
-      <button class="icon mute ${v.mute ? 'on' : ''}" title="Заглушить ${esc(v.name)}" aria-pressed="${v.mute}">M</button>
-      <button class="icon solo ${v.solo ? 'on' : ''}" title="Соло ${esc(v.name)}" aria-pressed="${v.solo}">S</button>
+      <button aria-label="${lab('Mute', 'Заглушить')} · ${esc(v.name)}" class="icon mute ${v.mute ? 'on' : ''}" title="Заглушить ${esc(v.name)}" aria-pressed="${v.mute}">M</button>
+      <button aria-label="${lab('Solo', 'Соло')} · ${esc(v.name)}" class="icon solo ${v.solo ? 'on' : ''}" title="Соло ${esc(v.name)}" aria-pressed="${v.solo}">S</button>
     </div>`;
     })
     .join('');
+  paintPartPreviews();
+  $('#editor').style.setProperty('--track', color(t));
   $('#addTrack').disabled = p.tracks.length >= 32;
   $('#channelName').textContent = t.name;
   $('#channel').style.setProperty('--fill', color(t));
@@ -492,7 +504,7 @@ function paintTracks() {
   on('#timbre', customTone(t.tone));
   $('#choose b').textContent =
     t.external?.name || t.patch_name || t.sample?.name || (t.tone.pure ? uiText('Синус') : ins.registers ? ins.name : ins.family);
-  $('#choose small').textContent = (t.wave || t.external) ? lab('Browse instrument library','Открыть библиотеку звуков') : t.sample
+  $('#choose small').textContent = (t.wave || t.external) ? lab('Sound library','Библиотека') : t.sample
     ? t.zones?.length
       ? uiText('WAV · регистров ') + (t.zones.length + 1)
       : 'WAV · ' + fmt(t.sample.root_hz, 2) + uiText(' Гц')
@@ -600,6 +612,7 @@ function updateHead() {
     paint();
   }
   const x = xAt(tick);
+  $('#mapHead').style.transform = 'translateX(' + Math.round(KEYS + (tick / tickTotal()) * viewWidth()) + 'px)';
   reliefPlayhead(tick);
   if (ink.active) inkPlayhead(tick);
   else illuminatePlayback(tick);
@@ -627,6 +640,7 @@ async function transport(action, pos, details) {
     if (armed && (action === 'seek' || action === 'record')) {
       takeOrigin = r.at;
       takeStarted = performance.now();
+      if (action === 'seek' || waitingForCount) captureFrom = takeStarted;
     }
     playState(r.playing, r.at, r.lead_frames, r.audition);
   } catch (e) {
@@ -721,6 +735,8 @@ function animation() {
 function setTool(t) {
   if (intervalGuide.listen) listenIntervals(false);
   tool = t;
+  rollPreview = null;
+  paint();
   $$('[data-tool]').forEach((e) => {
     e.classList.toggle('on', e.dataset.tool === tool);
     e.setAttribute('aria-pressed', String(e.dataset.tool === tool));
@@ -894,6 +910,7 @@ function bindApp() {
   }
   bindTempo();
   $('#grid').onchange = () => {
+    rollPreview = null;
     paint();
     roll.focus();
   };
@@ -922,6 +939,8 @@ function bindApp() {
         dialog.close();
     }
   });
+  $('#export').setAttribute('aria-label', $('#export').title);
+  bindWorkspace();
   bindRoll();
   bindKeyboard();
   on('#ghosts', ghosts);

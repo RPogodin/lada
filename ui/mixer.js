@@ -76,7 +76,7 @@ async function mixPanel() {
     .map((t, i) => {
       const inst = bank[t.instrument - 1],
         family =
-          t.sample?.name ||
+          t.external?.name || t.patch_name || t.sample?.name ||
           (t.tone.pure ? uiText('Синус') : inst.registers ? inst.name.split(' · ')[0] : inst.family);
       const auto = !!(t.automation?.expression?.length || t.automation?.pan?.length);
       return uiText`<div class="mxRow" data-mix-track="${t.id}" style="--fill:${color(t)}">
@@ -177,6 +177,7 @@ async function mixPanel() {
     needle.style.left = clamp(clock.between(region.from, cursor) / total, 0, 1) * 100 + '%';
   }
   const db = (v) => (v == null ? '—' : fmt(v, 1).replace('-', '−'));
+  let inspectX = null;
   function graph() {
     const w = 434,
       h = 72,
@@ -245,6 +246,21 @@ async function mixPanel() {
         ctx.fillStyle = '#e7e8eea3';
         ctx.fillRect(x(tick), 1, 1.3, 6);
       }
+    }
+    if (inspectX !== null) {
+      const px = inspectX * w;
+      const seconds = inspectX * total;
+      const at = seconds >= duration
+        ? uiText('послезвучие')
+        : timeAt(clock.after(region.from, seconds));
+      let label = at;
+      if (timeline) {
+        const i = Math.floor(seconds / timeline.step_seconds);
+        label += '   ' + db(timeline.peak_dbfs[i]) + ' dBFS   ' + db(timeline.momentary_max_lufs[i]) + ' LUFS';
+      }
+      ctx.fillStyle = '#d1dce4aa';
+      ctx.fillRect(Math.floor(px), 0, 1, h);
+      plotReadout(ctx, w, h, px, 3, label, '#eff7ff');
     }
     position();
   }
@@ -466,6 +482,15 @@ async function mixPanel() {
     looping = !looping;
     active(repeat, looping);
     if (listening) hear();
+  };
+  chart.onpointermove = (e) => {
+    const rect = chart.getBoundingClientRect();
+    inspectX = clamp((e.clientX - rect.left) / rect.width, 0, .99999);
+    graph();
+  };
+  chart.onpointerleave = () => {
+    inspectX = null;
+    graph();
   };
   chart.onpointerdown = (e) => {
     const r = chart.getBoundingClientRect();

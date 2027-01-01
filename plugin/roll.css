@@ -122,12 +122,6 @@
   .vst #trackCount {
     margin-left: 0;
   }
-  .vst .track .pick {
-    padding-left: 6px;
-  }
-  .vst .track button.icon {
-    margin: 0 2px;
-  }
   .vst .track .trackSound {
     font-size: 11px;
   }

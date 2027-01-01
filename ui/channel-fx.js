@@ -19,6 +19,7 @@ async function effectsPanel() {
     gainControls,
     shape = [],
     grab,
+    hovered,
     version = 0,
     pending = false;
   const db = lab('dB', 'дБ'),
@@ -111,16 +112,28 @@ async function effectsPanel() {
       c.fillStyle = '#99c4ff15';
       c.fill();
     }
+    if (settings.cut > 20) {
+      c.setLineDash([3,3]);
+      studioPath(c, [[x(settings.cut), 8], [x(settings.cut), h - 21]], '#adbac2a1', 1);
+      c.setLineDash([]);
+    }
+    const hot = grab || hovered;
     for (const [key, , color] of families) {
       const center = x(settings[key + '_hz']),
         z = y(settings[key]);
       c.beginPath();
-      c.arc(center, z, grab === key ? 8 : 6.5, 0, 2 * Math.PI);
-      c.fillStyle = color;
+      c.arc(center, z, hot === key ? 8 : 6.5, 0, 2 * Math.PI);
+      c.fillStyle = settings.bypass ? '#87929d' : color;
       c.fill();
       c.strokeStyle = '#14171c';
       c.lineWidth = 2;
       c.stroke();
+    }
+    if (hot) {
+      const [, title, color] = families.find(([key]) => key === hot);
+      const f = settings[hot + '_hz'];
+      plotReadout(c, w, h, x(f), y(settings[hot]),
+        title + '  ' + f + ' ' + hz + '  ' + signed(fmt(settings[hot], 1)) + ' ' + db, color);
     }
   }
   function eq() {
@@ -150,6 +163,7 @@ async function effectsPanel() {
   }
   function show(i) {
     scope = i;
+    hovered = grab = null;
     settings = drafts[i];
     $$('#fxTargets button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.scope === i)));
     $('#fxHint').textContent = [
@@ -237,26 +251,42 @@ async function effectsPanel() {
     show(scope);
     change('reset', true);
   };
-  el.onpointerdown = (e) => {
+  function bandAt(e) {
+    let candidate = null;
     const r = el.getBoundingClientRect(),
       { x, y } = position(r.width, r.height);
     let distance = Infinity;
     for (const [k] of families) {
       const d = Math.hypot(x(settings[k + '_hz']) + r.left - e.clientX, y(settings[k]) + r.top - e.clientY);
       if (d < distance) {
-        grab = k;
+        candidate = k;
         distance = d;
       }
     }
-    if (distance > 24) {
-      grab = null;
-      return;
-    }
+    return distance > 24 ? null : candidate;
+  }
+  el.onpointerdown = (e) => {
+    grab = bandAt(e);
+    if (!grab) return;
     el.setPointerCapture(e.pointerId);
     paintEQ();
   };
+  el.onpointerleave = () => {
+    if (!grab && hovered) {
+      hovered = null;
+      paintEQ();
+    }
+  };
   el.onpointermove = (e) => {
-    if (!grab) return;
+    if (!grab) {
+      const band = bandAt(e);
+      if (hovered !== band) {
+        hovered = band;
+        el.style.cursor = hovered ? 'move' : 'default';
+        paintEQ();
+      }
+      return;
+    }
     const r = el.getBoundingClientRect(),
       { freq, db } = position(r.width, r.height);
     settings[grab] = clamp(Math.round(db(e.clientY - r.top) * 10) / 10, -18, 18);
@@ -268,7 +298,7 @@ async function effectsPanel() {
   el.onpointercancel = el.onpointerup = () => {
     if (grab) {
       const k = grab;
-      grab = null;
+      grab = hovered = null;
       change(k, true);
     }
   };

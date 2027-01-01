@@ -49,7 +49,9 @@ pub fn html() -> String {
                 "\n",
                 include_str!("../ui/studio.css"),
                 "\n",
-                include_str!("../ui/wave.css")
+                include_str!("../ui/wave.css"),
+                "\n",
+                include_str!("../ui/workspace.css")
             ),
         )
         .replace(
@@ -59,6 +61,7 @@ pub fn html() -> String {
                 include_str!("../ui/app.js"),
                 include_str!("../ui/excerpt.js"),
                 include_str!("../ui/roll.js"),
+                include_str!("../ui/workspace.js"),
                 include_str!("../ui/intervals.js"),
                 include_str!("../ui/glide.js"),
                 include_str!("../ui/modulation.js"),

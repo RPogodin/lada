@@ -742,6 +742,16 @@ static void test(NSString *which) {
             ink.show();
             ink.resize(840,500);
             check([js(ink.web,
+                      @"resizeRoll();const oldWidth=W, rev=revision, track=trackID;"
+                       "const fits=()=>['header','.toolbar','aside .strip','#lrBar','#tuning b','footer']"
+                       ".every(s=>$(s).scrollWidth<=$(s).clientWidth+1);"
+                       "if(!fits())return false;"
+                       "$('#sideToggle').click();"
+                       "const wide=W>oldWidth && $('.track.chosen .partPreview').clientWidth>0 && fits();"
+                       "$('#sideToggle').click();"
+                       "return wide && W===oldWidth && revision===rev && trackID===track && fits();")
+                   boolValue], "track rail preserves the score and frees space at 840x500");
+            check([js(ink.web,
                       @"await edit('Brush',[{op:'stroke',track:1,replace:1,points:[[0,-50],[200,0],[800,75]]},"
                        "{op:'depth',track:1,ids:[1],axis:'level',points:[[0,5],[799,105]]},"
                        "{op:'depth',track:1,ids:[1],axis:'low',points:[[0,20],[799,91]]}]);"

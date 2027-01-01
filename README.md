@@ -18,7 +18,7 @@ The [offline listening edition](https://github.com/RPogodin/lada/releases/latest
 
 ## Find a sound in Lada Wave
 
-Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/download/v1.15.0/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Turn on **Hold**, press **Z**, **M** and **W** in the demo and use **↑ / ↓** to compare presets on the same chord. **Scale** keeps the keys inside the project scale. You can also listen to a selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 208 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
+Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/latest/download/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Turn on **Hold**, press **Z**, **M** and **W** in the demo and use **↑ / ↓** to compare presets on the same chord. **Scale** keeps the keys inside the project scale. You can also listen to a selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 208 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
 
 To hear what the tuning does inside one note, pick **Twin Pines** and open [**Interval**](docs/EDITOR.md#tune-oscillator-b). Hold **Z** and alternate between **Fixed** and **19 EDO**. The second oscillator moves from a pure 3:2 fifth to the nearest fifth on the project grid. Try **7:4** for a wider interval. Pin the interval to hear it on different factory sounds, or press **2** to copy the current sound and switch between two versions with **1** and **2**.
 
@@ -52,6 +52,8 @@ Press **6** and draw between the rows. Choose **Parameter + → Volume** to tilt
 For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN / RU** at the bottom right for English or Russian. **⌘F** opens the illustrated manual and **⌘K** finds a command or note. The editor runs offline and needs no account.
 
 ## Write between the keys
+
+[Follow the melody across tracks](docs/EDITOR.md#edit-the-piano-roll) with the pitch previews beside the roll. Press **⌘B** for more room. Drag the window in **Overview** to pan or pull one edge to zoom in on a phrase. Double-click **Overview** to see the entire timeline again.
 
 - **Tune the roll.** Pick among 24 EDO presets or enter your own division count. Customize labels and colored landmarks, fold unused rows and reveal nearby steps in one register.
 - **Play by ear.** Pick five notes and try them on [two rows of a laptop keyboard](docs/EDITOR.md#play-a-piano-shape-on-a-laptop) or a [MIDI controller](docs/EDITOR.md#connect-a-midi-keyboard). The C to C layout preserves the octave as you change tunings.

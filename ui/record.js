@@ -11,7 +11,13 @@ let monitorSettings = {
   waitingForCount = false,
   leadUntil = 0,
   takeOrigin = null,
-  takeStarted = 0;
+  takeStarted = 0,
+  captureFrom = 0;
+// Input timestamps can precede the engine's reply, even for an attack made
+// after Record was pressed. The reply syncs the clock, not the input gate.
+function canRecordAttack(when) {
+  return armed && !counting() && when >= captureFrom;
+}
 function counting() {
   return waitingForCount || leadUntil > performance.now();
 }
@@ -108,7 +114,7 @@ function initMonitor(cfg) {
 }
 function cuePosition(left) {
   leadUntil = left ? atTime + left / 48 : 0;
-  if (left && armed) takeStarted = leadUntil;
+  if (left && armed) captureFrom = takeStarted = leadUntil;
   if (left) atTime = leadUntil;
   $('.readout').classList.toggle('counting', left > 0);
 }

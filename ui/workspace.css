@@ -1,0 +1,754 @@
+/* The transport, track list and two rolls share this layout in both hosts. */
+header {
+  background: #191c22;
+}
+.logo {
+  letter-spacing: -0.8px;
+  font-weight: 650;
+}
+#project {
+  font-weight: 550;
+}
+.transport {
+  gap: 4px;
+}
+#play {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  margin: 0 3px;
+}
+#goTo {
+  width: 98px;
+  padding: 2px 9px;
+  height: 44px;
+  justify-items: end;
+  justify-content: stretch;
+  background: #101216;
+  border-color: #31363e;
+  color: var(--text);
+  border-radius: 6px;
+}
+#goTo:hover {
+  border-color: var(--muted);
+}
+#position {
+  letter-spacing: 0.3px;
+}
+#clock {
+  color: var(--muted);
+}
+#vu b {
+  height: 4px;
+  background: #373d47;
+  -webkit-mask: repeating-linear-gradient(to right, #000 0 5px, transparent 5px 6px);
+}
+#export {
+  border-radius: 6px;
+}
+#mapHead {
+  position: absolute;
+  height: calc(var(--map-height) - 5px);
+  bottom: 2px;
+  left: 0;
+  width: 1px;
+  pointer-events: none;
+  background: #ffca88;
+}
+#roll:focus-visible {
+  outline: 1px solid #87e3bf88;
+  outline-offset: -1px;
+}
+
+/* Mode and tool selectors have different roles. A solid surface indicates
+   the current view, a filled icon button identifies the active tool. */
+#editor {
+  container-type: inline-size;
+}
+.toolbar {
+  gap: 3px;
+}
+#rollModes,
+#tools {
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--base);
+  gap: 1px;
+  flex: none;
+}
+#tools {
+  margin: 0 4px;
+}
+#tools button,
+#rollModes button {
+  min-height: 30px;
+  height: 30px;
+  border-radius: 5px;
+}
+#rollModes button {
+  padding: 0 8px;
+  gap: 6px;
+  font-size: 12px;
+}
+#rollModes button.on {
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 #ffffff17;
+  color: var(--text);
+}
+#rollModes button.on i {
+  color: var(--green);
+}
+#tools button.on {
+  color: #0c2622;
+  background: var(--green);
+}
+.toolbar .on:not([data-tool]):not(#inkToggle):not(#stepRoll) {
+  color: var(--green);
+  background: #87e3bf12;
+}
+.gridControl {
+  padding-left: 3px;
+  gap: 2px;
+}
+#scale,
+#tuning {
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+#scale {
+  flex: 0 1 auto;
+  max-width: 180px;
+}
+#tuning {
+  flex: 0 0 auto;
+  max-width: 154px;
+}
+#scale i svg,
+#tuning i:last-child svg {
+  width: 14px;
+}
+#more {
+  margin-left: 2px;
+}
+#inkBar {
+  background: #191f24;
+}
+@container (min-width: 1100px) {
+  .toolbar {
+    gap: 2px;
+  }
+  .toolbar .divide {
+    margin-inline: 5px;
+  }
+  #tools {
+    margin-inline: 2px;
+  }
+  #rollModes #inkToggle span {
+    display: inline;
+  }
+  #rollModes #inkToggle {
+    width: auto;
+  }
+}
+@container (max-width: 1099px) {
+  #rollModes button span {
+    display: none;
+  }
+  #rollModes #inkToggle,
+  #rollModes #stepRoll {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+  }
+  .toolbar {
+    padding-inline: 8px;
+    gap: 1px;
+  }
+  .toolbar .divide {
+    margin: 0 3px;
+  }
+}
+@container (max-width: 934px) {
+  .toolbar .divide,
+  #tuning i:first-child,
+  .gridControl i {
+    display: none;
+  }
+  .toolbar #tools button[data-tool],
+  .toolbar button[data-icon] {
+    min-width: 28px;
+    width: 28px;
+  }
+  .toolbar #tuning,
+  .toolbar #scale {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .toolbar #tuning {
+    max-width: 112px;
+  }
+  #tools {
+    margin: 0 2px;
+  }
+  .gridControl select {
+    width: 64px;
+  }
+}
+@container (max-width: 794px) {
+  #editor .toolbar {
+    padding-inline: 4px;
+    gap: 0;
+  }
+  #editor .toolbar #scale i,
+  #editor .toolbar #tuning i {
+    display: none;
+  }
+  #editor .toolbar #scale,
+  #editor .toolbar #tuning {
+    padding-inline: 4px;
+    max-width: 94px;
+    font-size: 11.5px;
+  }
+  #editor .toolbar button[data-icon],
+  #rollModes #inkToggle,
+  #rollModes #stepRoll,
+  #editor #tools button[data-tool] {
+    min-width: 26px;
+    width: 26px;
+  }
+  #tools,
+  #rollModes {
+    padding: 1px;
+    gap: 0;
+  }
+  .gridControl {
+    padding-left: 0;
+  }
+  .gridControl select:has(option[value='1']:checked) {
+    appearance: none;
+    text-align: center;
+    font-size: 11px;
+  }
+  .gridControl select {
+    width: 57px;
+    font-size: 12px;
+  }
+}
+
+/* The contour is part of the track selector. Mute and solo stay independent
+   buttons, with a second channel of feedback for muted tracks. */
+aside .strip {
+  padding-inline: 12px;
+}
+aside .strip h2 {
+  margin-left: 8px;
+  font-size: 14px;
+}
+#sideToggle {
+  color: var(--dim);
+}
+#tracks {
+  overflow: hidden auto;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+}
+.track {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  gap: 4px;
+  height: 86px;
+  padding: 0 14px;
+  border-bottom: 1px solid #2b3038;
+}
+.track:hover {
+  background: #20242c;
+}
+.track.chosen {
+  background: #242a31;
+  background: color-mix(in srgb, var(--tc) 9%, #191d23);
+  box-shadow: inset 3px 0 0 var(--tc);
+}
+.track .pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  height: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 11px 0 0;
+  border: none;
+  border-radius: 0;
+}
+.track button.pick:hover:not(:disabled) {
+  background: none;
+}
+.track .icon {
+  margin-top: 15px;
+}
+.trackIndex {
+  font: 11px/17px var(--mono);
+  color: var(--tc);
+  min-width: 16px;
+}
+.track .tText {
+  gap: 2px;
+}
+.trackName {
+  font-weight: 560;
+  line-height: 17px;
+}
+.trackSound {
+  line-height: 16px;
+  color: #acb6c4;
+}
+.partPreview {
+  position: absolute;
+  left: 15px;
+  bottom: 8px;
+  width: calc(100% - 30px);
+  height: 22px;
+  opacity: 0.8;
+}
+.chosen .partPreview {
+  opacity: 1;
+}
+.muted .partPreview {
+  opacity: 0.42;
+}
+#channelName {
+  color: var(--fill);
+}
+#channel .ctl output {
+  color: var(--text);
+}
+#choose {
+  height: 54px;
+  border-color: var(--line);
+}
+.services {
+  padding-block: 7px;
+}
+.services button + button {
+  border-left-color: var(--line);
+  border-radius: 0;
+}
+#commands {
+  gap: 6px;
+  font: 11px var(--mono);
+}
+#commands::after {
+  content: '⌘K';
+}
+@media (max-width: 1250px) {
+  #commands::after {
+    content: none;
+  }
+}
+@media (min-width: 1251px) {
+  footer #commands {
+    width: 56px;
+  }
+}
+@media (max-width: 1120px) {
+  .track {
+    padding-inline: 10px;
+  }
+  #goTo {
+    width: 86px;
+    margin-inline: 2px;
+  }
+  #meter {
+    padding-inline: 6px;
+  }
+  .transport {
+    gap: 2px;
+  }
+}
+@media (max-width: 950px) {
+  :root {
+    --side: 196px;
+  }
+  header {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+  }
+  #project {
+    max-width: 154px;
+  }
+  .track {
+    gap: 3px;
+  }
+  aside .strip {
+    padding-inline: 8px;
+  }
+  aside .strip h2 {
+    margin-left: 3px;
+    font-size: 13px;
+  }
+  .track .trackIndex,
+  .projectHead .divide {
+    display: none;
+  }
+  .projectHead .logo svg {
+    width: 21px;
+  }
+  #export {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 8px;
+  }
+  .transport .divide {
+    display: none;
+  }
+  .tempo {
+    gap: 1px;
+  }
+  #channel #choose {
+    gap: 5px;
+  }
+  #channel #choose #patchMark svg {
+    width: 22px;
+  }
+  #meter {
+    margin: 0;
+    padding-inline: 3px;
+  }
+}
+@media (max-height: 780px) {
+  .track {
+    height: 72px;
+  }
+  .track .pick {
+    padding-top: 7px;
+  }
+  .track .icon {
+    margin-top: 11px;
+  }
+  .partPreview {
+    bottom: 6px;
+    height: 18px;
+  }
+}
+@media (max-height: 615px) {
+  .track {
+    height: 50px;
+  }
+  .track .partPreview {
+    display: none;
+  }
+}
+body.compactTracks {
+  --side: 56px;
+}
+.compactTracks aside .strip {
+  justify-content: center;
+  padding: 0;
+}
+.compactTracks #channel,
+.compactTracks aside .strip > :not(#sideToggle),
+.compactTracks .services,
+.compactTracks .tText,
+.compactTracks .track .icon,
+.compactTracks .saveState #saved {
+  display: none;
+}
+.compactTracks .saveState {
+  justify-content: center;
+  padding: 0;
+}
+.compactTracks .track {
+  padding: 0;
+  height: 62px;
+}
+.compactTracks .track .pick {
+  justify-content: center;
+  padding: 8px 0;
+  outline-offset: -3px;
+}
+.compactTracks .toolbar #scale {
+  max-width: 135px;
+}
+.compactTracks .trackIndex {
+  display: block;
+  line-height: 21px;
+  font-size: 12px;
+}
+.compactTracks .partPreview {
+  display: block;
+  left: 8px;
+  bottom: 7px;
+  width: calc(100% - 16px);
+  height: 20px;
+}
+.compactTracks #sideToggle svg {
+  transform: scaleX(-1);
+}
+
+/* Consistent dialog edges and label contrast. Keep focused controls visible
+   even when the content and the action row scroll independently. */
+dialog {
+  border-radius: 12px;
+  border-color: #434a55;
+  box-shadow: 0 16px 54px #05070ab5;
+}
+dialog::backdrop {
+  background: #070a10bb;
+}
+.dialogHead {
+  background: #20242b;
+  min-height: 52px;
+  padding-block: 9px;
+}
+.dialogHead h2 {
+  letter-spacing: -0.22px;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#dialogBody :is(input:not([type='range']), textarea, select):hover:not(:disabled) {
+  border-color: #657185;
+}
+#dialogBody :is(button, input, select) {
+  scroll-margin-block: 6px;
+}
+#dialogBody button.primary:not(:disabled):hover {
+  background: #a6f1d3;
+  color: #0c1a14;
+}
+#dialogBody .list button:focus-visible,
+#tracks button:focus-visible {
+  outline-offset: -2px;
+}
+input[type='range']:is(:focus-visible, :hover)::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px #ffffff22;
+}
+#commandList button {
+  border-radius: 5px;
+}
+#commandList button[aria-selected='true'] {
+  box-shadow: inset 2px 0 var(--green);
+}
+#commandList button small {
+  font-variant-numeric: tabular-nums;
+}
+#categories {
+  border-right: 1px solid var(--line);
+  padding-right: 10px;
+}
+#categories button {
+  font-size: 12px;
+  gap: 6px;
+  border-radius: 5px;
+}
+#categories button span,
+#sounds .patchTitle {
+  text-align: left;
+  color: inherit;
+  font-size: inherit;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#categories button span {
+  flex: 0 1 auto;
+}
+#sounds .soundRow .registerRange {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+#categories button i {
+  margin-left: auto;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+#categories button.on i {
+  color: var(--green);
+}
+#categories button:nth-child(2) {
+  margin-bottom: 6px;
+}
+#sounds .soundRow {
+  border-radius: 5px;
+}
+#sounds .soundRow:hover {
+  background: var(--high);
+}
+#sounds .soundRow.on {
+  background: #253933;
+  box-shadow: inset 2px 0 var(--green);
+}
+#sounds .soundRow button:first-child:hover {
+  background: transparent;
+}
+#sounds .libBands svg {
+  color: #93afa9;
+}
+#sounds .soundRow small {
+  flex: none;
+}
+#libStats {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+#libMeasure {
+  color: var(--text);
+}
+#dialogBody .stack:has(> .library) {
+  gap: 12px;
+}
+#edoList {
+  gap: 4px;
+}
+#edoList button {
+  border-radius: 5px;
+  padding-block: 8px;
+  border-color: transparent;
+  background: var(--high);
+}
+#edoList button:hover {
+  background: var(--raised);
+}
+#edoList button.on {
+  background: #223b35;
+  border-color: var(--green);
+}
+#edoList button.on small {
+  color: var(--green);
+}
+#edoList b {
+  font-size: 14px;
+}
+#ratios .detuneAxis {
+  display: block;
+  width: 100%;
+  margin: 8px 0 3px;
+  height: 2px;
+  position: relative;
+  background: #4a535f;
+}
+.detuneAxis::before,
+.detuneAxis::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  height: 8px;
+  width: 1px;
+  background: #c9d1da;
+}
+.detuneAxis::after {
+  left: var(--error);
+  margin-left: -3px;
+  width: 6px;
+  height: 6px;
+  top: -2px;
+  border-radius: 50%;
+  background: var(--green);
+}
+#dialogBody #trackAnalysis {
+  gap: 12px;
+}
+#trackAnalysis .sheet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 26px;
+}
+#trackAnalysis .sheet .row {
+  min-height: 30px;
+}
+#trackAnalysis .sheet b {
+  color: var(--text);
+  font-weight: 550;
+}
+#trackAnalysis h3 {
+  margin-top: 5px;
+}
+#moveCounts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 24px;
+}
+#moveCounts div,
+#retuneChart button {
+  display: grid;
+  align-items: center;
+  font: 12px var(--mono);
+  color: var(--dim);
+  text-align: right;
+}
+#moveCounts div {
+  grid-template-columns: 35px minmax(0, 1fr) 44px;
+  gap: 6px;
+}
+#moveCounts small {
+  grid-column: 1/-1;
+}
+#moveCounts b,
+#retuneChart b {
+  color: var(--text);
+  text-align: left;
+}
+#retuneChart {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), auto);
+  grid-auto-flow: column;
+  column-gap: 18px;
+}
+#retuneChart button {
+  grid-template-columns: 58px minmax(0, 1fr) 72px 14px;
+  border-radius: 4px;
+  padding: 0 6px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 400;
+}
+#retuneChart button:hover,
+#retuneChart button:focus-visible {
+  color: var(--track);
+}
+#moveCounts i,
+#retuneChart i {
+  height: 5px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: #343a44;
+}
+#moveCounts i::before,
+#retuneChart i::before {
+  content: '';
+  display: block;
+  width: var(--ratio);
+  height: 100%;
+  background: var(--track);
+}
+#retuneChart button:not(:hover):not(:focus-visible) i::before {
+  background: #91a4ba;
+}
+#mxStrips .mxRow {
+  border-left: 2px solid var(--fill);
+}
+.mxLed {
+  -webkit-mask: repeating-linear-gradient(to right, #000 0 5px, transparent 5px 6px);
+}
+#mxChart:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+#mxStats b {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 700px) {
+  #dialogBody #trackAnalysis {
+    gap: 9px;
+  }
+  #edoList button {
+    padding-block: 5px;
+  }
+}
