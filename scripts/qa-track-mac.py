@@ -39,7 +39,10 @@ def run_test(exe, mode, language, images, reopen=None):
         bundle = json.loads((root / "test.lada").read_text())
         first = bundle["project"]["tracks"][0]
         slot = first["external"]
-        assert slot["id"].startswith("v3-" if mode == "vst" else "au-")
+        assert slot["id"].startswith("v3-" if mode in ("vst","wave","rift") else "au-")
+        if mode in ("wave","rift"):
+            assert slot["id"].startswith(f"v3-music.lada.{mode}.vst3/")
+            assert slot["channels"] == 16
         assert slot["data"] and "live" not in slot and "wave" not in first
         assert bundle["project"]["tracks"][1]["wave"]
         saved = json.loads((session / "active.json").read_text())["project"]["tracks"][0]["external"]
@@ -52,6 +55,11 @@ def run_test(exe, mode, language, images, reopen=None):
             samples = audio.readframes(audio.getnframes())
             peak = max(abs(int.from_bytes(samples[i:i+3], "little", signed=True)) for i in range(0, len(samples), 3))
             assert 100 < peak < 2 ** 23
+        if reopen and mode in ("wave", "rift"):
+            with wave.open(str(reopen.with_suffix(".wav"))) as original:
+                prior = original.readframes(original.getnframes())
+            assert prior == samples, f"{mode} changed the 24-bit bounce after reconnect"
+            print(f"{mode} • identical PCM on reconnect ({len(samples)//6} frames)")
         label = "reconnected" if reopen else "saved"
         print(f"{mode} / {language} • {slot['name']} • {label} patch and PCM24 bounce • peak {peak/2**23:.5f}")
         if reopen:
@@ -63,7 +71,7 @@ def run_test(exe, mode, language, images, reopen=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
-    parser.add_argument("mode", choices=["dls","vst","au"])
+    parser.add_argument("mode", choices=["dls","vst","au","wave","rift"])
     parser.add_argument("--lang", choices=["en","ru"], default="en")
     parser.add_argument("--images", type=Path)
     args = parser.parse_args()

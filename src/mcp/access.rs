@@ -17,16 +17,26 @@ pub enum Mode {
     Wave,
     #[serde(rename = "wave-review")]
     WaveReview,
+    Rift,
+    #[serde(rename = "rift-review")]
+    RiftReview,
+    Vst,
 }
 impl Mode {
     pub(super) fn wave(self) -> bool {
         matches!(self, Self::Wave | Self::WaveReview)
     }
+    pub(super) fn rift(self) -> bool {
+        matches!(self, Self::Rift | Self::RiftReview)
+    }
     fn offers(self, name: &str) -> bool {
+        if self.rift() {
+            return super::rift_tools::offers(name, self == Self::Rift);
+        }
         if self.wave() {
             return super::wave_tools::offers(name, self == Self::Wave);
         }
-        self == Self::Direct && !name.starts_with("wave_")
+        self == Self::Direct && !name.starts_with("wave_") && !name.starts_with("rift_")
             || matches!(
                 name,
                 "score"
@@ -56,13 +66,34 @@ impl Mode {
             )
     }
     pub(super) fn check(self, name: &str, a: &Value) -> Result<()> {
+        if self == Self::Vst {
+            return if name.starts_with("vst_") {
+                Ok(())
+            } else {
+                Err("Only vst_* tools are available. No score, transport, file or remote apply access.".into())
+            };
+        }
+        if name.starts_with("vst_") {
+            return Err("Use mcp --vst for open instrument windows.".into());
+        }
+        if self.rift() {
+            if !self.offers(name) {
+                return Err(format!(
+                    "Tool {name} is unavailable in this Rift session. Use rift_patch and propose for review."
+                ));
+            }
+            return super::synth_tools::check(name, a);
+        }
+        if name.starts_with("rift_") {
+            return Err("Use mcp --rift or instruments with source=rift.".into());
+        }
         if self.wave() {
             if !self.offers(name) {
                 return Err(format!(
                     "Tool {name} is unavailable in this Wave session. Use wave_patch to draft a sound and propose for review."
                 ));
             }
-            return super::wave_tools::check(name, a);
+            return super::synth_tools::check(name, a);
         }
         if name.starts_with("wave_") {
             return Err("Start mcp --wave for dedicated Wave tools or use instruments with source=wave here.".into());
@@ -79,6 +110,10 @@ impl Mode {
     }
     pub(super) fn instructions(self) -> String {
         let access = match self {
+            Self::Vst => return super::vst_tools::INSTRUCTIONS.into(),
+            Self::Rift | Self::RiftReview => {
+                return super::rift_tools::instructions(self == Self::Rift);
+            }
             Self::Wave | Self::WaveReview => {
                 return super::wave_tools::instructions(self == Self::Wave);
             }
@@ -92,6 +127,12 @@ impl Mode {
         format!("{access} {INSTRUCTIONS}")
     }
     pub fn tools(self) -> Vec<Value> {
+        if self == Self::Vst {
+            return super::vst_tools::tools();
+        }
+        if self.rift() {
+            return super::rift_tools::tools(self == Self::Rift);
+        }
         if self.wave() {
             return super::wave_tools::tools(self == Self::Wave);
         }

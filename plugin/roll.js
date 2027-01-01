@@ -98,7 +98,7 @@ function vstAcceptsKeys() {
 function vstEntryTarget() {
   if (!stepEntry || !vstAcceptsKeys() || playing || dialog.open) return 0;
   const o = vstStatus.options;
-  if (!current().wave && !current().external && o.routing === 'tracks' && o.first + p.tracks.indexOf(current()) > 16) return 0;
+  if (!current().wave && !current().rift && !current().external && o.routing === 'tracks' && o.first + p.tracks.indexOf(current()) > 16) return 0;
   return vstEntrySerial;
 }
 function vstResetEntry(cancel = false) {
@@ -169,13 +169,14 @@ function vstBoot(info) {
   $('#lrLocal').onclick = () => rackPanel().catch(fail);
   $('#lrShow').onclick = () => {
     const t=current();
+    if(t.rift)return riftPanel().catch(fail);
     if(t.wave)return wavePanel().catch(fail);
     if(t.external)return t.external.connected?
       rpc('rackShow',{track:t.id,revision}).catch(fail):rackPanel().catch(fail);
     return rpc('vstShow').then(vstSetUnit).catch(fail);
   };
   for (const id of ['lrRun', 'lrOptions', 'lrBend', 'lrHelp', 'lrWarn']) $('#' + id).onclick = vstPanel;
-  for (const id of ['lrOptions','lrBend'])$('#'+id).onclick=()=>current().external?rackPanel():current().wave?wavePanel():vstPanel();
+  for (const id of ['lrOptions','lrBend'])$('#'+id).onclick=()=>current().external?rackPanel():current().rift?riftPanel():current().wave?wavePanel():vstPanel();
   $('#lrPanic').onclick = () => {
     vstClearTest();
     releaseKeys(true);
@@ -315,7 +316,7 @@ function vstNoun(n) {
 function vstTracks() {
   if (!p || !vstStatus || !$('#lrTrack')) return;
   const o = vstStatus.options;
-  const track=current(),local=!!(track.external||track.wave), ext=track.external;
+  const track=current(),local=!!(track.external||track.wave||track.rift), ext=track.external;
   const text=(s,value)=>{const el=$(s);if(el.textContent!==value)el.textContent=value;};
   $('#lrLocal').hidden=!local;
   $('#lrDest').hidden=local;
@@ -323,20 +324,20 @@ function vstTracks() {
   text('label[for=gain]',local?uiText('Громкость'):uiText('Сила нот'));
   $('#gain').title=local?uiText('Громкость'):uiText('Множитель силы нажатия. При 80% передаётся исходная динамика.');
   if (local) {
-    text('#lrLocal',(ext?.name||'Wave · '+(track.patch_name||'Init'))+
+    text('#lrLocal',(ext?.name||(track.rift?'Rift · ':'Wave · ')+(track.patch_name||'Init'))+
       (ext&&!ext.connected?lab(' · Offline',' · Отключён'):''));
     $('#lrLocal').title=lab('Change this track’s instrument or use the main output','Сменить инструмент дорожки или вернуться к общему выходу');
     $('#lrShow').disabled=false;
-    text('#lrShow',ext?ext.connected?uiText('Окно синта'):lab('Reconnect','Подключить'):lab('Edit Wave','Окно Wave'));
+    text('#lrShow',ext?ext.connected?uiText('Окно синта'):lab('Reconnect','Подключить'):track.rift?lab('Edit Rift','Окно Rift'):lab('Edit Wave','Окно Wave'));
     text('#lrOptions span',ext?uiText('Канал ')+'1'+(ext.channels>1?'–'+ext.channels:''):lab('Direct Hz','Частота, Гц'));
     if(ext)text('#lrBend','Bend ±'+ext.bend);
   } else if(vstUnit){
     $('#lrShow').disabled=!/^(au|v3)-/.test(vstUnit.id)||!!vstUnit.error;
     text('#lrShow',vstUnit.id.startsWith('au-')?uiText('Окно AU'):vstUnit.id.startsWith('v3-')?uiText('Окно VST3'):uiText('Окно синта'));
   }
-  $('#lrBend').hidden=!!track.wave;
+  $('#lrBend').hidden=!!(track.wave||track.rift);
   const channel = (i) =>
-    p.tracks[i]?.external?.name || (p.tracks[i]?.wave && (p.tracks[i].patch_name || 'Lada Wave')) ||
+    p.tracks[i]?.external?.name || ((p.tracks[i]?.wave || p.tracks[i]?.rift) && (p.tracks[i].patch_name || (p.tracks[i].rift?'Lada Rift':'Lada Wave'))) ||
     (o.routing === 'voices'
       ? uiText`Каналы ${o.first}–${o.first + o.channels - 1}`
       : o.routing === 'tracks' && i + o.first > 16
@@ -346,7 +347,7 @@ function vstTracks() {
     const text = channel(i) + ' · ' + p.tracks[i].notes.length + ' ' + vstNoun(p.tracks[i].notes.length);
     if (el.textContent !== text) el.textContent = text;
   });
-  const help = channel(p.tracks.indexOf(current())) + (current().wave||current().external ? '' : ' · ' + (vstUnit?.name || 'VST3'));
+  const help = channel(p.tracks.indexOf(current())) + (current().wave||current().rift||current().external ? '' : ' · ' + (vstUnit?.name || 'VST3'));
   if ($('#lrTrack').textContent !== help) $('#lrTrack').textContent = help;
 }
 function vstUpdate(data) {

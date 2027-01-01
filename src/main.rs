@@ -3,7 +3,7 @@ use edo::{
     export::{self, Format},
     mcp,
     synth::Region,
-    workspace::Workspace,
+    workspace::{Workspace, home},
 };
 use std::{
     io::{self, Write},
@@ -20,9 +20,10 @@ fn usage() -> Result<()> {
     if edo::language::english() {
         return output(format_args!(
             "Lada {} by Mar Zinger · microtonal piano roll
-edo [--workspace DIR] [gui | mcp [--wave] [--review-only] | score | tools [--wave] [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
+edo [--workspace DIR] [gui | mcp [--wave | --rift] [--review-only] | mcp --vst | score | tools [--wave | --rift | --vst] [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
 No arguments opens the editor. MCP uses JSON-RPC over stdio.
-Use mcp --wave for Lada Wave sound design. Add --review-only for proposals without direct score edits.
+Use mcp --wave or mcp --rift for sound design. Add --review-only for proposals without direct score edits.
+Use mcp --vst for proposals to open Lada Wave and Rift plug-in windows. Turn on MCP in the desired window first.
 Export supports .wav, .mid (SMF 0), .midi (SMF 1), .tun (C to C), .scl, .kbm, .lada and .stems, .scala, .mpe or .midstems folders.
 WAV loudness options: --lufs -16 [--peak -1] [--limit-db 0]. Measurements use JSON.
 Pass --loop to render or export one loop without a tail (.wav and .stems).
@@ -32,26 +33,16 @@ Select a workspace with --workspace DIR or LADA_HOME. Override the language with
     }
     output(format_args!(
         "Lada {} · микро­тональный редактор
-edo [--workspace DIR] [gui | mcp [--wave] [--review-only] | score | tools [--wave] [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
+edo [--workspace DIR] [gui | mcp [--wave | --rift] [--review-only] | mcp --vst | score | tools [--wave | --rift | --vst] [--review-only] | levels [PROJECT.lada] | export FILE | render PROJECT.lada FILE.wav | examples DIR | guide]
 Без аргументов запускается окно приложения. mcp использует JSON-RPC по stdio.
-Режим mcp --wave открывает инструменты Lada Wave. Добавьте --review-only для предложений без прямых изменений партитуры.
+Для работы со звуком запустите mcp --wave или mcp --rift. Добавьте --review-only для предложений без прямых изменений партитуры.
+Для предложений звука в окнах VST3 запустите mcp --vst и включите MCP в нужном окне Wave или Rift.
 export поддерживает .wav, .mid (SMF 0), .midi (SMF 1), .tun (C–C), .scl, .kbm, .lada и новые папки .stems, .scala, .mpe или .midstems.
 Для настройки громкости WAV после пути добавьте --lufs -16 [--peak -1] [--limit-db 0]. Результат измерения выводится в JSON.
 Для одного оборота между границами петли без хвоста добавьте --loop к render или export (.wav и .stems).
 Для отдельной сессии задайте --workspace DIR или LADA_HOME.",
         env!("CARGO_PKG_VERSION")
     ))
-}
-fn home() -> Result<PathBuf> {
-    if let Some(dir) = std::env::var_os("LADA_HOME") {
-        return Ok(dir.into());
-    }
-    let root = PathBuf::from(std::env::var_os("HOME").ok_or("Задайте LADA_HOME или --workspace")?);
-    Ok(if cfg!(target_os = "macos") {
-        root.join("Library/Application Support/Lada")
-    } else {
-        root.join(".local/share/lada")
-    })
 }
 fn export_flags(args: &[String]) -> Result<(bool, Option<edo::master::Target>)> {
     let (mut lufs, mut peak, mut limit) = (None, None, None);
@@ -113,7 +104,15 @@ fn run() -> Result<()> {
             match &args[1..] {
                 [] => mcp::Mode::Direct,
                 [flag] if flag == "--review-only" => mcp::Mode::Review,
+                [flag] if flag == "--vst" => mcp::Mode::Vst,
                 [flag] if flag == "--wave" => mcp::Mode::Wave,
+                [flag] if flag == "--rift" => mcp::Mode::Rift,
+                [a, b]
+                    if (a == "--rift" && b == "--review-only")
+                        || (b == "--rift" && a == "--review-only") =>
+                {
+                    mcp::Mode::RiftReview
+                }
                 [a, b]
                     if (a == "--wave" && b == "--review-only")
                         || (a == "--review-only" && b == "--wave") =>
@@ -133,6 +132,7 @@ fn run() -> Result<()> {
         "-V" | "--version" => return output(format_args!("Lada {}", env!("CARGO_PKG_VERSION"))),
         "guide" if args.len() == 1 => return output(edo::guide::standalone()),
         "guide" => return Err("Для записи руководства укажите edo guide > Lada-guide.html".into()),
+        "mcp" if mode == mcp::Mode::Vst => return mcp::serve_vst(),
         "tools" => {
             return output(serde_json::to_string_pretty(&mode.tools()).map_err(|e| e.to_string())?);
         }
@@ -168,6 +168,7 @@ fn run() -> Result<()> {
             for demo in [
                 edo::demo::study(),
                 edo::demo::chamber(),
+                edo::demo::radio()?,
                 edo::showpiece::score()?,
             ] {
                 export::export(

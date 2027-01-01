@@ -79,6 +79,40 @@ pub(crate) fn snapshot(p: &Project, independent: bool) -> Result<Project> {
     }
     Ok(next)
 }
+/// Save the last audible settings in the undo entry when a Lada VST3
+/// leaves a track. A project can contain untrusted or unavailable plug-ins.
+/// Read only the live instrument we already negotiated for this exact slot.
+pub(crate) fn capture_departing(old: &mut Project, live: &Project, next: &Project) -> Result<()> {
+    for track in &mut old.tracks {
+        let Some(saved) = &mut track.external else {
+            continue;
+        };
+        if crate::device::Kind::hosted(&saved.id).is_none()
+            || next
+                .track(track.id)
+                .ok()
+                .and_then(|t| t.external.as_ref())
+                .is_some_and(|s| s.id == saved.id)
+        {
+            continue;
+        }
+        if let Some(slot) = live.track(track.id).ok().and_then(|t| t.external.as_ref())
+            && slot.id == saved.id
+            && slot.preset == saved.preset
+            && slot.data == saved.data
+            && slot
+                .live
+                .as_ref()
+                .is_some_and(|instance| instance.track_pitch())
+        {
+            let mut captured = slot.clone();
+            captured.capture()?;
+            saved.data = captured.data;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn attach(next: &mut Project, old: &Project) {
     for t in &mut next.tracks {
         if let Some(e) = &mut t.external

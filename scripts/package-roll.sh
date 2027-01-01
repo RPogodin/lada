@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
 export LADA_LANG=en
-mkdir -p target dist
+dest="${LADA_DIST_DIR:-$PWD/dist}"
+mkdir -p target "$dest"
 build=$(mktemp -d "$PWD/target/lada-roll-package.XXXXXX")
 out="$build/LadaRoll"
 mkdir -p "$out"
@@ -32,7 +33,7 @@ codesign --verify --strict "$out/Lada Roll.vst3"
 done > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
 ditto -c -k --norsrc --keepParent "$out" "$build/LadaRoll-macOS.zip"
 for item in LadaRoll LadaRoll-macOS.zip; do
-    if [ -e "dist/$item" ]; then mv "dist/$item" "$build/old-$item"; fi
-    mv "$build/$item" "dist/$item"
+    if [ -e "$dest/$item" ]; then mv "$dest/$item" "$build/old-$item"; fi
+    mv "$build/$item" "$dest/$item"
 done
-echo "Ready: $PWD/dist/LadaRoll-macOS.zip"
+echo "Ready: $dest/LadaRoll-macOS.zip"

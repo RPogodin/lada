@@ -161,6 +161,8 @@ pub struct Track {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wave: Option<crate::wave::Patch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rift: Option<crate::rift::Patch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external: Option<crate::rack::External>,
     #[serde(default, skip_serializing_if = "crate::effects::Strip::empty")]
     pub fx: crate::effects::Strip,
@@ -190,6 +192,7 @@ impl Track {
             name,
             instrument,
             wave: None,
+            rift: None,
             external: None,
             fx: Default::default(),
             patch_name: None,
@@ -211,8 +214,12 @@ impl Track {
     pub fn recordings_mut(&mut self) -> impl Iterator<Item = &mut Sample> {
         self.sample.iter_mut().chain(&mut self.zones)
     }
+    pub fn has_synth(&self) -> bool {
+        self.wave.is_some() || self.rift.is_some()
+    }
     pub fn clear_wav(&mut self) {
         self.wave = None;
+        self.rift = None;
         self.external = None;
         self.patch_name = None;
         self.sample = None;
@@ -221,6 +228,7 @@ impl Track {
     pub fn insert_wav(&mut self, sample: Sample, append: bool) -> Result<()> {
         self.patch_name = None;
         self.wave = None;
+        self.rift = None;
         self.external = None;
         if !append {
             self.clear_wav();
@@ -426,10 +434,18 @@ impl Project {
             if let Some(w) = &t.wave {
                 w.check()?
             }
+            if let Some(r) = &t.rift {
+                r.check()?
+            }
             if let Some(e) = &t.external {
                 e.check()?
             }
-            if t.wave.is_some() as u8 + t.external.is_some() as u8 + t.sample.is_some() as u8 > 1 {
+            if t.wave.is_some() as u8
+                + t.rift.is_some() as u8
+                + t.external.is_some() as u8
+                + t.sample.is_some() as u8
+                > 1
+            {
                 return Err("Выберите один источник звука для дорожки".into());
             }
             controls += t.automation.validate(self.length())?;

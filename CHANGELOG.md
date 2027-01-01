@@ -4,6 +4,33 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 
 ## [Unreleased]
 
+## [1.17.0] - 2027-01-02
+
+### Added
+
+- **[Lada Rift](docs/INSTRUMENTS.md#lada-rift)** turns a drawing into the life of a note. Choose one of 100 sounds, draw a path or play it in time. Move four controls for punch, bloom, motion and space. Pressure and brightness can move each held voice independently.
+- **For this part** suggests eight fitted sounds for selected notes or a recent MIDI phrase. **Before fit** restores the original preset. Use `for_track` in `rift_search` or `for_draft` in `vst_search` to get the same suggestions through MCP.
+- **My notes** in both VST3 editors lets you play a phrase once and hear different sounds on it. The preview keeps your timing, touch and bends in memory for this instance.
+- **Charge** brings out higher harmonics as you play faster. Choose **Burst** to compare it on one key with identical velocity. A pause resets the sound.
+- **Similar sounds** finds alternatives to a preset or your own drawing. Search by attack or sustain, borrow just that part and return to your original in one click. **Sound from WAV** takes the colour of a recording and saves a small synthesis profile with the patch.
+- **[Lada Rift and Lada Wave VST3](docs/INSTRUMENTS.md#install-the-vst3-instruments)** work as separate instruments in a Mac DAW. Both include English and Russian editors, keyboard tuning, per-channel pitch bend, note expression and automatable sound controls. Shift the keyboard by whole octaves or individual scale steps. The Start folder includes three FL Studio projects and two MIDI files. Transfer sounds with `.ladasynth` files.
+- **[Rift MCP](docs/MCP.md#rift-mcp)** lets an agent offer sounds for a specific track. The **[VST3 MCP](docs/MCP.md#vst3-mcp)** helper lets a musician share a single plug-in window and compare two proposals while the arrangement plays. Sharing is off by default.
+- **Radio Shadow** is an editable 24 EDO example with six Rift parts. The listening pack includes the project, a stereo mix, ten playable sounds, the same riff on each and two versions of Burst to compare Charge.
+- **Objects** adds four sounds based on keys, a cable, glass and a latch. Drop a WAV to try your own recording. Drop a `.ladasynth` file to bring in a sound and keep the track’s tuning and output level.
+
+### Changed
+
+- Press **⇧I** in Lada or Lada Roll to choose Rift, Wave, the built-in library or an installed instrument from one list. Double-click to open the editor. Click the sound name on the track to return.
+- Switch between the built-in and VST3 versions of the same instrument on a Lada track without exporting a preset. The built-in editor previews the plug-in’s current sound before replacing it.
+- Undoing a switch from either live Lada VST3 restores the sound you last heard, including changes made since the last track preset save.
+- When loaded as a VST3 on a Lada track, Rift and Wave take incoming pitch from that track. You can shift the preview keyboard without transposing the arrangement.
+- Both synth editors can play the same riff or chord progression in the active tuning. Rift can also adjust its four controls to fit the spacing and register of a part. Compare the result against the original before keeping it.
+
+### Compatibility
+
+- New projects that use Rift require Lada 1.17 or later. Existing Lada Wave tracks keep their sounds. The new VST3 instruments have their own plug-in IDs and can be installed alongside Lada Roll.
+- Mac bundles include Intel and Apple Silicon binaries. They are signed ad hoc and have no Apple notarization. See the [host test notes](docs/ROLL-QA.md#rift-and-wave-in-117) for the FL Studio 20 shutdown issue observed during testing.
+
 ## [1.16.0] - 2027-01-01
 
 ### Added
@@ -249,7 +276,8 @@ Changes for musicians, plug-in hosts and agent clients are grouped by release fo
 - The local MCP server includes review mode for auditioning edits before applying them.
 - [Downloadable examples](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-examples.zip) include 23 scores. The [listening edition](https://github.com/RPogodin/lada/releases/download/v1.2.0/Lada-listen.zip) compares 21 pieces with 12 EDO.
 
-[Unreleased]: https://github.com/RPogodin/lada/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/RPogodin/lada/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/RPogodin/lada/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/RPogodin/lada/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/RPogodin/lada/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/RPogodin/lada/compare/v1.13.0...v1.14.0

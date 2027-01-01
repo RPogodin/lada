@@ -96,7 +96,7 @@ struct Hosted {
     id<AUCocoaUIBase> factory = nil;
     double rate = 48000;
     UInt32 capacity = 4096, latency = 0;
-    bool initialized = false, interleaved = false;
+    bool initialized = false, interleaved = false, trackPitch = false, trackOffline = false;
     std::vector<float> audio;
     double sample = 0;
     std::atomic<double> beat{0}, tempo{120}, projectSample{0}, cycleStart{0}, cycleEnd{0};
@@ -152,6 +152,9 @@ struct Hosted {
         }
     }
     virtual bool service() { return false; }
+    // Available only on the matching Lada generators.
+    virtual NSString *trackProgram() const { return nil; }
+    virtual bool seedProgram(NSString *) { return false; }
     virtual NSString *notice() const { return @""; }
     virtual void reset() {
         if (initialized) {
@@ -332,7 +335,7 @@ struct Hosted {
         [panel makeKeyAndOrderFront:nil];
         return nil;
     }
-    virtual void midi(uint32_t frame, uint8_t status, uint8_t x, uint8_t y) {
+    virtual void midi(uint32_t frame, uint8_t status, uint8_t x, uint8_t y, uint8_t = 0) {
         if (initialized) {
             auto e = MusicDeviceMIDIEvent(unit, status, x, y, frame);
             if (e)

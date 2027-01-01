@@ -4,7 +4,7 @@ Lada runs on Intel and Apple Silicon Macs with macOS 13 or later. Unzip the app 
 
 ## Pick a sound
 
-Click a track and look below its name. **Wave** opens the built-in synth. **VST3 / AU** opens installed instruments. Select Omnisphere, click **Connect & open** and match its pitch bend range to the value in Lada. **FX** offers separate note, track and master controls. Press **6** to draw a free pitch line. Choose **Parameter +** for a volume swell or a pan move.
+Click **Instruments** on a track or press **⇧I**. Double-click **Lada Rift** to draw a sound, **Lada Wave** for a wavetable synth or **Sound library** for the classic bank. To try six Rift sounds together, open **Radio Shadow · Rift** in the project menu. To use an installed plug-in, select Omnisphere, click **Connect & open** and match its pitch bend range to the value in Lada. **FX** offers separate note, track and master controls. Press **6** to draw a free pitch line. Choose **Parameter +** for a volume swell or a pan move.
 
 ## First five minutes
 

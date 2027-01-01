@@ -44,7 +44,7 @@ pub(crate) struct Part {
 impl Part {
     pub fn new(p: &Project, t: &Track, clock: &Clock, channel: usize) -> Result<Self> {
         let ext = t.external.as_ref().unwrap();
-        let block = Block::new(ext.connected()?.clone());
+        let block = Block::new(ext.connected()?.clone(), ext.bend);
         let frame = |tick: u32| (clock.seconds_at(tick as f64) * RATE as f64).round() as u64;
         let mut hits = Vec::with_capacity(t.notes.len());
         for n in &t.notes {
@@ -224,7 +224,7 @@ impl Part {
             }
             let bpm = (tick(now + 1) - first) * 60. * RATE as f64 / PPQ as f64;
             self.block
-                .process(len, RATE as f64, bpm, first / PPQ as f64, now as f64);
+                .process(len, RATE as f64, bpm, first / PPQ as f64, now as f64, false);
             self.pos = 0;
             self.valid = len;
         }

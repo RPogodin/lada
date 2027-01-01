@@ -1,6 +1,6 @@
 // Public output exists only during an explicitly opened MPE session.
 // A separate CoreMIDI client lets input stay disconnected. This header is
-// included once by window.m and reused by the private loopback smoke test.
+// included once by midi_output.m and reused by the private loopback smoke test.
 #import <mach/mach_time.h>
 #import <stdatomic.h>
 

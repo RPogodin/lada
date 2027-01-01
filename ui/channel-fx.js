@@ -190,7 +190,7 @@ async function effectsPanel() {
         'Мастер обрабатывает сумму дорожек. Для проверки выберите «В миксе».',
       ),
     ][i];
-    if (window.LADA_VST && !t.wave && !t.external && window.ladaMenu && typeof vstUnit !== 'undefined') {
+    if (window.LADA_VST && !t.wave && !t.rift && !t.external && window.ladaMenu && typeof vstUnit !== 'undefined') {
       if (vstUnit?.id === 'midi') {
         $('#fxHint').textContent = lab(
           'MIDI does not carry audio effects. Use Wave or VST3 / AU on this track to hear them.',

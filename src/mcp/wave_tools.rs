@@ -6,14 +6,8 @@ use super::*;
 use crate::wave::{self, Patch};
 use serde_json::Map;
 
-const SHARED: [&str; 6] = [
-    "score",
-    "studio",
-    "collaboration",
-    "propose",
-    "preview",
-    "levels",
-];
+use super::synth_tools::{self, SHARED, project};
+use crate::device::Kind;
 pub(super) fn offers(name: &str, direct: bool) -> bool {
     SHARED.contains(&name)
         || matches!(
@@ -21,27 +15,6 @@ pub(super) fn offers(name: &str, direct: bool) -> bool {
             "wave_search" | "wave_patch" | "wave_parameters" | "wave_audition"
         )
         || direct && matches!(name, "wave_apply" | "wave_save")
-}
-
-pub(super) fn check(name: &str, a: &Value) -> Result<()> {
-    // Restrict both the advertised schemas and raw calls. In particular a
-    // proposal must use a draft from this process, never inline score edits.
-    if name == "preview" && a.get("edits").is_some() {
-        return Err("Wave preview takes a draft_id, not score edits.".into());
-    }
-    if name == "propose"
-        && let Some(takes) = a["takes"].as_array()
-    {
-        for take in takes {
-            if !take["draft_id"].is_string()
-                || take.get("edits").is_some()
-                || take.get("wav").is_some()
-            {
-                return Err("Each Wave take needs a draft_id, name and description only.".into());
-            }
-        }
-    }
-    Ok(())
 }
 
 pub(super) fn instructions(direct: bool) -> String {
@@ -70,7 +43,6 @@ pub(super) fn prompt(params: &Value, direct: bool) -> Option<Value> {
 }
 
 params!(Find{query:Option<String>,id:Option<u16>,saved:Option<bool>,offset:Option<usize>,limit:Option<usize>});
-params!(Save{revision:u64,track:u32,draft_id:String,name:String,tags:Option<String>});
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Change {
@@ -84,48 +56,8 @@ pub(super) struct Change {
     pub set: Option<Map<String, Value>>,
     pub name: Option<String>,
 }
-params!(Audition{
-    revision:u64,track:u32,draft_id:Option<String>,compare_to:Option<String>,steps:Option<Vec<i32>>,
-    chord:Option<bool>,velocity:Option<u8>,duration:Option<u32>
-});
-params!(Apply {
-    revision: u64,
-    draft_id: String
-});
-
 pub(super) fn tools(direct: bool) -> Vec<Value> {
-    let mut list = super::tools();
-    list.retain(|t| SHARED.contains(&t["name"].as_str().unwrap_or_default()));
-    for t in &mut list {
-        match t["name"].as_str() {
-            Some("preview") => {
-                let schema = &mut t["inputSchema"];
-                schema["properties"]
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("edits");
-                schema.as_object_mut().unwrap().remove("$defs");
-                t["description"] = json!(
-                    "Hear the existing phrase in context, by track or in the mix. draft_id optional, compare_to='score' or a draft ID for A/B. 12 s single or 6 s per side."
-                );
-            }
-            Some("propose") => {
-                let schema = &mut t["inputSchema"];
-                let mut variation = schema["$defs"]["Variation"].take();
-                variation["properties"]
-                    .as_object_mut()
-                    .unwrap()
-                    .retain(|k, _| matches!(k.as_str(), "name" | "description" | "draft_id"));
-                variation["properties"]["draft_id"] = json!({"type":"string"});
-                variation["required"] = json!(["name", "description", "draft_id"]);
-                schema["$defs"] = json!({"Variation":variation});
-                t["description"] = json!(
-                    "Read collaboration first. Submit 1–4 Wave draft IDs with names and descriptions for the musician to audition."
-                );
-            }
-            _ => {}
-        }
-    }
+    let mut list = synth_tools::shared_tools();
     let mut add = |name: &str, description: &str, input: Value, read: bool| {
         list.push(json!({"name":name,"description":description,"inputSchema":input,"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":false}}));
     };
@@ -173,37 +105,7 @@ pub(super) fn tools(direct: bool) -> Vec<Value> {
         patch,
         true,
     );
-    let mut audition = schema::<Audition>("wave_audition");
-    let props = &mut audition["properties"];
-    props["compare_to"]["description"] = json!(
-        "Optional Wave draft ID or 'score' for side A. Side B uses draft_id or the current Wave track. Max 6 seconds each."
-    );
-    props["steps"]["minItems"] = json!(1);
-    props["steps"]["maxItems"] = json!(8);
-    props["duration"]["minimum"] = json!(60);
-    props["duration"]["maximum"] = json!(3840);
-    props["velocity"]["minimum"] = json!(1);
-    props["velocity"]["maximum"] = json!(127);
-    add(
-        "wave_audition",
-        "Play 1–8 project steps as a sequence or chord without adding notes. Defaults to step 0, velocity 106 and 960 ticks per note. Up to 8 s plus release. Mono WAV, stereo levels, hz, b_hz and interval_cents. Compare grid_steps and grid_delta_cents against target_cents per key.",
-        audition,
-        true,
-    );
-    if direct {
-        add(
-            "wave_save",
-            "Save an approved draft track as a new named Wave sound in My Instruments. The score revision stays unchanged. Ask for explicit approval first.",
-            schema::<Save>("wave_save"),
-            false,
-        );
-        add(
-            "wave_apply",
-            "Commit a Wave draft exactly once at its original revision. Require explicit user approval.",
-            schema::<Apply>("wave_apply"),
-            false,
-        );
-    }
+    synth_tools::finish(&mut list, Kind::Wave, direct);
     list
 }
 
@@ -322,15 +224,7 @@ pub(super) fn presets(
     Ok(json!({"source":"wave","total":matches.len(),"instruments":&matches[off..end]}))
 }
 
-fn project(w: &Workspace, revision: u64, draft: Option<&str>) -> Result<Project> {
-    let d = w.read()?;
-    d.check(revision)?;
-    match draft {
-        Some(id) => Ok((*w.drafts.get(revision, id)?).clone()),
-        None => Ok(d.project),
-    }
-}
-fn describe(patch: &Patch) -> Value {
+pub(super) fn describe(patch: &Patch) -> Value {
     let mut settings = json!(patch);
     let fields = settings.as_object_mut().unwrap();
     fields.remove("table_a");
@@ -356,6 +250,32 @@ fn ratio_cents(s: &str) -> Option<f32> {
     (0.25..=4.)
         .contains(&ratio)
         .then(|| (1200. * ratio.log2()) as f32)
+}
+
+pub(super) fn adjust(base: &Patch, set: Option<Map<String, Value>>) -> Result<Patch> {
+    let mut values = json!(base);
+    if let Some(mut fields) = set {
+        if fields.is_empty() {
+            return Err("Specify at least one Wave parameter in set.".into());
+        }
+        if let Some(ratio) = fields.remove("ratio") {
+            if fields.contains_key("tune") {
+                return Err("Supply only one of set.ratio and set.tune.".into());
+            }
+            values["tune"] = json!(ratio.as_str().and_then(ratio_cents).ok_or(RATIO)?);
+        }
+        for (key, value) in fields {
+            if matches!(key.as_str(), "table_a" | "table_b")
+                || (key != "snap_b" && values.get(&key).is_none())
+            {
+                return Err(format!("Unknown or read-only Wave control: {key}"));
+            }
+            values[key] = value;
+        }
+    }
+    let patch: Patch = args(values)?;
+    patch.check()?;
+    Ok(patch)
 }
 
 pub(super) fn patch(w: &Workspace, c: Change) -> Result<Value> {
@@ -387,28 +307,7 @@ pub(super) fn patch(w: &Workspace, c: Change) -> Result<Value> {
             t.patch_name.clone().unwrap_or_else(|| "Lada Wave".into()),
         )
     };
-    let mut values = json!(base);
-    if let Some(mut fields) = c.set {
-        if fields.is_empty() {
-            return Err("Specify at least one Wave parameter in set.".into());
-        }
-        if let Some(ratio) = fields.remove("ratio") {
-            if fields.contains_key("tune") {
-                return Err("Supply only one of set.ratio and set.tune.".into());
-            }
-            values["tune"] = json!(ratio.as_str().and_then(ratio_cents).ok_or(RATIO)?);
-        }
-        for (key, value) in fields {
-            if matches!(key.as_str(), "table_a" | "table_b")
-                || (key != "snap_b" && values.get(&key).is_none())
-            {
-                return Err(format!("Unknown or read-only Wave control: {key}"));
-            }
-            values[key] = value;
-        }
-    }
-    let patch: Patch = args(values)?;
-    patch.check()?;
+    let patch = adjust(&base, c.set)?;
     let name = c.name.unwrap_or(name);
     info["name"] = json!(name);
     info["patch"] = describe(&patch);
@@ -425,177 +324,6 @@ pub(super) fn patch(w: &Workspace, c: Change) -> Result<Value> {
     Ok(info)
 }
 
-pub(super) fn save(w: &Workspace, a: Value) -> Result<Value> {
-    let s: Save = args(a)?;
-    let p = project(w, s.revision, Some(&s.draft_id))?;
-    let t = p.track(s.track)?;
-    let patch = t.wave.as_ref().ok_or("Select a Wave track in the draft.")?;
-    let name = s.name.trim();
-    let item = crate::presets::Preset::from_wave(name, patch.clone());
-    let id = crate::presets::store(
-        w,
-        s.revision,
-        item,
-        name,
-        s.tags.as_deref().unwrap_or_default(),
-        None,
-    )?;
-    Ok(json!({"saved_id":id,"name":name,"track":s.track,"revision":s.revision,"committed":false}))
-}
-
 pub(super) fn apply(w: &Workspace, a: Value) -> Result<Value> {
-    let change: Apply = args(a)?;
-    let d = w.update(change.revision, "MCP", "Lada Wave", false, |p| {
-        let target = w.drafts.get(change.revision, &change.draft_id)?;
-        // Recreate only Wave source changes. Even a mixed-mode caller cannot
-        // use this entry point to commit a score edit or a third-party host.
-        let mut next = p.clone();
-        for t in &target.tracks {
-            if p.track(t.id)? != t
-                && let Some(patch) = &t.wave
-            {
-                wave::Change {
-                    track: t.id,
-                    preset: None,
-                    name: t.patch_name.clone(),
-                    patch: Some(patch.clone()),
-                }
-                .apply(&mut next)?;
-            }
-        }
-        if &next != target.as_ref() {
-            return Err("This draft contains changes outside Lada Wave.".into());
-        }
-        Ok(next)
-    })?;
-    Ok(json!({"committed":true,"revision":d.revision}))
-}
-
-fn audition_score(
-    w: &Workspace,
-    play: &Audition,
-    draft: Option<&str>,
-) -> Result<(Project, Value, u32)> {
-    let mut p = project(w, play.revision, draft)?;
-    let patch = p
-        .track(play.track)?
-        .wave
-        .as_ref()
-        .ok_or("Choose a Wave sound before auditioning this track.")?;
-    let steps = play.steps.as_deref().unwrap_or(&[0]);
-    let velocity = play.velocity.unwrap_or(106);
-    let duration = play.duration.unwrap_or(PPQ);
-    let chord = play.chord.unwrap_or(false);
-    if !(1..=8).contains(&steps.len())
-        || steps.iter().any(|k| !(-5 * p.edo..=4 * p.edo).contains(k))
-        || !(1..=127).contains(&velocity)
-        || !(60..=4 * PPQ).contains(&duration)
-    {
-        return Err(
-            "Use 1–8 project steps in -5..+4 octaves, velocity 1..127 and duration 60..3840 ticks."
-                .into(),
-        );
-    }
-    let end = if chord {
-        duration
-    } else {
-        duration * steps.len() as u32
-    };
-    let hz: Vec<_> = steps.iter().map(|&s| p.step_hz(s, 0.)).collect();
-    let intervals: Vec<_> = steps
-        .iter()
-        .map(|&s| patch.interval_cents(p.grid(), s))
-        .collect();
-    let b_hz: Vec<_> = hz
-        .iter()
-        .zip(&intervals)
-        .map(|(f, cents)| f * (cents / 1200.).exp2())
-        .collect();
-    let (grid_steps, grid_delta): (Vec<_>, Vec<_>) = steps
-        .iter()
-        .map(|&s| {
-            let (count, cents) = patch.grid_interval(p.grid(), s);
-            (count, cents - f64::from(patch.tune))
-        })
-        .unzip();
-    let pitches = json!({
-        "name":p.track(play.track)?.patch_name, "bpm":p.bpm, "hz":hz,
-        "b_hz":b_hz, "interval_cents":intervals, "snap_b":patch.snap_b,
-        "target_cents":patch.tune, "grid_steps":grid_steps, "grid_delta_cents":grid_delta
-    });
-    p.tempo.clear();
-    p.bars = 32;
-    p.loop_on = false;
-    p.loop_start = 0;
-    p.loop_end = p.length();
-    p.markers.clear();
-    if play.compare_to.is_some() && p.seconds_between(0, end) > 6.00001 {
-        return Err("Shorten the comparison to at most six seconds per side.".into());
-    }
-    if p.seconds_between(0, end) > 8.00001 {
-        return Err("Shorten the audition to at most eight seconds.".into());
-    }
-    p.tracks.retain(|t| t.id == play.track);
-    let t = p.track_mut(play.track)?;
-    t.automation = Default::default();
-    t.notes = steps
-        .iter()
-        .enumerate()
-        .map(|(i, &step)| Note {
-            id: i as u32 + 1,
-            step,
-            start: if chord { 0 } else { i as u32 * duration },
-            duration,
-            velocity,
-            fine: 0.,
-            bend: vec![],
-            modulation: Default::default(),
-        })
-        .collect();
-    p.next_note = steps.len() as u32 + 1;
-    p.sort();
-    p.validate()?;
-    Ok((p, pitches, end))
-}
-
-pub(super) fn audition(
-    w: &Workspace,
-    a: Value,
-    progress: &mut dyn FnMut(f32) -> Result<()>,
-) -> Result<Value> {
-    let play: Audition = args(a)?;
-    let (p, right, end) = audition_score(w, &play, play.draft_id.as_deref())?;
-    let mut info = json!({
-        "revision":play.revision, "track":play.track, "draft_id":play.draft_id,
-        "steps":play.steps.as_deref().unwrap_or(&[0]), "chord":play.chord.unwrap_or(false),
-        "velocity":play.velocity.unwrap_or(106), "duration":play.duration.unwrap_or(PPQ),
-        "committed":false
-    });
-    let region = Region {
-        from: 0,
-        to: Some(end),
-        track: Some(play.track),
-        looping: false,
-    };
-    if let Some(id) = play.compare_to.as_deref() {
-        let (reference, left, _) = audition_score(w, &play, (id != "score").then_some(id))?;
-        info["compare_to"] = json!(id);
-        info["comparison"] = json!({"a":left, "b":right});
-        return super::comparison::pair(w, [&reference, &p], play.revision, region, info, progress);
-    }
-    info.as_object_mut()
-        .unwrap()
-        .extend(right.as_object().unwrap().clone());
-    let mut render = Render::new(&p, region, &mut Cache::default(), &|s| w.audio(s))?;
-    let mut audio = vec![];
-    let mut meter = crate::meter::Meter::default();
-    render.write_measured(&mut audio, true, progress, Some(&mut meter))?;
-    w.read()?.check(play.revision)?;
-    info["levels"] = json!(meter.finish(0));
-    let mut r = result(info);
-    r["content"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"type":"audio","mimeType":"audio/wav","data":STANDARD.encode(audio)}));
-    Ok(r)
+    synth_tools::apply(w, a, Kind::Wave)
 }

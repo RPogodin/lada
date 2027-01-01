@@ -67,7 +67,7 @@ pub(super) fn check(plan: &Plan) -> Option<Warning> {
         .take_while(|h| h.begin < to)
         .filter(|h| h.end > from)
     {
-        if p.tracks[h.track].wave.is_some() || p.tracks[h.track].external.is_some() {
+        if p.tracks[h.track].has_synth() || p.tracks[h.track].external.is_some() {
             continue;
         }
         let at = h.begin.max(from);

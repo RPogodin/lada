@@ -1,8 +1,8 @@
 # Lada by Mar Zinger
 
-Lada is a **microtonal piano roll for macOS**. Write melodies in 2–600 equal divisions of the octave (EDO) or five unequal tunings. Play a built-in synthesizer or [load a VST3 or Audio Unit instrument on each track](docs/EDITOR.md#track-instruments). Use the standalone editor or run **Lada Roll** as a VST3 generator in FL Studio.
+Lada is a **microtonal piano roll for macOS**. Write melodies in 2–600 equal divisions of the octave (EDO) or five unequal tunings. Play **Lada Rift** or **Lada Wave**, or [load a VST3 or Audio Unit instrument on each track](docs/EDITOR.md#track-instruments). Use the standalone editor or run **Lada Roll** as a VST3 generator in FL Studio.
 
-[Download Lada for Mac](https://github.com/RPogodin/lada/releases/latest/download/Lada-macOS.zip) · [Download Lada Roll VST3](https://github.com/RPogodin/lada/releases/latest/download/LadaRoll-macOS.zip) · [Listen to the examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip)
+[Download Lada for Mac](https://github.com/RPogodin/lada/releases/latest/download/Lada-macOS.zip) · [Rift and Wave VST3](https://github.com/RPogodin/lada/releases/latest/download/Lada-Instruments-macOS.zip) · [Lada Roll VST3](https://github.com/RPogodin/lada/releases/latest/download/LadaRoll-macOS.zip) · [Listen to the examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip)
 
 ![Lada’s 19 EDO piano roll showing a four-track melody, note names and individual velocities](docs/figures/editor.png)
 
@@ -16,17 +16,27 @@ Click **Apply**, then **Five notes** at the bottom of the window. Play a short r
 
 The [offline listening edition](https://github.com/RPogodin/lada/releases/latest/download/Lada-listen.zip) works in a browser with AAC support. Unzip it, open `Lada-listen.html` and try **From bar 24**. Each of the 21 pieces includes an editable score and a synchronized 12 EDO comparison.
 
+## Draw a sound in Lada Rift
+
+Listen to [Radio Shadow and ten playable sounds](https://github.com/RPogodin/lada/releases/latest/download/Lada-Rift.zip) or open **Radio Shadow · Rift** from the project menu. Its six parts share a 24 EDO keyboard. Solo the first track for an airy melody, then bring in the bass and the short metallic answer. A long note lets you hear the material change as the light moves across the drawing.
+
+![Lada Rift VST3 with the path from a metal strike to a choir, sound browser and playable keyboard](docs/figures/rift-vst3.png)
+
+On your own track press **⇧I** and double-click **Lada Rift**. Start with **Event Horizon**. Press **Play pad**, sweep from low and dark to high and bright, then release. Compare with **Hear path** before you keep it. For a different attack, choose **Attack** above the 100 presets and drop in a short WAV of your own.
+
+**Rift and Wave also run as separate VST3 instruments.** Add either to a MIDI track in your DAW. Both include English and Russian editors, tuning controls, MIDI expression, automation and an optional local MCP connection. Play a few notes, then choose **My notes** to try another sound on the same phrase. [Install the VST3 instruments](docs/INSTRUMENTS.md#install-the-vst3-instruments).
+
 ## Find a sound in Lada Wave
 
-Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/latest/download/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and click **Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Turn on **Hold**, press **Z**, **M** and **W** in the demo and use **↑ / ↓** to compare presets on the same chord. **Scale** keeps the keys inside the project scale. You can also listen to a selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 208 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
+Download [Warm Current for Wave](https://github.com/RPogodin/lada/releases/latest/download/Lada-Wave.zip) for the editable 19 EDO score and a 24-bit WAV recording. Choose a track and open **Instruments → Lada Wave**. Try **Carbon 808** on the bass, then **Glacial** on a sustained chord. Turn on **Latch**, press **Z**, **M** and **W** in the demo and use **↑ / ↓** to compare presets on the same chord. **Scale** keeps the keys inside the project scale. You can also listen to a selection in the mix. **Original** switches back to the saved sound for comparison. [Explore 208 presets, import a wavetable and draw an LFO](docs/EDITOR.md#lada-wave).
 
 To hear what the tuning does inside one note, pick **Twin Pines** and open [**Interval**](docs/EDITOR.md#tune-oscillator-b). Hold **Z** and alternate between **Fixed** and **19 EDO**. The second oscillator moves from a pure 3:2 fifth to the nearest fifth on the project grid. Try **7:4** for a wider interval. Pin the interval to hear it on different factory sounds, or press **2** to copy the current sound and switch between two versions with **1** and **2**.
 
-Drag across a wave to morph it, or drag the A, D, S and R handles to shape a note. **Shift** gives finer control. Try a new preset, then press **⌘Z** to recover your edits. Use **Save sound** to keep a copy in **My sounds**, or export the patch as a portable `.lada` file for Lada Roll. A [dedicated Wave MCP profile](docs/MCP.md#wave-mcp) lets an agent audition and propose patches. Click **Wave** beside a single-sound proposal to play it before accepting, even on a track with no notes.
+Drag across a wave to morph it, or drag the A, D, S and R handles to shape a note. **Shift** gives finer control. Try a new preset, then press **⌘Z** to recover your edits. Use **Save sound** to keep a copy in **My sounds**, or export a portable `.ladasynth` for the VST3 or a `.lada` file for Lada Roll. A [dedicated Wave MCP profile](docs/MCP.md#wave-mcp) lets an agent audition and propose patches. Click **Wave** beside a single-sound proposal to play it before accepting, even on a track with no notes.
 
 ![Twin Pines with a 3:2 target, the 19 EDO fifth and the playable Wave keyboard](docs/figures/wave.png)
 
-To play **Omnisphere**, select a track and click **VST3 / AU → Omnisphere → Connect & open**. Choose a patch in its window and match the pitch bend ranges. Start at ±2 semitones on both sides. [See the instrument panel](docs/figures/track-instrument.png) or [set up independent bends](docs/FL-STUDIO.md#connect-omnisphere). Use a compatible instrument installed on your Mac.
+To play **Omnisphere**, select a track and click **Instruments → Omnisphere → Connect & open**. Choose a patch in its window and match the pitch bend ranges. Start at ±2 semitones on both sides. [See the instrument panel](docs/figures/track-instrument.png) or [set up independent bends](docs/FL-STUDIO.md#connect-omnisphere). Use a compatible instrument installed on your Mac.
 
 Select a note and open **FX** to change its EQ and dynamics. The **Track** and **Master** tabs work on larger parts of the mix. [Learn how the three processors work](docs/EDITOR.md#effects).
 
@@ -42,12 +52,13 @@ Press **6** and draw between the rows. Choose **Parameter + → Volume** to tilt
 | --- | --- |
 | Try a five-note scale or compare pitch changes in your own melody (1.3+) | [Five notes](docs/EDITOR.md#start-with-five-notes) · [Phrase variations](docs/EDITOR.md#compare-a-phrase-in-context) · [Research](docs/RESEARCH.md) |
 | Write, record and export a melody | [Standalone editor guide](docs/EDITOR.md) |
+| Play Rift or Wave directly in a DAW | [VST3 instruments](docs/INSTRUMENTS.md) · [Sound design via MCP](docs/INSTRUMENTS.md#invite-an-agent-into-a-vst3) |
 | Use Omnisphere or another AU or VST3 in FL Studio | [Lada Roll setup and routing](docs/FL-STUDIO.md) |
 | Explore 19, 24 or 31 EDO, just intonation, Slendro or Pelog | [Tuning tables and sources](docs/tunings.md) |
-| Start with a complete score | [23 editable examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-examples.zip) |
+| Start with a complete score | [Editable examples](https://github.com/RPogodin/lada/releases/latest/download/Lada-examples.zip) |
 | Let a music agent propose variations | [MCP setup for musicians](docs/AGENT.md) · [Protocol examples](docs/MCP.md) |
 
-**Requirements** — macOS 13 or later on Intel or Apple Silicon. Both downloads are Universal, locally signed ad hoc and **not notarized by Apple**. macOS may block them. [Release notes and checksums](https://github.com/RPogodin/lada/releases/latest) and [source build instructions](docs/BUILD.md) are available. There is no Windows plug-in in this release.
+**Requirements** — macOS 13 or later on Intel or Apple Silicon. The app and plug-ins are Universal, locally signed ad hoc and **not notarized by Apple**. macOS may block them. [Release notes and checksums](https://github.com/RPogodin/lada/releases/latest) and [source build instructions](docs/BUILD.md) are available. There is no Windows plug-in in this release.
 
 For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN / RU** at the bottom right for English or Russian. **⌘F** opens the illustrated manual and **⌘K** finds a command or note. The editor runs offline and needs no account.
 
@@ -68,9 +79,11 @@ For the standalone editor, unzip and move `Lada.app` to Applications. Use **EN /
 
 ![Lada Roll VST3 playing adjacent 24 EDO steps with the instrument and pitch bend controls above the grid](docs/figures/roll.png)
 
-Install `Lada Roll.vst3` and open the included `Lada 24 EDO.flp`. Use **VST3 / AU** to choose a synth for one track. The dropdown above the grid sets a shared destination for unassigned tracks. For overlapping notes with different bends, configure independent channels in both Lada and the synth. Direct hosting is the tested route on Mac. See [host compatibility and pitch measurements](docs/ROLL-QA.md).
+Install `Lada Roll.vst3` and open the included `Lada 24 EDO.flp`. Use **Instruments** to choose a synth for one track. The dropdown above the grid sets a shared destination for unassigned tracks. For overlapping notes with different bends, configure independent channels in both Lada and the synth. Direct hosting is the tested route on Mac. For direct MIDI into the Rift or Wave VST3, [choose the tuning inside the instrument](docs/INSTRUMENTS.md#choose-a-tuning). See [host compatibility and pitch measurements](docs/ROLL-QA.md).
 
 ## Compose with an agent
+
+Use [Rift MCP](docs/MCP.md#rift-mcp) to design a sound around your part. In a DAW, the [VST3 helper](docs/MCP.md#vst3-mcp) can compare two drafts on the same tuned riff and offer both in the instrument window.
 
 The standalone app includes a local [Model Context Protocol server](docs/MCP.md). In review mode, an agent can inspect a selection, prepare a draft and offer up to four takes. Compare them on the piano roll and keep the bars you like. You can also exchange WAV files with a client that has access to ChatGPT Sound. [Audio exchange and local streaming](docs/AGENT.md#exchange-audio-with-sound) are documented separately.
 

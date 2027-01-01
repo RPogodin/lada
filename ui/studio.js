@@ -2,35 +2,52 @@
 const lab = (english, russian) => (uiEnglish ? english : russian);
 let studioData;
 function studioControls(t) {
-  $('#waveOpen').title = lab('Lada Wave synthesizer and presets', 'Синтезатор Lada Wave и пресеты');
+  $('#rackOpen span').textContent = lab('Instruments', 'Инструменты');
+  $('#choose').title = t.wave || t.rift || t.external
+    ? lab('Open instrument editor', 'Открыть редактор инструмента')
+    : lab('Sound library', 'Банк звуков');
   $('#rackOpen').title = lab(
-    'Choose an installed instrument for this track',
-    'Подключить установленный инструмент к дорожке',
+    'Lada Rift, Lada Wave, VST3 and Audio Units · ⇧I',
+    'Lada Rift, Lada Wave, VST3 и Audio Units · ⇧I',
   );
   $('#fxOpen').title = lab(
     'EQ and dynamics for notes, track or master',
     'Эквалайзер и динамика для нот, дорожки или мастера',
   );
-  on('#waveOpen', !!t.wave);
-  on('#rackOpen', !!t.external);
+  on('#rackOpen', !!(t.rift || t.wave || t.external));
   $('#rackOpen').classList.toggle('offline', !!t.external && !t.external.connected);
   on('#fxOpen', !!(p.fx || t.fx || t.notes.some((n) => n.modulation?.fx)));
 }
-async function studioContext() {
+async function studioContext(loadWave = true) {
   if (armed) finishRecord();
   await queue;
   if (playing) await transport('pause');
-  if (!studioData) studioData = await rpc('waveList');
+  if (loadWave && !studioData) studioData = await rpc('waveList');
   return { t: current(), notes: selNotes(), rev: revision, data: studioData };
+}
+// An open VST3 may have changed since the last project save. Read its
+// current sound into a draft without replacing the live instrument.
+async function synthContext(kind) {
+  const ctx = await studioContext(kind === 'wave');
+  if (ctx.t.external?.track_pitch) {
+    const sound = await rpc('rackSound', {kind, track: ctx.t.id, revision: ctx.rev});
+    if (sound) ctx.t = {...ctx.t, patch_name: sound.name, [kind]: sound.patch};
+  }
+  return ctx;
 }
 const studioCopy = (item) => JSON.parse(JSON.stringify(item));
 const studioStale = () => fail(uiText('Партитура обновлена. Откройте настройки заново'));
+function exampleChoices() {
+  return opt('riff', lab('Riff', 'Рифф')) + opt('chords', lab('Chords', 'Аккорды')) + opt('burst', lab('Burst', 'Серия'));
+}
 function studioFooter(ctx, extra = '') {
+  if (ctx.device) return deviceFooter(ctx, extra);
   const hasNotes = ctx.t.notes.length,
     any = p.tracks.some((t) => t.notes.length);
   return `<footer class="studioFoot">
     <select id="labMode" aria-label="${lab('Audition', 'Прослушивание')}">
       ${opt('note', lab('One note', 'Одна нота'))}
+      ${extra ? exampleChoices() : ''}
       ${hasNotes ? opt('track', ctx.notes.length ? lab('Selection', 'Выделение') : lab('Phrase', 'Партия'), !!ctx.notes.length) : ''}
       ${any ? opt('mix', lab('In the mix', 'В миксе')) : ''}
     </select>
@@ -41,7 +58,9 @@ function studioFooter(ctx, extra = '') {
     <button id="labApply" class="primary">${uiText('Применить')}</button>
   </footer>`;
 }
-function studioSession({ t, notes, rev }, getEdits, label, step, beforePlay) {
+function studioSession(ctx, getEdits, label, step, beforePlay) {
+  if (ctx.device) return deviceSession(ctx, step, beforePlay);
+  const { t, notes, rev } = ctx;
   const owner = $('#labApply'),
     mode = $('#labMode'),
     auto = $('#labAuto');
@@ -64,6 +83,7 @@ function studioSession({ t, notes, rev }, getEdits, label, step, beforePlay) {
     session++;
     clearTimeout(timer);
     clearTimeout(pending);
+    ctx.onPhrase?.([]);
     if (last) rpc('off', { token: 9816 }).catch(() => {});
     mark(null);
   }
@@ -90,6 +110,7 @@ function studioSession({ t, notes, rev }, getEdits, label, step, beforePlay) {
           ? p.loop_end
           : from + 4 * p.beats_per_bar * ppq;
     mark(key);
+    ctx.onPhrase?.([]);
     $('#dialogError').hidden = true;
     try {
       const result = await rpc('hearSound', {
@@ -102,7 +123,10 @@ function studioSession({ t, notes, rev }, getEdits, label, step, beforePlay) {
         to: Number.isFinite(to) ? to : ppq,
         edits: original ? [] : getEdits(),
       });
-      if (id === session && active()) timer = setTimeout(() => mark(null), result.seconds * 1000);
+      if (id === session && active()) {
+        if (!original) ctx.onPhrase?.(result.riftNotes ?? [[0, result.seconds * 1000, 106]]);
+        timer = setTimeout(() => mark(null), result.seconds * 1000);
+      }
     } catch (e) {
       if (id === session && active()) {
         mark(null);
@@ -172,6 +196,7 @@ function studioSliders(parent, defs, values, defaults, update) {
       refresh[k]();
       update(k, done);
     }
+    x.refreshValue = refresh[k];
     x.oninput = () => change(log ? (min + offset) * Math.exp((factor * +x.value) / 1000) - offset : +x.value);
     x.onchange = () => update(k, true);
     x.ondblclick = () => {

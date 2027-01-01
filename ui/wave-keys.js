@@ -1,22 +1,29 @@
 // Listen to the current draft. Transport, recording and DAW MIDI stay separate.
 let waveMidi = null;
+function synthMidiKey(step) {
+  return clamp(69 + step - (p.transpose ?? 0), 0, 127);
+}
 function waveKeyControls() {
   const scale = p.scale.length && p.scale.length < p.edo;
   return `${scale ? `<button type="button" class="action" id="waveScale" aria-pressed="false" title="${lab('Play only the project scale · S', 'Играть по ступеням лада · S')}">${lab('Scale', 'По ладу')}</button>` : ''}
-    <button type="button" class="action" id="waveHold" aria-pressed="false" title="${lab('Latch a chord · H. Press the same key to release it.', 'Удерживать аккорд · H. Повторное нажатие отпустит ноту.')}">${lab('Hold', 'Удержание')}<span></span></button>`;
+    <button type="button" class="action" id="waveHold" aria-pressed="false" title="${lab('Latch a chord · H. Press the same key to release it.', 'Удерживать аккорд · H. Повторное нажатие отпустит ноту.')}">${lab('Latch', 'Фиксация')}<span></span></button>`;
 }
-function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
-  const panel = $('#waveDesk'),
+function waveKeys({ t, notes, rev, rift = false, device = false, onStrike, onLift }, session, initial, draft, onPitch) {
+  const panel = $(rift ? '#riftDesk' : '#waveDesk'),
     piano = $('#waveKeys'),
     hold = $('#waveHold'),
     scale = $('#waveScale'),
     auto = $('#labAuto'),
     heldKeys = new Map(),
     pedals = new Set(),
-    labels = 'ZXCVBNM,./QWERTYUIOP',
-    low = -5 * p.edo,
-    high = 4 * p.edo,
+    labels = 'ZXCVBNM,./QWERTYUIOP';
+  let low, high, all;
+  function setRange(){
+    low = device ? Math.max(-69 + p.transpose, -5 * p.edo) : -5 * p.edo;
+    high = device ? Math.min(58 + p.transpose, 4 * p.edo) : 4 * p.edo;
     all = Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  }
+  setRange();
   let limited = false,
     rows = all;
   let manual = null,
@@ -75,7 +82,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
     inFlight = true;
     lastSent = performance.now();
     try {
-      await rpc('waveSweep', { revision: rev, values });
+      await rpc('waveSweep', rift ? { revision: rev, rift: patch } : { revision: rev, values });
     } catch (e) {
       if (active()) fail(e);
     } finally {
@@ -84,7 +91,8 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
     }
   }
   function sweep(key) {
-    if (!continuous.includes(key) || !auto.checked || !heldKeys.size || revision !== rev) return false;
+    if(device)return !!heldKeys.size;
+    if ((!rift && !continuous.includes(key)) || !auto.checked || !heldKeys.size || revision !== rev) return false;
     dirty = true;
     flush();
     // Latch retriggers on release so a short pluck can be compared again.
@@ -138,7 +146,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
             const code = labels[i],
               root = mod(k - p.tonic, p.edo) === 0;
             const title =
-              code + ' · ' + lab('Step ', 'Шаг ') + signed(k) + ' · ' + fmt(toHz(k), 2) + lab(' Hz', ' Гц');
+              code + (device ? ' · MIDI ' + synthMidiKey(k) : '') + ' · ' + lab('Step ', 'Шаг ') + signed(k) + ' · ' + fmt(toHz(k), 2) + lab(' Hz', ' Гц');
             return `<button type="button" data-tone="${k}" title="${title}" class="${root ? 'root' : p.scale.length && !limited && inScale(k) ? 'inKey' : ''}" aria-label="${title}"><kbd>${code}</kbd><span>${p.edo === 12 && !tune.preset ? pitch(k).name : mod(k, p.edo)}</span></button>`;
           })
           .join('');
@@ -149,6 +157,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
   function clear(v) {
     clearTimeout(v.timeout);
     heldKeys.delete(v.source);
+    if (!device) onLift?.(v.slot);
     if (!heldKeys.size) cancelSweep();
   }
   function up(v) {
@@ -179,9 +188,9 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
     clearTimeout(v.timeout);
     // Match the audio engine's upper bound even if the browser misses keyup.
     v.timeout = setTimeout(() => {
-      clear(v);
-      paint();
+      up(v);
     }, 30000);
+    if (!device) onStrike?.(v.velocity, v.slot);
     rpc('waveKey', {
       slot: v.slot,
       track: t.id,
@@ -192,7 +201,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
       fine: v.fine,
       wheel: v.wheel,
       touch: v.touch,
-      patch: draft(),
+      [rift ? 'rift' : 'patch']: draft(),
     }).catch((e) => {
       if (heldKeys.get(v.source) === v) up(v);
       if (active()) fail(e);
@@ -310,7 +319,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
       };
   const keydown = (e) => {
     if (!active() || e.isComposing || e.metaKey || e.altKey || e.ctrlKey || e.defaultPrevented) return;
-    if ($('#waveSaveAs').open || e.target.closest('textarea,select,input:not([type=checkbox],[type=range])'))
+    if ($('#waveSaveAs')?.open || e.target.closest('textarea,select,input:not([type=checkbox],[type=range])'))
       return;
     const index = pianoCodes.indexOf(e.code);
     if (
@@ -352,7 +361,7 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
     });
   }
   function midi(channel, type, key, velocity) {
-    if (!active() || ($('#waveSaveAs').open && type === 9 && velocity)) return;
+    if (!active() || ($('#waveSaveAs')?.open && type === 9 && velocity)) return;
     if (!gestureTimer && (type === 14 || type === 13 || (type === 11 && [74, 121].includes(key)))) {
       gestureTimer = setTimeout(glides, 5);
     }
@@ -399,8 +408,17 @@ function waveKeys({ t, notes, rev }, session, initial, draft, onPitch) {
   return {
     sweep,
     show,
+    resetKeys:(step=null)=>{
+      quiet();
+      setRange();
+      rows=all;
+      manual=step === null ? null : clamp(step,low,high);
+      first=undefined;
+      show();
+    },
     quiet,
     step: () => manual,
+    previewStep:selected,
     audition: (delay = 85) => {
       cancelSweep();
       clearTimeout(timer);

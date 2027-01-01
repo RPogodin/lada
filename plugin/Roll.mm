@@ -300,10 +300,10 @@ class Roll final : public SingleComponentEffect {
         IEventList *list;
         double ppq, inc;
     };
-    static void send(void *ctx, uint32_t offset, uint8_t status, uint8_t x, uint8_t y) {
+    static void send(void *ctx, uint32_t offset, uint8_t status, uint8_t x, uint8_t y, uint8_t bend) {
         auto &o = *static_cast<Events *>(ctx);
         if (o.r->synth)
-            o.r->synth->midi(offset, status, x, y);
+            o.r->synth->midi(offset, status, x, y, bend);
         if (!o.r->sendMidi)
             return;
         if (!o.list) {
@@ -408,7 +408,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
         ppq = double(c->projectTimeSamples) * bpm / (60. * rate);
     const double inc = bpm / (60. * rate);
     const bool muted = bypass.load();
-    LRClock clock{rate, bpm, ppq, running, reset.exchange(false), tone, muted};
+    LRClock clock{rate, bpm, ppq, running, reset.exchange(false), tone, muted, data.processMode == kOffline};
     Events target{this, data.outputEvents, ppq, inc};
     if (flushMidi && data.outputEvents) {
         flushMidi = false;
@@ -426,6 +426,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
         synth->tempo = bpm;
         synth->projectSample = c ? double(c->projectTimeSamples) : 0.;
         synth->playing = running;
+        synth->trackOffline = clock.offline;
         synth->changed = running != lastPlaying || clock.reset;
         synth->cycling = (flags & ProcessContext::kCycleActive) != 0;
         if (flags & ProcessContext::kCycleValid) {
@@ -657,7 +658,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     NSString *ext = m[@"args"][@"format"] ?: @"lada";
     if ([ext isEqual:@"mid1"])
         ext = @"mid";
-    if (![@[ @"wav", @"mid", @"tun", @"scl", @"kbm", @"scala", @"lada", @"stems", @"midstems", @"mpe" ]
+    if (![@[ @"wav", @"mid", @"tun", @"scl", @"kbm", @"scala", @"lada", @"ladasynth", @"stems", @"midstems", @"mpe" ]
             containsObject:ext])
         return;
     BOOL folder = save && [@[ @"mpe", @"midstems", @"stems", @"scala" ] containsObject:ext];
@@ -665,6 +666,12 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     UTType *type = folder ? nil : [UTType typeWithFilenameExtension:ext];
     if (type)
         panel.allowedContentTypes = @[ type ];
+    if ([method isEqual:@"partFile"] && ([m[@"args"][@"wave"] boolValue] ||
+        [m[@"args"][@"rift"] boolValue] || [m[@"args"][@"sound"] boolValue])) {
+        UTType *sound = [UTType typeWithFilenameExtension:@"ladasynth"];
+        if (type && sound)
+            panel.allowedContentTypes = @[ type, sound ];
+    }
     panel.canCreateDirectories = YES;
     if (folder) {
         NSOpenPanel *dir = (NSOpenPanel *)panel;
@@ -714,7 +721,7 @@ tresult PLUGIN_API Roll::process(ProcessData &data) {
     }
     if ([@[
             @"open", @"save", @"sample", @"midiImport", @"readPhrase", @"scaleFile", @"partFile",
-            @"registerFile", @"waveFile"
+            @"registerFile", @"waveFile", @"riftFile"
         ] containsObject:m[@"method"]])
         [self fileDialog:m];
     else

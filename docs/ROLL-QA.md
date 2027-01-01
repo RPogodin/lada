@@ -2,6 +2,18 @@
 
 The test system was an Intel Mac running macOS 26.2. The Universal bundle also contains an arm64 slice. These measurements describe the specific host, plug-ins and sounds tested. Patch modulation and the receiver’s bend implementation can change the results.
 
+## Rift and Wave in 1.17
+
+Lada Rift and Lada Wave are separate VST3 generators. In the native host, each played incoming notes in both 32-bit and 64-bit host buffers. The synthesizers calculate their audio internally at 32-bit floating-point precision. Tests covered note offsets, per-channel pitch bend, pressure, sustain, automation, unequal tuning, state recall and a preview key released by closing the editor. Both plug-ins passed 47 checks each with the Steinberg validator.
+
+We also loaded each generator as a VST3 on a track inside Lada Roll. The test edited the child instrument, applied processing, reloaded a saved session in a new instance and compared both channels of its rendered output. All 97,000 stereo frames in each comparison matched. The preview keyboard stayed an octave lower after recall and the track kept its pitch. The host also queued a preview just before an offline bounce. The bounce matched a fresh playback without the preview, for the built-in and the nested VST3 versions of both instruments. The test transferred the sound between editions, cancelled a transfer, then used undo and redo after an unsaved change in the VST3. Both restores kept the most recent sound. The test used a temporary plug-in folder. See [building and testing the instruments](../plugin/BUILD.md).
+
+**Starter projects.** An independent reader checked the two parts of the FL Studio duet against the two single-instrument projects and their MIDI files. The native host restored the embedded sound states, then played each part through its VST3 with 257-frame and 1,024-frame blocks. The two renders matched sample for sample. The included WAV is the sum of those parts with a short fade at the end. A separate attempt to export the duet in FL Studio stopped at a startup window before the project loaded.
+
+**FL Studio 20.0.5.91 on Intel** found the test bundles in the system VST3 folder. The same setup did not find them under an isolated user home. Four consecutive MIDI keys starting at A4 produced four consecutive steps of 24 EDO in the exported 44.1 kHz WAV. These were calibration sounds. Measurements on the stable part of each note were within 0.001 cent for Rift and 0.14 cent for Wave.
+
+**Shutdown issue.** FL Studio crashed on exit after writing the first Rift and Wave exports. Two subsequent diagnostic runs with Rift finished normally, one with editor support and one without. Both produced the same audio. The crash logs show window teardown in FL Studio and AppKit. The cause remains unresolved. Save a copy of your project before trying this older host. These checks do not cover newer FL Studio versions or playback on Apple Silicon.
+
 ## Dedicated instruments in 1.11
 
 With the shared destination set to MIDI, the native test host assigned one instrument to a 24 EDO track. The four runs used **Lada Wave**, **Apple DLS**, **Omnisphere VST3** and **Omnisphere Audio Unit**. Each run checked note, track and master inserts, a pan curve, a non-silent stereo render and state recall in a second instance. The dedicated parts sent no duplicate note stream to the shared destination.

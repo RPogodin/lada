@@ -72,8 +72,14 @@ NSDictionary *requestOnUI(void **ptr, NSDictionary *a) {
         }
         if (auto error = inst.open(identifier, preset, rate, 512))
             return failure(error);
+        // A seed may only go into a new instance, before any MIDI, UI or
+        // audio processing. Never overwrite the state of a reopened project.
+        if (!preset && [a[@"seed"] isKindOfClass:NSString.class] && inst.trackPitch &&
+            !inst.seedProgram(a[@"seed"]))
+            return failure(LadaLabel(@"Could not transfer the track sound to this VST3.",
+                                     @"Не удалось перенести звук дорожки в этот VST3."));
         *ptr = candidate.release();
-        return @{@"name" : inst.name ?: identifier, @"latency" : @(inst.latency)};
+        return @{@"name" : inst.name ?: identifier, @"latency" : @(inst.latency), @"track_pitch" : @(inst.trackPitch)};
     }
     if (!slot)
         return failure(nil);
@@ -98,6 +104,10 @@ NSDictionary *requestOnUI(void **ptr, NSDictionary *a) {
               @"errorCode" : @(inst.error.load())};
     }
     Slot::Guard lock(*slot);
+    if ([op isEqual:@"trackProgram"]) {
+        NSString *program = inst.trackProgram();
+        return program ? @{@"program" : program} : @{};
+    }
     if ([op isEqual:@"setup"] && rate >= 8000 && rate <= 384000) {
         slot->owner = 0;
         if (auto error = inst.setup(rate, 512))
@@ -163,7 +173,7 @@ void destroy(void *ptr) {
         dispatch_async(dispatch_get_main_queue(), work);
 }
 int render(void *p, uint64_t owner, double tempo, double beat, double frame, const LTHEvent *events,
-           size_t count, float *left, float *right, uint32_t frames, double rate) {
+           size_t count, float *left, float *right, uint32_t frames, double rate, uint8_t offline) {
     auto s = static_cast<Slot *>(p);
     if (!s || !frames || frames > 512 || s->audio.exchange(true))
         return -1;
@@ -180,6 +190,7 @@ int render(void *p, uint64_t owner, double tempo, double beat, double frame, con
     inst.tempo = tempo;
     inst.projectSample = frame;
     inst.playing = true;
+    inst.trackOffline = offline;
     inst.changed = s->owner != owner;
     if (s->owner != owner) {
         s->releaseNotes();
@@ -191,7 +202,7 @@ int render(void *p, uint64_t owner, double tempo, double beat, double frame, con
             continue;
         if ((v.status & 240) == 0x90 || (v.status & 240) == 0x80)
             s->notes[v.status & 15][v.key] = (v.status & 240) == 0x90 && v.value != 0;
-        inst.midi(v.offset, v.status, v.key, v.value);
+        inst.midi(v.offset, v.status, v.key, v.value, v.bend);
     }
     inst.render(left, right, frames, false);
     return inst.error.load();

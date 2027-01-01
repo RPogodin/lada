@@ -6,6 +6,9 @@ Lada exposes the same Rust engine as a local stdio server. Start with [the setup
 
 | Launch arguments | Tools | Capabilities |
 | --- | ---: | --- |
+| `mcp --vst` | 7 | Capture a shared Rift or Wave VST3, audition and offer sounds in the DAW |
+| `mcp --rift --review-only` | 11 | Search, design, fit, audition and propose Rift sounds |
+| `mcp --rift` | 13 | Also apply a Rift draft or save a copy to My sounds |
 | `mcp --wave --review-only` | 10 | Inspect, audition and propose Wave patches |
 | `mcp --wave` | 12 | Also apply a Wave draft or save a copy to My sounds |
 | `mcp --review-only` | 24 | Read the project, create temporary drafts, audition, propose takes and exchange audio |
@@ -339,6 +342,54 @@ These ten objects are the **params** for successive `tools/call` requests. Run t
   }
 }
 ```
+
+## Rift MCP
+
+For a track in the standalone app, open **MCP → Connect MCP → Rift · Proposals only**. Paste the generated command or configuration into your local client. The alternative below uses the default Mac workspace.
+
+```sh
+EDO=/Applications/Lada.app/Contents/MacOS/edo
+"$EDO" tools --rift --review-only
+"$EDO" --workspace "$HOME/Library/Application Support/Lada" mcp --rift --review-only
+```
+
+### Compare two attacks on the same part
+
+1. Read `score` with `{"limit":0}` and `studio` for the track and selection. Substitute the current revision and track in these argument objects. The prompt `design_sound` can lead the session.
+2. Use `rift_search` with `{"query":"prism"}`, `{"id":65}` or `{"saved":true}`. Use `rift_parameters` for material names, coordinates and directions. Scene 65 is **Star Chart**. Try `{"query":"blast"}` for sharp attacks, `{"query":"weightless"}` for spacious sounds or `{"query":"charge"}` for active Charge.
+3. Call `rift_patch` with `{"revision":1,"track":1,"preset":65,"name":"Soft stars"}`. Keep the returned `draft_id` as A. A saved sound takes `saved_id` in place of `preset`.
+4. Branch A with `rift_patch` using `{"revision":1,"track":1,"draft_id":"A","borrow":{"part":"attack","preset":73},"name":"Reactor spark"}`. Use the actual ID in place of A. The second version starts like **Reactor** and holds like **Star Chart**. Keep the new ID as B.
+5. For a populated track, compare with `preview` using `{"revision":1,"track":1,"compare_to":"A","draft_id":"B","from":0,"to":3840}`. On an empty track use `rift_audition` with `{"revision":1,"track":1,"compare_to":"A","draft_id":"B","steps":[-12],"pattern":"riff"}`. Listen to the audio block. Compare the attack and the room after the last note. The examples `riff`, `chords` and `burst` take one root, follow the tuning and supply their own timing and dynamics. Try `{"set":{"charge":true}}` with `pattern: "burst"` to hear the response to rapid attacks at constant pitch and velocity.
+6. Read `collaboration` for `review_id`. Call `propose` with the current revision, review ID and one to four `takes`, each with a `draft_id`, `name` and `description`. The musician can audition them from the review panel. The latest eight drafts stay in memory for the current process and score revision.
+
+To start from an existing part, call `rift_search` with `{"for_track":{"revision":1,"track":1}}`. Include `ids` inside `for_track` for selected notes. Each of the eight suggestions has a preset `id` and the four `fitted` values. Call `rift_fit` with the same revision, track and selection plus `preset` to audition the result as a draft. The search leaves the track alone.
+
+To find alternatives by ear, call `rift_search` with `{"like":73,"part":"attack","limit":6}`. The scene itself sorts first. For a custom sound, put the entire `patch.settings` object returned by `rift_patch` in `like`. Omit `part` for the full sound or set it to `hold` for the ending. The same search works in `vst_search` with `"kind":"rift"`.
+
+### Shape a sound
+
+Provide one source in `rift_patch`. Omit the source to start from a track already using Rift. All of these edits work on a copy.
+
+- `borrow` can take `attack` or `hold` from another scene. `direction` accepts `warmer`, `brighter`, `closer`, `wider`, `tighter`, `longer`, `still`, `pulse` and `reverse`. Use `amount` from 0 to 100 for intensity.
+- `set` takes sparse changes. For example, `{"space":24,"punch":76}` brings a hit forward. A `path` contains five `[brightness,air]` pairs, both axes 0–100.
+- Supply `stroke` instead of setting `path` or `bloom` to describe timing too. Try `[[0,18,17],[180,96,23],[610,56,82],[980,28,44]]`. Each point gives milliseconds, brightness and air. Begin at zero and use strictly increasing times. The final gesture fits in 65–2942 ms.
+- To use a recording as a source, pass `imprint_wav` as plain base64 for up to 4 MiB of WAV data you may share. The sound stores two coarse profiles and, when detected, the intervals, strengths and decays of ringing tones. In `set` use `{"ringing":null}` to discard just these tones or `{"imprint":null}` to clear both. Try `rift_search` with `{"query":"object"}` for four ready-made examples.
+- For written notes, call `rift_fit` with `{"revision":1,"track":1,"draft_id":"B","amount":80}`. Add `ids` to target specific notes in the analysis. It returns another draft, adjusting only Punch, Bloom, Motion and Space. Compare it to B on that passage.
+
+In direct `mcp --rift` mode, `rift_save` takes `revision`, `track`, `draft_id`, `name` and optional `tags`. It creates a new personal sound. `rift_apply` takes `revision` and `draft_id` and replaces the source on the track. Use these after the musician chooses a sound. In full Lada MCP, `instruments` accepts `{"source":"rift","id":65}`. A single `edit` operation such as `{"op":"rift","track":1,"preset":65}` can also take a complete `patch` in place of `preset`.
+
+## VST3 MCP
+
+For a plug-in in a DAW, use **MCP → Set up a client** in [Lada Rift or Wave](INSTRUMENTS.md#invite-an-agent-into-a-vst3). Each Mac bundle contains the same stdio helper, `Contents/Helpers/lada-vst-mcp`. Run it without arguments or use `edo mcp --vst`. Configure one of them. No score workspace is needed.
+
+1. Choose **Share this window** on the instrument. Read `vst_list` and match the six-character code. Call `vst_capture` with `{"instance":"FULL_ID"}` using the full `instance` value. Keep the returned `draft_id` as BASE.
+2. Call `vst_controls` and `vst_search` with `{"kind":"rift"}` or `{"kind":"wave"}`. Use `vst_patch` with `{"draft_id":"BASE","preset":65,"name":"Star Chart"}` for Rift. Use the new ID as A. Make B with `{"draft_id":"A","borrow":{"part":"attack","preset":73},"name":"Spark"}`. A Rift draft can take `fit` from 0 to 100 after the musician plays and releases some notes. For Wave try `{"draft_id":"BASE","preset":8,"set":{"cutoff":1600}}` instead.
+3. Call `vst_audition` with `{"draft_id":"B","compare_to":"A","keys":[57],"pattern":"chords"}`. These are MIDI keys. In `vst_capture`, `transpose` gives the shift in scale steps and `key69_hz` gives the resulting pitch at key 69. With `pitch_source: "lada_track"` the track controls incoming pitch. The key map describes the private preview keyboard. With `"keyboard"` it applies to incoming notes too. The helper renders the WAV without DAW mixer processing.
+4. Call `vst_propose` with `{"draft_ids":["A","B"]}`. Offer one or two distinct drafts from the same capture. The musician can switch between the original and the proposed sounds in context. Only **Use sound** in the window commits a choice. Recapture after a manual edit or a stale offer.
+
+If a Rift capture has a `phrase`, call `vst_search` with `{"kind":"rift","for_draft":"BASE"}`. Try one of the returned IDs with `vst_patch` and `{"draft_id":"BASE","preset":74,"fit":100}`. Use the actual capture ID in place of BASE. Capture again to follow a different phrase.
+
+Sharing is off by default. Local clients running as your user can see shared instruments, sound data, tuning, tempo and a summary of recent completed notes in Rift. Closing the window or stopping sharing revokes access. Already captured data can remain in the client. The helper keeps up to sixteen drafts per process. None of the seven tools can edit the score, send MIDI, control the DAW, accept a proposal or change tuning.
 
 ## Wave MCP
 

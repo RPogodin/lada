@@ -18,6 +18,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = 'Lada-macOS.zip'
 ROLL = 'LadaRoll-macOS.zip'
+INSTRUMENTS = 'Lada-Instruments-macOS.zip'
 
 
 def run(*args, cwd, env=None, **options):
@@ -58,7 +59,8 @@ def wave_edition(exe, source, output, env):
 
 def audit(folder, version, bank_hash):
     """Check the files listeners actually download, including version stamps."""
-    bundles = {APP: 'Lada.app', ROLL: 'LadaRoll/Lada Roll.vst3'}
+    bundles = {APP: ['Lada.app'], ROLL: ['LadaRoll/Lada Roll.vst3'],
+               INSTRUMENTS: ['Lada Instruments/Lada Rift.vst3', 'Lada Instruments/Lada Wave.vst3']}
     for path in sorted(folder.glob('*.zip')):
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
@@ -73,20 +75,28 @@ def audit(folder, version, bank_hash):
                 data = archive.read(info)  # checks the CRC
                 if name.endswith('/bank.pcm') and hashlib.sha256(data).hexdigest() != bank_hash:
                     raise ValueError(f'Acoustic bank mismatch in {path.name}')
-                if '/Contents/MacOS/' in name and any(marker in data for marker in
+                if ('/Contents/MacOS/' in name or '/Contents/Helpers/' in name) and any(marker in data for marker in
                                                       (b'/Users/', b'/private/var/folders/', b'/Volumes/')):
                     raise ValueError(f'Build-machine path in {name}')
-            if path.name in bundles:
-                base = bundles[path.name] + '/Contents/'
+            for bundle in bundles.get(path.name, []):
+                base = bundle + '/Contents/'
                 plist = plistlib.loads(archive.read(base + 'Info.plist'))
                 if plist['CFBundleShortVersionString'] != version:
                     raise ValueError(f'Wrong product version in {path.name}')
-                archive.getinfo(base + 'Resources/assets/acoustic/bank.pcm')
+                if path.name == INSTRUMENTS:
+                    name = Path(bundle).stem
+                    if plist['CFBundleExecutable'] != name:
+                        raise ValueError(f'Wrong VST3 name in {bundle}')
+                    archive.getinfo(base + 'Helpers/lada-vst-mcp')
+                    archive.getinfo(base + 'Resources/instrument.html')
+                    archive.getinfo(base + 'Resources/Steinberg-MIT.txt')
+                else:
+                    archive.getinfo(base + 'Resources/assets/acoustic/bank.pcm')
                 archive.getinfo(base + 'MacOS/' + plist['CFBundleExecutable'])
                 if path.name == APP:
                     archive.getinfo(base + 'Frameworks/LadaTracks.dylib')
                     archive.getinfo(base + 'Resources/Steinberg-MIT.txt')
-                if path.name == ROLL:
+                if path.name in (ROLL, INSTRUMENTS):
                     # Steinberg's tool emits trailing commas. Check both the module
                     # version and the class version exported by the factory.
                     text = archive.read(base + 'Resources/moduleinfo.json').decode()
@@ -98,6 +108,7 @@ def audit(folder, version, bank_hash):
 def build(source, output, sdk, version, commit):
     env = dict(os.environ, VST3_SDK=str(sdk), LADA_LANG='en')
     for key in ('NATIVE_ONLY', 'REUSE_ROLL', 'SKIP_RUST', 'LADA_ONLY_APP', 'ROLL_BUILD',
+                'LADA_DIST_DIR', 'REUSE_INSTRUMENTS', 'INSTRUMENT_BUILD',
                 'ROLL_BUNDLE', 'CARGO_TARGET_DIR', 'LADA_ACOUSTIC', 'REBUILD_ICON'):
         env.pop(key, None)
     env['PATH'] = str(ROOT / '.toolchain/vst-build/bin') + os.pathsep + env['PATH']
@@ -109,6 +120,7 @@ def build(source, output, sdk, version, commit):
     exe = dist / 'Lada.app/Contents/MacOS/edo'
     run('scripts/package-mac.sh', cwd=source, env=env)
     run('scripts/package-roll.sh', cwd=source, env=env)
+    run('scripts/package-instruments.sh', cwd=source, env=env)
     with (dist / 'Lada-guide-ru.html').open('xb') as guide:
         run(exe, 'guide', cwd=source, env=dict(env, LADA_LANG='ru'), stdout=guide)
     run(sys.executable, '-I', 'scripts/listening/build.py', exe, 'target/listen',
@@ -116,7 +128,9 @@ def build(source, output, sdk, version, commit):
     run(sys.executable, '-I', 'scripts/release-smoke.py', cwd=source, env=env)
     output.mkdir()
     wave_edition(exe, source, output, env)
-    for name in (APP, ROLL, 'Lada-examples.zip'):
+    run(sys.executable, '-I', 'scripts/package-rift.py', exe, output / 'Lada-Rift.zip',
+        cwd=source, env=env)
+    for name in (APP, ROLL, INSTRUMENTS, 'Lada-examples.zip'):
         shutil.copyfile(dist / name, output / name)
     pack(output / 'Lada-guides.zip', [dist / 'Lada-guide.html', dist / 'Lada-guide-ru.html'])
     pack(output / 'Lada-listen.zip', [dist / 'Lada-listen.html'])

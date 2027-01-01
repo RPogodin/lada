@@ -17,6 +17,7 @@ struct Control {
 }
 pub(crate) struct Block {
     instance: Instance,
+    bend: u8,
     owner: u64,
     events: Vec<Event>,
     controls: Vec<Control>,
@@ -34,9 +35,10 @@ pub(crate) struct Block {
     pub error: i32,
 }
 impl Block {
-    pub fn new(inst: Instance) -> Self {
+    pub fn new(inst: Instance, bend: u8) -> Self {
         Self {
             instance: inst,
+            bend,
             owner: next(),
             events: Vec::with_capacity(EVENT_LIMIT),
             controls: Vec::with_capacity(EVENT_LIMIT),
@@ -55,7 +57,7 @@ impl Block {
         }
     }
     pub fn same_slot(&self, other: &Self) -> bool {
-        self.instance == other.instance
+        self.instance == other.instance && self.bend == other.bend
     }
     pub fn reset(&mut self) {
         self.owner = next();
@@ -73,7 +75,8 @@ impl Block {
     #[inline]
     pub fn midi(&mut self, offset: usize, status: u8, a: u8, b: u8) {
         if self.events.len() < EVENT_LIMIT {
-            self.events.push(Event::new(offset as u32, status, a, b));
+            self.events
+                .push(Event::new(offset as u32, status, a, b, self.bend));
         } else {
             self.error = -3;
         }
@@ -90,7 +93,15 @@ impl Block {
             })
         }
     }
-    pub fn process(&mut self, len: usize, rate: f64, bpm: f64, beat: f64, sample: f64) {
+    pub fn process(
+        &mut self,
+        len: usize,
+        rate: f64,
+        bpm: f64,
+        beat: f64,
+        sample: f64,
+        offline: bool,
+    ) {
         self.left[..len].fill(0.);
         self.right[..len].fill(0.);
         let code = self.instance.render(
@@ -99,6 +110,7 @@ impl Block {
                 bpm,
                 beat,
                 sample,
+                offline,
                 rate,
             },
             &self.events,

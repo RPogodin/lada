@@ -42,7 +42,9 @@ def chunk(tag, data):
     return struct.pack('<IQ', tag, len(data)) + data
 
 
-def generator(state=None, port_in=-1, port_out=-1):
+def generator(state=None, port_in=-1, port_out=-1, *, name=None, module=None):
+    name = name or NAME
+    module = module or MODULE
     flags = struct.pack('<13I', 0, 0, 2, 0, 16, *([0]*8))
     data = struct.pack('<I', 8)
     if port_in >= 0 or port_out >= 0:
@@ -50,14 +52,14 @@ def generator(state=None, port_in=-1, port_out=-1):
     data += chunk(2, struct.pack('<BiiBBHIII', 0, -1, -1, 8, 125, 80, 0, 1, 0))
     data += chunk(50, struct.pack('<4I', 7, 0, 0, 0))
     data += chunk(52, bytes(16))
-    data += chunk(54, NAME.encode())
-    data += chunk(55, str(MODULE).encode())
+    data += chunk(54, name.encode())
+    data += chunk(55, str(module).encode())
     if state is not None:
         # Component state, not the full .vstpreset container.
         settings = chunk(1, struct.pack('<16I', 1, *([0] * 15)))
         param_ids = chunk(4, struct.pack('<3I', 2, 1, 2))
         data += chunk(53, struct.pack('<I', 1) + settings + chunk(3, state) + param_ids)
-    return [(201, label('Fruity Wrapper')), (212, flags), (203, label(NAME)), (213, data)]
+    return [(201, label('Fruity Wrapper')), (212, flags), (203, label(name)), (213, data)]
 
 
 def project(generators, notes=b'', bpm=120, bars=1):

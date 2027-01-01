@@ -13,6 +13,13 @@ fn chord(tones: &[i32]) -> Project {
 }
 
 #[test]
+fn the_rift_example_needs_no_external_midi_channels() {
+    let study = crate::demo::radio().unwrap();
+    let (ed, _) = pair(study, Options::default());
+    assert!(ed.warning.is_none());
+}
+
+#[test]
 fn matching_wheels_can_share_a_channel_but_duplicate_keys_and_expression_cannot() {
     let o = Options::default();
     let mut p = chord(&[1, 9, 15]);

@@ -116,8 +116,11 @@ def check(executable, dist):
         ('lada-review.mcp.json', ['--review-only'], 24),
         ('lada-wave.mcp.json', ['--wave'], 12),
         ('lada-wave-review.mcp.json', ['--wave', '--review-only'], 10),
+        ('lada-rift.mcp.json', ['--rift'], 13),
+        ('lada-rift-review.mcp.json', ['--rift', '--review-only'], 11),
+        ('lada-vst.mcp.json', ['--vst'], 7),
     ]:
-        key = 'lada-wave' if '--wave' in args else 'lada'
+        key = next(('lada-' + k for k in ('wave', 'rift', 'vst') if '--' + k in args), 'lada')
         mcp = json.loads((dist / name).read_bytes())['mcpServers'][key]
         assert mcp['args'] == ['mcp'] + args
         assert Path(mcp['command']).read_bytes() == executable.read_bytes()
@@ -127,7 +130,9 @@ def check(executable, dist):
 
     with zipfile.ZipFile(dist / 'Lada-examples.zip') as archive:
         projects = [archive.read(f) for f in archive.namelist() if f.endswith('.lada') and not f.startswith('__MACOSX')]
-    assert len(set(projects)) == len(projects) == 23
+    assert len(set(projects)) == len(projects) == 24
+    rift = next(p for item in projects if (p := json.loads(item)['project'])['title'] == 'Radio Shadow')
+    assert rift['edo'] == 24 and len(rift['tracks']) == 6 and all(t.get('rift') for t in rift['tracks'])
     showpiece = (dist / 'Lada-31EDO.lada').read_bytes()
     assert showpiece in projects
     listen = (dist / 'Lada-listen.html').read_text(encoding='utf-8')
@@ -201,6 +206,6 @@ def check(executable, dist):
 
 
 if __name__ == '__main__':
-    folder = Path('dist').resolve()
+    folder = Path(os.environ.get('LADA_DIST_DIR', 'dist')).resolve()
     exe = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else folder / 'Lada.app/Contents/MacOS/edo'
     check(exe, folder)

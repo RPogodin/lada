@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 
 const PITCHES: [f64; 4] = [110., 220., 440., 880.];
 const BINS: usize = 13;
-const FFT: usize = 2048;
+pub(crate) const FFT: usize = 2048;
 const MS: usize = bank::RATE as usize / 1000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -42,33 +42,39 @@ fn preset(id: u16) -> Result<&'static Profile> {
     Ok(&index()[id as usize - 1])
 }
 
+// Shared with Rift's timbre reader. Use the same window and FFT as
+// the offline instrument index, including its normalization convention.
+pub(crate) fn window(signal: &[f64], data: &mut [(f64, f64); FFT]) {
+    use std::f64::consts::TAU;
+    for (i, &v) in signal[..FFT].iter().enumerate() {
+        let at = i.reverse_bits() >> (usize::BITS - FFT.ilog2());
+        data[at] = (v * (0.5 - 0.5 * (TAU * i as f64 / FFT as f64).cos()), 0.);
+    }
+    let mut size = 2;
+    while size <= FFT {
+        let (s, c) = (-TAU / size as f64).sin_cos();
+        for block in data.chunks_exact_mut(size) {
+            let (left, right) = block.split_at_mut(size / 2);
+            let (mut x, mut y) = (1., 0.);
+            for (u, v) in left.iter_mut().zip(right.iter_mut()) {
+                let t = (v.0 * x - v.1 * y, v.0 * y + v.1 * x);
+                *v = (u.0 - t.0, u.1 - t.1);
+                *u = (u.0 + t.0, u.1 + t.1);
+                (x, y) = (x * c - y * s, y * c + x * s);
+            }
+        }
+        size *= 2;
+    }
+}
+
 // Hann-windowed FFT on the mono sum. Spectrum frames with more energy
 // contribute more within a section, so silence can't dominate at late times.
 fn spectrum(signal: &[f64], hz: f64, starts: &[usize]) -> ([u16; BINS], f64) {
-    use std::f64::consts::TAU;
     let mut energy = [0.; BINS];
     let mut moment = 0.;
     let mut data = [(0., 0.); FFT];
     for start in starts {
-        for (i, &v) in signal[start * MS..][..FFT].iter().enumerate() {
-            let at = i.reverse_bits() >> (usize::BITS - FFT.ilog2());
-            data[at] = (v * (0.5 - 0.5 * (TAU * i as f64 / FFT as f64).cos()), 0.);
-        }
-        let mut size = 2;
-        while size <= FFT {
-            let (s, c) = (-TAU / size as f64).sin_cos();
-            for block in data.chunks_exact_mut(size) {
-                let (left, right) = block.split_at_mut(size / 2);
-                let (mut x, mut y) = (1., 0.);
-                for (u, v) in left.iter_mut().zip(right.iter_mut()) {
-                    let t = (v.0 * x - v.1 * y, v.0 * y + v.1 * x);
-                    *v = (u.0 - t.0, u.1 - t.1);
-                    *u = (u.0 + t.0, u.1 + t.1);
-                    (x, y) = (x * c - y * s, y * c + x * s);
-                }
-            }
-            size *= 2;
-        }
+        window(&signal[start * MS..], &mut data);
         for (k, &(re, im)) in data[..FFT / 2].iter().enumerate().skip(1) {
             let harmonic = k as f64 * bank::RATE as f64 / FFT as f64 / hz;
             let power = re * re + im * im;
@@ -148,6 +154,7 @@ fn measure_in(track: &Track, cache: &mut Cache, load: &Loader, edo: i32) -> Resu
     t.instrument = track.instrument;
     t.tone = track.tone;
     t.wave = track.wave.clone();
+    t.rift = track.rift;
     t.external = track.external.clone();
     t.sample = track.sample.clone();
     t.zones = track.zones.clone();

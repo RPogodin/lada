@@ -63,7 +63,7 @@
   font-size: 12px;
 }
 #waveSaveAs {
-  width: min(394px, 90vw);
+  width: min(420px, 90vw);
   border-radius: 12px;
   background: #202329;
 }
@@ -114,6 +114,8 @@
   border: 0;
   margin-top: 4px;
 }
+#waveSaveAs footer {padding:0}
+#waveSaveAs footer #waveCopy {flex:1.55}
 #waveSaveAs footer button {
   flex: 1;
   min-height: 36px;
@@ -1492,4 +1494,15 @@
     min-height: 64px;
     padding: 6px 0;
   }
+}
+.waveMain[data-drop] {position:relative}
+.waveMain[data-drop]::after,
+#riftStage[data-drop]::after {
+  content:attr(data-drop);
+  position:absolute;inset:4px;
+  pointer-events:none;z-index:6;
+  display:grid;place-items:center;
+  font-size:17px;font-weight:600;letter-spacing:.01em;
+  color:#fff6f0;background:#111217c9;
+  border:1px dashed var(--heat,#fb9b64);border-radius:8px;
 }

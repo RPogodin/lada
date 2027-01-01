@@ -8,6 +8,16 @@ const FIGURES: &[(&str, &[u8])] = &[
     ("editor", include_bytes!("../docs/figures/editor.png")),
     ("wave", include_bytes!("../docs/figures/wave.png")),
     ("wave-ru", include_bytes!("../docs/figures/wave-ru.png")),
+    ("rift-vst3", include_bytes!("../docs/figures/rift-vst3.png")),
+    (
+        "rift-vst3-ru",
+        include_bytes!("../docs/figures/rift-vst3-ru.png"),
+    ),
+    ("wave-vst3", include_bytes!("../docs/figures/wave-vst3.png")),
+    (
+        "wave-vst3-ru",
+        include_bytes!("../docs/figures/wave-vst3-ru.png"),
+    ),
     ("effects", include_bytes!("../docs/figures/effects.png")),
     (
         "effects-ru",
@@ -89,6 +99,11 @@ pub fn books(english: bool) -> Value {
     if english {
         return json!([
             ["Editor", "EDITOR.md", include_str!("../docs/EDITOR.md")],
+            [
+                "Rift & Wave",
+                "INSTRUMENTS.md",
+                include_str!("../docs/INSTRUMENTS.md")
+            ],
             ["Tunings", "tunings.md", include_str!("../docs/tunings.md")],
             [
                 "Instruments",
@@ -110,6 +125,11 @@ pub fn books(english: bool) -> Value {
             "Редактор",
             "README.md",
             include_str!("../docs/ru/README.md")
+        ],
+        [
+            "Rift и Wave",
+            "INSTRUMENTS.md",
+            include_str!("../docs/ru/INSTRUMENTS.md")
         ],
         ["Строи", "tunings.md", include_str!("../docs/ru/tunings.md")],
         [
@@ -136,6 +156,15 @@ pub fn books(english: bool) -> Value {
     ])
 }
 
+// Keep only the selected locale’s search hints and picture map in the
+// portable file. The app receives the same data over the local bridge.
+pub(crate) fn reader(english: bool) -> Value {
+    let mut index: Value =
+        serde_json::from_str(include_str!("../ui/manual-index.json")).expect("guide index");
+    let shortcuts = index[if english { "en" } else { "ru" }].take();
+    json!({"books": books(english), "shortcuts": shortcuts})
+}
+
 pub fn standalone() -> String {
     standalone_for(crate::language::english())
 }
@@ -153,11 +182,12 @@ fn offline_figures(english: bool) -> impl Iterator<Item = (&'static str, &'stati
     })
 }
 fn standalone_for(english: bool) -> String {
+    let script = include_str!("../ui/manual.js");
     let (language, title, labels) = if english {
         (
             "en",
             "Lada by Mar Zinger · User guide",
-            crate::language::script(),
+            crate::language::reader_script(script),
         )
     } else {
         (
@@ -169,7 +199,9 @@ fn standalone_for(english: bool) -> String {
     let pictures: serde_json::Map<String, Value> = offline_figures(english)
         .map(|(id, _)| (id.into(), json!(illustration(id))))
         .collect();
-    let data = json!({"books":books(english),"pictures":pictures})
+    let mut data = reader(english);
+    data["pictures"] = Value::Object(pictures);
+    let data = data
         .to_string()
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
@@ -189,12 +221,13 @@ window.LADA_LANG='{language}';
 {}
 const guideData=JSON.parse(document.getElementById('guideData').textContent);
 ladaReader(document.getElementById('ladaGuide'),guideData.books,{{
+    shortcuts: guideData.shortcuts,
     picture: async name=>guideData.pictures[name],
     copy: text=>navigator.clipboard.writeText(text),
 }});
 </script></body></html>"#,
         include_str!("../ui/manual.css"),
-        include_str!("../ui/manual.js")
+        script
     )
 }
 
@@ -213,6 +246,8 @@ mod tests {
             for name in [
                 "continuum",
                 "wave",
+                "rift-vst3",
+                "wave-vst3",
                 "effects",
                 "five",
                 "variations",
@@ -244,6 +279,7 @@ mod tests {
                     // The taller plug-in routing sheet includes the host strip.
                     let budget = match name {
                         "continuum" | "continuum-ru" => 448,
+                        "rift-vst3" | "rift-vst3-ru" => 320,
                         "routing" => 300,
                         _ => 256,
                     };
@@ -251,8 +287,16 @@ mod tests {
                     png.len().div_ceil(3) * 4
                 })
                 .sum::<usize>();
-            assert!(html.len() - images < 512 * 1024);
-            assert!(html.len() < 7 * 1024 * 1024, "guide bytes {}", html.len());
+            let text = html.len() - images;
+            assert!(text < 512 * 1024, "guide text and reader {text} bytes");
+            assert!(html.contains("\"shortcuts\":{"));
+            assert!(!html.contains(if english {
+                "плагин VST3"
+            } else {
+                "synth oscillators presets"
+            }));
+            // Both synth editors now have their own VST3 illustrations.
+            assert!(html.len() < 8 * 1024 * 1024, "guide bytes {}", html.len());
         }
     }
 }

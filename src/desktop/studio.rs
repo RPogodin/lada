@@ -15,6 +15,22 @@ impl Desktop {
             return Ok(json!(crate::rack::plan::suggest(&self.doc.project, t)));
         }
         let mut current = t.external.clone();
+        if method == "rackSound" {
+            let kind: crate::device::Kind = parse(&a["kind"])?;
+            // Only a live, matching Lada instrument can supply a draft.
+            // No implicit plug-in loads when a project has offline tracks.
+            if let Some(slot) = &current
+                && crate::device::Kind::hosted(&slot.id) == Some(kind)
+                && let Some(live) = &slot.live
+                && live.track_pitch()
+            {
+                let reply = live.call(json!({"op":"trackProgram"}))?;
+                if let Some(text) = reply["program"].as_str() {
+                    return crate::device::Program::dropped(text, kind);
+                }
+            }
+            return Ok(Value::Null);
+        }
         let original = || "Подключите инструмент через VST3 / AU на дорожке".to_owned();
         if method == "rackCopy" {
             // A second track needs its own native instance, even if the
@@ -93,7 +109,13 @@ impl Desktop {
             slot.preset = workspace::unique();
             slot.bend = parse(&a["bend"])?;
             slot.channels = parse(&a["channels"])?;
-            let (live, info) = native::Instance::connect(&slot, self.rack_rate)?;
+            let seed = if restore || a["fresh"] == true {
+                None
+            } else {
+                crate::device::Program::for_insert(&self.doc.project, t, &slot.id)?
+            };
+            let (live, info) =
+                native::Instance::connect_seeded(&slot, self.rack_rate, seed.as_ref())?;
             slot.name = info["name"]
                 .as_str()
                 .unwrap_or("Plugin")
@@ -105,7 +127,9 @@ impl Desktop {
             if a["show"] != false {
                 warning = slot.connected()?.call(json!({"op":"show"})).err();
             }
-            if slot.data.is_empty() {
+            if seed.is_some() {
+                slot.capture()?;
+            } else if slot.data.is_empty() {
                 // Some instruments do not implement state serialization.
                 // Keep them playable and report the limitation at capture.
                 let _ = slot.capture();
@@ -126,11 +150,12 @@ impl Desktop {
         } else {
             return Err("Нет такой команды".into());
         }
-        let doc = self.workspace.update(
+        let doc = self.workspace.update_from(
             rev,
             "Вы",
             "Инструмент дорожки",
             false,
+            Some(&self.doc),
             |p| {
                 let mut p = p.clone();
                 let t = p.track_mut(track)?;
@@ -156,7 +181,25 @@ impl Desktop {
         };
         let track = parse(&a["track"])?;
         p.track(track)?;
-        let (from, to) = if a["mode"] == "note" {
+        let (from, to) = if matches!(a["mode"].as_str(), Some("riff" | "chords" | "burst")) {
+            let pattern: crate::device::pattern::Pattern = parse(&a["mode"])?;
+            let root = parse::<Option<i32>>(&a["step"])?.unwrap_or_default();
+            let notes = pattern.score(p.grid(), root, out.bpm().unwrap_or(p.bpm));
+            let end = notes.iter().map(Note::end).max().unwrap_or(PPQ);
+            for t in &mut p.tracks {
+                t.notes.clear();
+                t.automation = Default::default();
+            }
+            p.tempo.clear();
+            p.markers.clear();
+            p.bars = 32;
+            p.loop_on = false;
+            p.loop_start = 0;
+            p.loop_end = p.length();
+            p.next_note = notes.len() as u32 + 1;
+            p.track_mut(track)?.notes = notes;
+            (0, end)
+        } else if a["mode"] == "note" {
             let step = parse::<Option<i32>>(&a["step"])?.unwrap_or(0);
             let source = parse::<Option<u32>>(&a["id"])?;
             let t = p.track_mut(track)?;
@@ -205,6 +248,76 @@ impl Desktop {
             track: (a["mode"] != "mix").then_some(track),
             looping: false,
         };
-        out.play(self, p, region, 9816)
+        // Draw the same notes as the audition, with the host's tempo in
+        // Roll and the complete tempo map in the desktop app. A selection
+        // may start inside a note, so the first onset can be negative.
+        let source = p.track(track)?;
+        let markers = if source.rift.is_some() && (region.track.is_some() || p.audible(source)) {
+            let clock = match out.bpm() {
+                Some(bpm) => crate::tempo::Clock::host(bpm)?,
+                None => p.clock(),
+            };
+            let offset = clock.seconds_at(f64::from(from));
+            let mut left = 16_384;
+            source
+                .notes
+                .iter()
+                .filter(|n| n.end() > from && n.start < to)
+                .take(1024)
+                .map(|n| {
+                    let at = clock.seconds_at(f64::from(n.start)) - offset;
+                    let end = clock.seconds_at(f64::from(n.end().min(to))) - offset;
+                    let movement = timbre_curve(n, &clock, &mut left);
+                    (at * 1000., end * 1000., n.velocity, movement)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut reply = out.play(self, p, region, 9816)?;
+        if !markers.is_empty() {
+            reply["riftNotes"] = json!(markers);
+        }
+        Ok(reply)
     }
+}
+
+// Keep the editor's visual trace in audio time. In particular a slide
+// across a tempo change must not reach its target ahead of the sound.
+// The display budget does not affect the curves sent to the renderer.
+fn timbre_curve(
+    note: &crate::music::Note,
+    clock: &crate::tempo::Clock,
+    left: &mut usize,
+) -> Vec<[f32; 3]> {
+    use crate::modulation::Axis;
+    let m = &note.modulation;
+    if *left == 0 || (m.pressure.is_empty() && m.slide.is_empty()) {
+        return Vec::new();
+    }
+    let mut phases = vec![0.];
+    phases.extend(m.pressure.iter().chain(&m.slide).map(|p| p.at));
+    let duration = f64::from(note.duration);
+    phases.extend(
+        clock
+            .inside(note.start, note.end())
+            .take(128)
+            .map(|tick| f64::from(tick - note.start) / duration),
+    );
+    phases.sort_by(f64::total_cmp);
+    phases.dedup();
+    phases.truncate(*left);
+    *left -= phases.len();
+    let first = f64::from(note.start);
+    let start = clock.seconds_at(first);
+    phases
+        .into_iter()
+        .map(|t| {
+            [
+                ((clock.seconds_at(first + t * duration) - start) * 1000.) as f32,
+                (Axis::Pressure.value(m, t) / 127.) as f32,
+                ((Axis::Slide.value(m, t) - 64.) / 64.) as f32,
+            ]
+        })
+        .collect()
 }

@@ -51,6 +51,8 @@ pub fn html() -> String {
                 "\n",
                 include_str!("../ui/wave.css"),
                 "\n",
+                include_str!("../ui/rift.css"),
+                "\n",
                 include_str!("../ui/workspace.css")
             ),
         )
@@ -58,6 +60,7 @@ pub fn html() -> String {
             "/*EDITOR*/",
             &[
                 crate::language::script().as_str(),
+                include_str!("../ui/primitives.js"),
                 include_str!("../ui/app.js"),
                 include_str!("../ui/excerpt.js"),
                 include_str!("../ui/roll.js"),
@@ -102,6 +105,9 @@ pub fn html() -> String {
                 include_str!("../ui/wave-library.js"),
                 include_str!("../ui/wave-review.js"),
                 include_str!("../ui/wave.js"),
+                include_str!("../ui/rift-stage.js"),
+                include_str!("../ui/rift-perform.js"),
+                include_str!("../ui/rift.js"),
                 include_str!("../ui/channel-fx.js"),
                 include_str!("../ui/rack.js"),
                 include_str!("../ui/transcribe.js"),
@@ -221,6 +227,7 @@ impl Desktop {
                 target.as_object_mut().unwrap().remove("data");
                 target["connected"] = json!(unit.live.is_some());
                 target["stored"] = json!(!unit.data.is_empty());
+                target["track_pitch"] = json!(unit.live.as_ref().is_some_and(|x| x.track_pitch()));
             }
         }
         json!({"revision":d.revision,"can_undo":!d.undo.is_empty(),"can_redo":!d.redo.is_empty(),
@@ -545,7 +552,26 @@ impl Desktop {
             ),
             "ready" => Ok(json!(true)),
             "rackList" | "rackPlan" | "rackConnect" | "rackResume" | "rackRemove" | "rackStore"
-            | "rackShow" | "rackInfo" | "rackCopy" => self.rack_action(method, a),
+            | "rackShow" | "rackInfo" | "rackCopy" | "rackSound" => self.rack_action(method, a),
+            "riftFit" => {
+                self.doc.check(rev()?)?;
+                let ids = parse::<Option<Vec<u32>>>(&a["ids"])?;
+                let profile = crate::rift::Profile::from_track(
+                    &self.doc.project,
+                    parse(&a["track"])?,
+                    ids.as_deref(),
+                )?;
+                crate::rift::fit_reply(&profile, a)
+            }
+            "soundDrop" => crate::device::Program::dropped(
+                a["text"].as_str().unwrap_or_default(),
+                parse(&a["kind"])?,
+            ),
+            "riftList" => Ok(crate::rift::library()),
+            "riftBorrow" => crate::rift::borrow(a),
+            "riftSimilar" => crate::rift::similar::reply(a),
+            "riftDirection" => crate::rift::variation(a),
+            "riftGesture" => crate::rift::performance(a),
             "waveList" => Ok(
                 json!({"presets":crate::wave::catalog(),"intervals":crate::wave::intervals(),"shapes":crate::wave::SHAPES,"init":crate::wave::Patch::default(),"strip":crate::effects::Strip::default()}),
             ),
@@ -553,6 +579,13 @@ impl Desktop {
                 let fx: crate::effects::Strip = parse(&a["settings"])?;
                 fx.check()?;
                 Ok(json!(fx.response(self.rack_rate as f32)))
+            }
+            "riftBytes" => Ok(json!(crate::rift::from_base64(
+                a["wav"].as_str().unwrap_or_default()
+            )?)),
+            "riftFile" => {
+                let bytes = workspace::read_limit(file(req)?, wav::MAX_BYTES as u64)?;
+                Ok(json!(crate::rift::from_wav(&bytes)?))
             }
             "waveFile" => {
                 let data = workspace::read_limit(file(req)?, wav::MAX_BYTES as u64)?;
@@ -650,11 +683,16 @@ impl Desktop {
                 }
                 Ok(Value::Null)
             }
-            "guide" => Ok(crate::guide::books(
-                a["language"]
+            "guide" => {
+                let english = a["language"]
                     .as_str()
-                    .map_or_else(crate::language::english, |lang| lang == "en"),
-            )),
+                    .map_or_else(crate::language::english, |lang| lang == "en");
+                Ok(if a["withIndex"] == true {
+                    crate::guide::reader(english)
+                } else {
+                    crate::guide::books(english)
+                })
+            }
             "guideImage" => crate::guide::illustration(a["id"].as_str().unwrap_or_default())
                 .map(Value::String)
                 .ok_or_else(|| "Иллюстрация не найдена".into()),
@@ -696,11 +734,11 @@ impl Desktop {
                 self.changed(d)
             }
             "edit" => {
-                let d = w.edit(parse(a)?, "Вы")?;
+                let d = w.edit_from(parse(a)?, "Вы", Some(&self.doc))?;
                 self.changed(d)
             }
             "undo" => {
-                let d = w.undo(rev()?, "Вы", a["redo"] == true)?;
+                let d = w.undo_from(rev()?, "Вы", a["redo"] == true, Some(&self.doc))?;
                 self.changed(d)
             }
             "etudes" => Ok(json!(crate::etudes::catalog())),
@@ -762,6 +800,9 @@ impl Desktop {
                     if method == "etude" {
                         return crate::etudes::project(parse(&a["edo"])?);
                     }
+                    if method == "demo" && a["rift"] == true {
+                        return demo::radio();
+                    }
                     if method == "demo" && a["window"] == true {
                         return crate::showpiece::score();
                     }
@@ -819,11 +860,16 @@ impl Desktop {
                 self.started = Instant::now();
                 Ok(Value::Null)
             }
-            "waveLibrary" | "waveRecall" | "waveStore" | "presetList" | "presetArchive"
-            | "presetSave" | "presetApply" => self.preset_command(method, a),
-            "favorites" | "waveFavorites" => {
+            "riftLibrary" | "riftRecall" | "riftStore" | "waveLibrary" | "waveRecall"
+            | "waveStore" | "presetList" | "presetArchive" | "presetSave" | "presetApply" => {
+                self.preset_command(method, a)
+            }
+            "favorites" | "waveFavorites" | "riftFavorites" => {
+                let rift = method == "riftFavorites";
                 let wave = method == "waveFavorites";
-                let path = w.root.join(if wave {
+                let path = w.root.join(if rift {
+                    "rift-favorites.json"
+                } else if wave {
                     "wave-favorites.json"
                 } else {
                     "favorites.json"
@@ -834,7 +880,9 @@ impl Desktop {
                 if let Some(values) = a.get("values") {
                     let mut list: Vec<u16> = parse(values)?;
                     list.retain(|i| {
-                        if wave {
+                        if rift {
+                            (1..=crate::rift::COUNT).contains(i)
+                        } else if wave {
                             (1..=crate::wave::COUNT).contains(i)
                         } else {
                             bank::valid(*i)
@@ -1293,6 +1341,7 @@ impl Desktop {
                 t.pan = source.pan;
                 t.tone = source.tone;
                 t.wave = source.wave.clone();
+                t.rift = source.rift;
                 t.external = source.external.clone();
                 t.fx = source.fx;
                 t.sample = source.sample.clone();
@@ -1349,30 +1398,41 @@ impl Desktop {
             }
             "save" => {
                 self.doc.check(rev()?)?;
-                let format: Format = parse(&a["format"])?;
                 let path = file(req)?;
-                if a.get("wave").is_some() || a.get("preset").and_then(Value::as_str).is_some() {
-                    if !matches!(format, Format::Lada) {
+                if a.get("wave").is_some()
+                    || a.get("rift").is_some()
+                    || a.get("preset").and_then(Value::as_str).is_some()
+                {
+                    if a["format"] != "lada" && a["format"] != "ladasynth" {
                         return Err("Пакет тембра сохраняется в формате .lada".into());
                     }
-                    let voice = if let Some(wave) = a.get("wave") {
-                        crate::presets::Preset::from_wave(
-                            a["sound_name"]
-                                .as_str()
-                                .or_else(|| a["title"].as_str())
-                                .unwrap_or_default(),
-                            parse(wave)?,
-                        )
+                    let name = a["sound_name"]
+                        .as_str()
+                        .or_else(|| a["title"].as_str())
+                        .unwrap_or_default();
+                    let voice = if let Some(rift) = a.get("rift") {
+                        crate::presets::Preset::from_rift(name, parse(rift)?)
+                    } else if let Some(wave) = a.get("wave") {
+                        crate::presets::Preset::from_wave(name, parse(wave)?)
                     } else {
                         crate::presets::load(w, a["preset"].as_str().unwrap_or_default())?
                     };
                     let mut only = voice.project()?;
+                    if a["format"] == "ladasynth" {
+                        let data =
+                            crate::device::Program::from_track(&only.tracks[0])?.sound_bytes()?;
+                        workspace::atomic_write(path, |out| {
+                            std::io::Write::write_all(out, &data).map_err(|e| e.to_string())
+                        })?;
+                        return Ok(json!({"path":path}));
+                    }
                     only.edo = self.doc.project.edo;
                     only.temperament = self.doc.project.temperament;
                     only.reference_hz = self.doc.project.reference_hz;
                     workspace::atomic_write(path, |out| w.bundle(&only, out))?;
                     return Ok(json!({"path":path}));
                 }
+                let format: Format = parse(&a["format"])?;
                 let region = Region {
                     from: parse::<Option<u32>>(&a["from"])?.unwrap_or(0),
                     to: parse(&a["to"])?,
@@ -1585,9 +1645,9 @@ impl Desktop {
                 self.seek = 0;
                 self.changed(d)
             }
-            "waveReview" => {
+            "waveReview" | "riftReview" => {
                 self.doc.check(rev()?)?;
-                takes::wave_sounds(
+                takes::instrument_sounds(
                     w,
                     self.doc.revision,
                     a["id"].as_str().unwrap_or(""),

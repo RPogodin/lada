@@ -117,8 +117,22 @@ fn render_message(
 }
 
 pub fn script() -> String {
+    script_with(ENGLISH)
+}
+
+// The standalone guide only needs translations used by the reader.
+// Its labels are ordinary uiText literals in the supplied source.
+pub(crate) fn reader_script(source: &str) -> String {
+    let labels: BTreeMap<_, _> = catalog()
+        .iter()
+        .filter(|(k, _)| source.contains(k.as_str()))
+        .collect();
+    script_with(&serde_json::to_string(&labels).expect("reader captions"))
+}
+
+fn script_with(values: &str) -> String {
     // Use JSON encoding and escape the HTML end tag for inline scripts.
-    let labels = ENGLISH
+    let labels = values
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
         .replace('&', "\\u0026");

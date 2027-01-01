@@ -15,11 +15,11 @@ Lada follows your Mac’s preferred language on first launch. Choose **EN** or *
 
 ## Lada Wave
 
-Use **Warm Current · Wave** in the project menu to open the first-launch arrangement. Select a track and click **Wave** below its name. Try **Felt Current** for a soft attack, **Carbon 808** for bass, or **Glacial** to carry a slow bend. Play a few keys below the controls. Adjacent keys use the actual project tuning, including unequal scales. The **−** and **+** buttons move by a whole octave.
+Use **Warm Current · Wave** in the project menu to open the first-launch arrangement. Select a track and open **Instruments → Lada Wave**. Try **Felt Current** for a soft attack, **Carbon 808** for bass, or **Glacial** to carry a slow bend. Play a few keys below the controls. Adjacent keys use the actual project tuning, including unequal scales. The **−** and **+** buttons move by a whole octave.
 
 ![Lada Wave with the preset browser, two oscillator displays and a row of playable pitches](figures/wave.png)
 
-Choose **One note**, **Phrase** or **In the mix** beside **Play**. When notes are selected, **Selection** uses the time between the first attack and the last release. **Original** replays the same interval with the saved sound. Turn off **Auto play** to browse silently. **Apply** writes the patch to the track in a single undo step. Closing the window discards the draft.
+Choose **One note**, **Riff**, **Chords**, **Phrase** or **In the mix** beside **Play**. When notes are selected, **Selection** uses the time between the first attack and the last release. **Original** replays the same interval with the saved sound. Turn off **Auto play** to browse silently. **Apply** writes the patch to the track in a single undo step. Closing the window discards the draft.
 
 ### Save and reuse a sound
 
@@ -34,13 +34,13 @@ Click **Save sound** and name your patch. In the standalone app, **⌘S** opens 
 
 Hold a key for a long note, drag across the keyboard for a run or play several notes together. Use the two physical rows **Z–/** and **Q–P**. Holding **Shift** while striking a computer key gives a softer attack. Field editing keeps the typing keys. The readout shows the last note you played.
 
-- Press **H** for **Hold**. In the 19 EDO demo, play **Z**, **M** and **W**. Keep **Auto play** on and press **↑ / ↓** or change a control. Wave strikes the chord again with each new sound. With **Auto play** off, changes take effect on the next key press.
-- Press a held pitch again to remove it. Switch **Hold** off to release the chord. **Esc** clears sounding keys before closing the editor. Switching windows also releases them. Each key has a 30-second safety limit. A ninth voice replaces the oldest.
+- Press **H** for **Latch**. In the 19 EDO demo, play **Z**, **M** and **W**. Keep **Auto play** on and press **↑ / ↓** or change a control. Wave strikes the chord again with each new sound. With **Auto play** off, changes take effect on the next key press.
+- Press a held pitch again to remove it. Switch **Latch** off to release the chord. **Esc** clears sounding keys before closing the editor. Switching windows also releases them. Each key has a 30-second safety limit. A ninth voice replaces the oldest.
 - If the project has a scale, press **S** for **Scale**. The typing rows and on-screen keys now follow its steps. Incoming MIDI notes snap to the nearest scale pitch. This changes audition only. Switching the layout releases sounding keys.
 
 In the standalone app, connect your MIDI keyboard before opening Wave. Draft sounds follow velocity, sustain (CC64), pitch bend, channel pressure and brightness (CC74). Bend range and channel assignments come from the MIDI input settings. The live bend is limited to one octave either way. Lada Roll sends the on-screen and typing keys to its audio output. These keys never trigger a second part on the DAW's MIDI output. A host may reserve typing shortcuts. Host MIDI keeps its normal routing.
 
-With **Auto play** on, hold down a key while dragging **Cutoff**, **B blend**, **Morph A** or **Output**. The sound changes as you drag. Let go of the control and the held note continues. With **Hold** latched, the chord plays again at the end of the drag so you can also judge the attack of a short sound.
+With **Auto play** on, hold down a key while dragging **Cutoff**, **B blend**, **Morph A** or **Output**. The sound changes as you drag. Let go of the control and the held note continues. With **Latch** latched, the chord plays again at the end of the drag so you can also judge the attack of a short sound.
 
 ### Find a sound
 
@@ -69,7 +69,7 @@ Click **Interval** or the blue **B tuning** label in **Voice**. Try **Twin Pines
 
 Choose a sound you like, then click **2** beside **Compare**. The first click copies sound 1, including any imported tables. Edit the filter or try a different preset. Use **1** and **2** to switch back and forth. Each side has its own undo history. **Original** still plays the sound on the track.
 
-With **Hold** and **Auto play** on, play a chord once to repeat it on each switch. Only the active sound goes to the track when you click **Apply**. Use **Save sound** on the other version to keep both. Closing the window clears the two drafts.
+With **Latch** and **Auto play** on, play a chord once to repeat it on each switch. Only the active sound goes to the track when you click **Apply**. Use **Save sound** on the other version to keep both. Closing the window clears the two drafts.
 
 ### Play an agent's sound
 
@@ -100,12 +100,14 @@ For a single cycle, start with **Init**, open **Harmonics / WAV** and select **S
 
 ## Track instruments
 
-Click **VST3 / AU** under the selected track in Lada or Lada Roll. Search for **Omnisphere**, choose the VST3 or Audio Unit entry and click **Connect & open**. Choose a patch in the instrument's own window. Installed instruments stay on your Mac.
+Press **⇧I** and double-click the instrument you want. Lada Rift, Lada Wave and installed plug-ins share one list. In the app, this list also includes the sound library. The sound name on the track reopens the current editor. For a gesture-controlled sound, follow the [Lada Rift walkthrough](INSTRUMENTS.md#lada-rift). The two built-in synths also [run as independent VST3 instruments](INSTRUMENTS.md#install-the-vst3-instruments).
+
+Click **Instruments** under the selected track in Lada or Lada Roll. Search for **Omnisphere**, choose the VST3 or Audio Unit entry and click **Connect & open**. Choose a patch in the instrument's own window. Installed instruments stay on your Mac.
 
 1. Match **Pitch bend** in Lada and the instrument. Start with ±2 semitones on both sides. A mismatch changes the tuning of every bent note. For long slides, allow a wider range on both sides.
-2. Start with **one** MIDI channel for a melody. For overlapping notes with independent bends, load the same patch on consecutive channels starting at 1 and set the channel count accordingly. A single-channel synth can cut off a conflicting voice. If the part needs a wider bend or more channels, **Use in Lada** fills the suggested values. Match them in the plug-in. If the part exceeds 16 channels or ±24 semitones, split it across tracks or use Wave.
-3. Return to **VST3 / AU → Open editor** to change the patch. Click **Save patch & routing** after making changes to keep them in the working score. Saving a **.lada** file or a DAW session also asks the plug-in for its current state. **Duplicate track** copies the current patch into an independent instance.
-4. When you open a standalone score, press **Space**, review the list and click **Connect & play**. You can also use **Reconnect** on an individual track. If a patch fails to load, use **Load without preset** and choose the sound again. **Wave** can replace a missing instrument. In Lada Roll, **Use main output** returns the track to the shared destination.
+2. Start with **one** MIDI channel for a melody. For overlapping notes with independent bends, load the same patch on consecutive channels starting at 1 and set the channel count accordingly. A single-channel synth can cut off a conflicting voice. If the part needs a wider bend or more channels, **Use in Lada** fills the suggested values. Match them in the plug-in. If the part exceeds 16 channels or ±24 semitones, split it across tracks or use the built-in Rift or Wave.
+3. Return to **Instruments → Open editor** to change the patch. Click **Save patch & routing** after making changes to keep them in the working score. Saving a **.lada** file or a DAW session also asks the plug-in for its current state. **Duplicate track** copies the current patch into an independent instance.
+4. When you open a standalone score, press **Space**, review the list and click **Connect & play**. You can also use **Reconnect** on an individual track. If a patch fails to load, use **Load without preset** and choose the sound again. Use **Instruments** to replace a missing plug-in with Rift or Wave. In Lada Roll, **Use main output** returns the track to the shared destination.
 
 Use compatible macOS VST3 instruments or Audio Unit music devices. The instrument must match the architecture of the running host, expose a usable audio output and support the desired pitch controls. Only load trusted plug-ins and projects. Instrument state is limited to 6 MiB per plug-in. Libraries, licenses and plug-in binaries stay on the original system. Send a WAV render to collaborators who do not have your instruments.
 

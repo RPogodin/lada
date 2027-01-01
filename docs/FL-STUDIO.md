@@ -4,6 +4,8 @@ Lada Roll is a **VST3 generator** with its own microtonal piano roll. Put it in 
 
 ![Lada Roll VST3 with four adjacent 24 EDO pitches above its velocity lane](figures/roll.png)
 
+**Using the FL piano roll?** Add [Lada Rift or Lada Wave](INSTRUMENTS.md) directly as a VST3 generator and choose the tuning in that window. To play either sound from Lada Roll instead, open **Instruments** on the track and double-click its built-in entry. If you send pitch bends to a separate VST3, leave that receiver at 12 EDO and match the bend ranges.
+
 ## Install the generator
 
 1. Download [LadaRoll-macOS.zip](https://github.com/RPogodin/lada/releases/latest/download/LadaRoll-macOS.zip) and extract it. The Universal plug-in requires macOS 13 or later. It is ad hoc signed and has no Apple notarization.
@@ -29,16 +31,16 @@ The check uses two short audio windows from this instance only. It never uses th
 
 ## Connect Omnisphere
 
-1. Select the track in the left column. Under its name, click **VST3 / AU**. Enter **Omnisphere**, select **VST3** or **Audio Unit**, then click **Connect & open**. The patch browser opens inside the instrument's own window.
+1. Select the track in the left column. Under its name, click **Instruments**. Enter **Omnisphere**, select **VST3** or **Audio Unit**, then click **Connect & open**. The patch browser opens inside the instrument's own window.
 2. Start with one sustained patch, standard tuning and A4 at 440 Hz. Turn off pitch modulation for this check.
 3. On MAIN, set **BEND UP** and **DOWN** to 2 semitones in magnitude. Set **Pitch bend ±2** in the track's instrument panel. Check the [patch bend settings](https://support.spectrasonics.net/manual/Omnisphere/main/controls/page04.html) again after loading a new sound.
 4. Choose one receiving channel and play the phrase. For independent bends, load matching parts on successive channels from 1. Set the number on the track. Use **Save patch & routing** after changing the patch. For long slides, allow enough bend range for both the tuning correction and the slide.
 
-Try **Wave** on a second track. Its [built-in synthesizer](EDITOR.md#lada-wave) follows each pitch directly. Assign another installed instrument on a third track if you like. All three play through this instance's stereo output. Open [FX](EDITOR.md#effects) for the note, track or master processor. For independent FL Studio mixer channels, use separate Lada Roll instances.
+Try **Instruments → Lada Wave** on a second track. Its [built-in synthesizer](EDITOR.md#lada-wave) follows each pitch directly. Assign another installed instrument on a third track if you like. All three play through this instance's stereo output. Open [FX](EDITOR.md#effects) for the note, track or master processor. For independent FL Studio mixer channels, use separate Lada Roll instances.
 
 ### Share one destination
 
-The dropdown above the grid serves tracks with no individual instrument. Change **Test tone** to a hosted synth, **Open AU** or **Open VST3**, then choose the channel layout below. Only the master strip acts on a synth shared by multiple tracks. Use **VST3 / AU** on the individual track to hear its own note and track inserts. A track with its own sound shows that instrument at the top. Click its name and choose **Use main output** to share the destination again.
+The dropdown above the grid serves tracks with no individual instrument. Change **Test tone** to a hosted synth, **Open AU** or **Open VST3**, then choose the channel layout below. Only the master strip acts on a synth shared by multiple tracks. Use **Instruments** on the individual track to hear its own note and track inserts. A track with its own sound shows that instrument at the top. Click its name and choose **Use main output** to share the destination again.
 
 ![Synth and MIDI settings for host transport, routing and pitch bend](figures/routing.png)
 
@@ -87,7 +89,7 @@ Use **MIDI panic** to release notes, reset bend and clear counters. If previews 
 
 Press **6**, [draw a stroke](EDITOR.md#continuum-roll) and choose **Parameter + → Volume**. Use a sustained patch and a slide within the configured bend range. Pull down for a dip, or switch to **Pan** and pull up to move right. Hold **⌘** or **Ctrl** and drag to turn the camera. **Esc** returns to pitch. Both curves stay active.
 
-- **Wave** processes every note independently. The volume plane at 80 plays at unity. There is about 4 dB of headroom above it.
+- **Rift** and **Wave** process every note independently. The volume plane at 80 plays at unity. There is about 4 dB of headroom above it.
 - **A dedicated plug-in** returns stereo audio for the track. The most recent note controls that return. Use separate tracks to isolate overlapping gestures.
 - **The shared destination** has a plug button beside Volume. Choose the stereo return, MIDI CC11 or an exposed VST3 parameter. The stereo return averages active channel values. Each automatable parameter has one assignment. A MIDI receiver or parameter reaches its maximum at the neutral volume level. Higher values apply only to internal audio processing. Start quietly.
 

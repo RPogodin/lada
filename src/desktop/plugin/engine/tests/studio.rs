@@ -15,8 +15,9 @@ fn rendered(p: Project, rate: f64) -> (Vec<f32>, Vec<f32>, Vec<Event>) {
             reset: 0,
             tone: 0,
             bypass: 0,
+            offline: 0,
         };
-        engine.process(c, a, b, &[], &mut |i, status, x, y| {
+        engine.process(c, a, b, &[], &mut |i, status, x, y, _| {
             msgs.push((i as usize + at, status, x, y))
         });
         engine.finish_mix(a, b);
@@ -49,6 +50,62 @@ fn pure() -> Project {
 fn peak(x: &[f32]) -> f32 {
     x.iter().copied().map(f32::abs).fold(0., f32::max)
 }
+#[test]
+fn offline_rift_uses_the_same_score_after_a_draft_and_a_seek() {
+    let mut p = project(vec![note(1, -3, 0, 480), note(2, 15, 320, 420)]);
+    let t = &mut p.tracks[0];
+    t.rift = Some(crate::rift::Patch::default());
+    t.fx.high = 2.;
+    p.fx.width = 88.;
+    t.notes[0].modulation.pan = vec![Control {
+        at: 0.75,
+        value: 91.,
+    }];
+    let (mut editor, mut e) = pair(p, Options::default());
+    let mut clock = Clock {
+        rate: 48000.,
+        bpm: 120.,
+        ppq: 0.,
+        playing: 1,
+        reset: 0,
+        tone: 0,
+        bypass: 0,
+        offline: 0,
+    };
+    let mut run = |c: Clock, n: usize| {
+        let mut l = vec![0.; n];
+        let mut r = l.clone();
+        e.process(c, &mut l, &mut r, &[], &mut |_, _, _, _, _| {
+            panic!("dedicated track")
+        });
+        e.finish_mix(&mut l, &mut r);
+        (l, r)
+    };
+    let expected = run(clock, 16951);
+    assert!(peak(&expected.0) > 0.01);
+    clock.playing = 0;
+    run(clock, 719);
+    editor
+        .command(Command::Tap {
+            step: 3,
+            pitch: 70.5,
+            velocity: 127,
+            token: 7,
+            seconds: 1.,
+            track: 0,
+            gesture: None,
+        })
+        .unwrap();
+    clock.playing = 1;
+    clock.offline = 1;
+    let actual = run(clock, 16951);
+    assert!(expected == actual, "a live preview changed the bounce");
+    assert!(
+        expected == run(clock, 16951),
+        "repeated bounce must reset inserts"
+    );
+}
+
 #[test]
 fn dedicated_wave_stays_in_tune_and_does_not_double_midi() {
     let mut p = pure();

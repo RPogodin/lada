@@ -207,14 +207,21 @@ async function presetPanel() {
           hide.disabled = false;
         }
       };
-    if (el('Pack'))
-      el('Pack').onclick = async () => {
+    if(el('Pack')&&['wave','rift'].includes(info.source)){
+      const exportButton=el('Pack').cloneNode();
+      exportButton.id='psVst';
+      exportButton.title=lab('Save a .ladasynth sound for the plug-in','Сохранить звук .ladasynth для плагина');
+      exportButton.textContent='VST3…';
+      el('Pack').after(exportButton);
+    }
+    for (const [button,format] of [[el('Pack'),'lada'],[el('Vst'),'ladasynth']])
+      if(button)button.onclick = async () => {
         check();
         const out = await rpc('save', {
           ...args,
           preset: item.voice.id,
           title: info.name.replace(/[\\/:]/g, '-'),
-          format: 'lada',
+          format,
         });
         if (out && active()) el('Summary').textContent = uiText('Инструмент сохранён без нот · ') + out.path;
       };
@@ -301,7 +308,7 @@ async function presetPanel() {
     check();
     const next = button.dataset.psTab;
     if (next === 'file') {
-      const src = await rpc('partFile', { format: 'lada' });
+      const src = await rpc('partFile', { format: 'lada', sound:true });
       if (!src) return;
       if (!active()) return rpc('partClose', { id: src.id });
       file = src;

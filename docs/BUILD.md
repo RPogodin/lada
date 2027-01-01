@@ -87,13 +87,23 @@ Use `LADA_ONLY_APP=1 scripts/package-mac.sh` to skip rendering examples. `LADA_L
 
 ### Include per-track VST3 and AU hosting
 
-Set `VST3_SDK` to the complete [SDK checkout](../plugin/BUILD.md) and put CMake on PATH before packaging. The app builds, signs and embeds the Universal `LadaTracks.dylib` helper in its Frameworks directory. A bare Cargo binary or a development app built without the SDK still supports Wave and FX. Use the official app archive for the full instrument selector.
+Set `VST3_SDK` to the complete [SDK checkout](../plugin/BUILD.md) and put CMake on PATH before packaging. The app builds, signs and embeds the Universal `LadaTracks.dylib` helper in its Frameworks directory. A bare Cargo binary or a development app built without the SDK still supports Rift, Wave and FX. Use the official app archive for the full instrument selector.
 
 ```sh
 python3 scripts/qa-track-mac.py dist/Lada.app dls
 ```
 
 This optional GUI check opens Apple DLS in a disposable score, stores a patch and verifies a stereo PCM24 bounce. Use `vst` or `au` in place of `dls` to test an installed, licensed copy of Omnisphere. Add `--lang ru` for the Russian interface.
+
+## Package Rift and Wave
+
+Follow the [instrument build](../plugin/BUILD.md#build-wave-and-rift-as-instruments) for the two VST3s. The signed helper in either bundle implements `edo mcp --vst` without an app installation. The app also supports `edo --workspace DIR mcp --rift --review-only`. All focused profiles have [MCP examples](MCP.md#rift-mcp).
+
+The following command makes a new archive with the original 24 EDO score, full mix, six portable sounds and the same riff rendered on each instrument. It asks Rift MCP for the timing, renders with the desktop engine and checks the exported sound files against the score.
+
+```sh
+python3 -I scripts/package-rift.py dist/Lada.app/Contents/MacOS/edo dist/Lada-Rift.zip
+```
 
 ## Assemble a release from a commit
 

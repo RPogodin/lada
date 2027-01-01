@@ -60,7 +60,7 @@ impl Engine {
             .iter()
             .filter(|n| n.source == Source::Idle)
             .count();
-        if track.is_some_and(|t| t.wave.is_some()) {
+        if track.is_some_and(|t| t.has_synth()) {
             return v.len.min(free);
         }
         let held = || {

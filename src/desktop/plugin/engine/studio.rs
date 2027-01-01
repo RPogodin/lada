@@ -4,14 +4,14 @@ use super::{Port, Project, Source, VOICE_LIMIT, Voice};
 use crate::{
     automation::Lane as Automation,
     effects::{Processor, Strip},
+    instrument,
     modulation::{Axis, dsp},
     rack::block::{Block, N, Pair},
-    wave,
 };
 
 struct Lane {
-    wave: Option<wave::Instrument>,
-    ambience: Option<wave::Space>,
+    wave: Option<instrument::Instrument>,
+    ambience: Option<instrument::Ambience>,
     host: Option<Box<Block>>,
     dedicated: bool,
     latest: Option<usize>,
@@ -35,7 +35,7 @@ impl Lane {
 }
 #[derive(Clone, Copy, Default)]
 struct Key {
-    oscillator: wave::Voice,
+    oscillator: instrument::Voice,
     insert: Processor,
     settings: Strip,
     gain: f32,
@@ -60,21 +60,14 @@ impl Studio {
             .tracks
             .iter()
             .map(|t| Lane {
-                wave: t
-                    .wave
-                    .as_ref()
-                    .map(|p| wave::Instrument::new(p, project.grid())),
-                ambience: t
-                    .wave
-                    .as_ref()
-                    .filter(|p| p.room + p.delay + p.chorus > 0.)
-                    .map(wave::Space::new),
-                host: t
-                    .external
-                    .as_ref()
-                    .and_then(|u| u.live.clone())
-                    .map(|slot| Box::new(Block::new(slot))),
-                dedicated: t.wave.is_some() || t.external.is_some(),
+                wave: instrument::Instrument::from_track(t, project.grid()),
+                ambience: instrument::Ambience::from_track(t),
+                host: t.external.as_ref().and_then(|u| {
+                    u.live
+                        .clone()
+                        .map(|slot| Box::new(Block::new(slot, u.bend)))
+                }),
+                dedicated: t.has_synth() || t.external.is_some(),
                 latest: None,
                 strip: Default::default(),
                 mix: [0.; 2],
@@ -92,7 +85,7 @@ impl Studio {
             separate: project
                 .tracks
                 .iter()
-                .any(|t| t.wave.is_some() || t.external.is_some()),
+                .any(|t| t.has_synth() || t.external.is_some()),
         })
     }
     pub fn separate(&self) -> bool {
@@ -164,26 +157,32 @@ impl Studio {
             }
         }
     }
-    pub fn start(&mut self, index: usize, v: &Voice, step: i32, fx: Strip, port: &Port) {
+    pub fn start(&mut self, index: usize, v: &Voice, step: i32, fx: Strip, seed: u32, port: &Port) {
         self.keys[index] = Key {
             insert: Processor::new(fx, port.rate as f32),
             settings: fx,
             ..Default::default()
         };
-        if let Some(lane) = self.lanes.get(v.track as usize)
+        if let Some(lane) = self.lanes.get_mut(v.track as usize)
             && let Some(w) = &lane.wave
         {
             let gain = (v.velocity as f32 / 127.).powf(1.33);
+            let mut oscillator = instrument::Voice::new(
+                w,
+                port.rate as f32,
+                self.bpm,
+                seed.wrapping_mul(2654435761),
+                gain,
+                step,
+                (0, 0.),
+            );
+            if let Some(instrument::Ambience::Rift(field)) = &mut lane.ambience
+                && let instrument::Voice::Rift(voice) = &mut oscillator
+            {
+                voice.charge = field.strike((v.speed * port.rate) as f32, port.rate as f32, gain);
+            }
             self.keys[index] = Key {
-                oscillator: wave::Voice::new(
-                    w,
-                    port.rate as f32,
-                    self.bpm,
-                    (v.serial as u32).wrapping_mul(2654435761),
-                    gain,
-                    step,
-                    (0, 0.),
-                ),
+                oscillator,
                 gain,
                 slot: v.track as usize,
                 active: true,
@@ -204,11 +203,16 @@ impl Studio {
     }
     pub fn reset(&mut self) {
         self.tails.clear();
+        // Invalidate the track and master inserts on a hard transport reset.
+        self.sr = 0.;
         for key in &mut self.keys {
             key.active = false
         }
         for lane in &mut self.lanes {
             lane.latest = None;
+            if let Some(room) = &mut lane.ambience {
+                room.clear();
+            }
             if let Some(h) = &mut lane.host {
                 h.reset()
             }
@@ -217,11 +221,12 @@ impl Studio {
     #[inline]
     fn sound(lane: &mut Lane, k: &mut Key, release: bool, sr: f32) {
         let Some(w) = &lane.wave else { return };
-        let raw = k.oscillator.frame(w, k.rate, release);
-        let [m, s] = if k.depth == dsp::UNITY {
+        let mut depth = k.depth;
+        let raw = k.oscillator.frame(w, k.rate, release, Some(&mut depth));
+        let [m, s] = if depth == dsp::UNITY {
             raw
         } else {
-            k.tone.run(raw, k.depth, 48000. / sr)
+            k.tone.run(raw, depth, 48000. / sr)
         };
         let out = k.insert.run([(m + s) * k.gain, (m - s) * k.gain]);
         for (sum, sample) in lane.mix.iter_mut().zip(out) {
@@ -293,10 +298,25 @@ impl Studio {
         }
         sum
     }
-    pub fn flush(&mut self, l: &mut [f32], r: &mut [f32], beat: f64, sample: f64, master: f32) {
+    pub fn flush(
+        &mut self,
+        l: &mut [f32],
+        r: &mut [f32],
+        beat: f64,
+        sample: f64,
+        master: f32,
+        offline: bool,
+    ) {
         for lane in &mut self.lanes {
             if let Some(host) = &mut lane.host {
-                host.process(l.len(), self.sr as f64, self.bpm as f64, beat, sample);
+                host.process(
+                    l.len(),
+                    self.sr as f64,
+                    self.bpm as f64,
+                    beat,
+                    sample,
+                    offline,
+                );
                 for (i, (a, b)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
                     let [x, y] = lane.strip.run(host.at(i));
                     *a += x * lane.gain[0] * master * 0.76;

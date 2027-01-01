@@ -1,0 +1,540 @@
+/* VST3. The host frame is the window. Keep transport and Apply out of it. */
+body.instrument {
+  display: block;
+  min-width: 0;
+  height: 100dvh;
+  background: #17191e;
+}
+.instrument #dialog:is(:has(#waveDesk), :has(#riftDesk)) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  background: var(--panel);
+}
+.instrument #dialog:has(#riftDesk) {
+  --foot: 53px;
+}
+.instrument #dialogBody,
+.instrument .studio {
+  flex: 1;
+}
+.instrument #dialogBody .riftBody,
+.instrument #dialogBody .waveBody {
+  height: auto;
+  flex: 1;
+}
+.instrument #dialog .dialogHead {
+  background-color: #1b1e23;
+  position: relative;
+}
+.instrument #dialog .dialogHead #modalName {
+  max-width: 42vw;
+}
+.instrument .dialogHead #modalName small {
+  display: none;
+}
+.instrument #dialog .riftTools #waveTakes button[aria-pressed='true'] {
+  background: #442f25;
+  color: var(--green);
+  border-color: #986145;
+}
+.instrument #dialog .riftTools button.icon {
+  min-width: 30px;
+}
+.instrument #dialog .dialogHead #waveInit {
+  min-height: 30px;
+}
+@media (max-width: 980px) {
+  .instrument #dialog .dialogHead {
+    gap: 5px;
+  }
+  .instrument #dialog .waveEntry button[data-voice] span {
+    font-size: 12px;
+  }
+}
+.instrument #dialog .waveTools,
+.instrument #dialog .riftTools {
+  position: static;
+  flex-shrink: 0;
+}
+#unitBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  position: relative;
+  z-index: 4;
+}
+#unitBar > button,
+#unitBar > select {
+  height: 31px;
+  min-height: 29px;
+  font-size: 12px;
+}
+#unitBar > button.icon {
+  width: 30px;
+}
+#unitBar > select {
+  width: 54px;
+  padding-inline: 5px;
+  margin-left: 4px;
+}
+#unitTuning {
+  gap: 5px;
+  padding-inline: 6px;
+  margin-right: 4px;
+  border: 1px solid var(--border);
+  background: var(--high);
+}
+#unitTuning[aria-expanded='true'] {
+  color: var(--green);
+}
+#unitTuning span {
+  max-width: 107px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  #unitTuning span {
+    max-width: 74px;
+  }
+}
+#unitTune,
+#linkMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 274px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  font-size: 12px;
+  white-space: normal;
+  border: 1px solid var(--border);
+  background: #21242a;
+  border-radius: 7px;
+  box-shadow: 0 10px 24px #07090c80;
+}
+#unitTune label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#unitTune input {
+  width: 88px;
+  height: 30px;
+  min-height: 30px;
+}
+#unitTune {
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#unitTune > * {
+  flex-shrink: 0;
+}
+#unitOffset {
+  color: var(--green);
+  font: 600 11px var(--mono);
+}
+#unitRegister,
+#unitRegister > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#unitRegister > div {
+  gap: 2px;
+}
+#unitRegister #unit_transpose {
+  width: 58px;
+  text-align: center;
+  padding: 0 3px;
+}
+#unitRegister button.action {
+  font-size: 11px;
+  width: 38px;
+  min-height: 30px;
+  padding: 0;
+}
+#unitAnchor {
+  align-self: flex-end;
+  margin-top: -5px;
+  color: var(--green);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#unitTune {
+  width: 290px;
+}
+@media (max-height: 600px) {
+  #unitTune {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  #unitTune p {
+    line-height: 1.35;
+  }
+}
+#unitTune #unitScale {
+  width: 100%;
+  margin-top: -3px;
+  height: 31px;
+  font-size: 13px;
+}
+#unitTune p {
+  line-height: 1.55;
+  color: var(--dim);
+  margin: 0;
+}
+.instrument .studioFoot {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.instrument #dialog .studioFoot #unitBypass {
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  min-height: 30px;
+  flex-shrink: 0;
+  color: var(--green);
+}
+.instrument #dialog .studioFoot #unitBypass[aria-pressed='true'] {
+  color: #baa8a4;
+  background: #443a36;
+}
+.instrument .studioFoot .check {
+  white-space: nowrap;
+}
+.instrument #dialog .studioFoot #labMode {
+  min-width: 84px;
+  font-size: 12px;
+  padding-inline: 8px 18px;
+}
+.instrument #dialog .studioFoot #labPlay {
+  min-width: 92px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.instrument #dialog .studioFoot #labPlay svg {
+  flex-shrink: 0;
+}
+@media (max-width: 980px) {
+  .instrument #dialog .studioFoot #labPlay {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+  }
+  .instrument #labPlay span {
+    display: none;
+  }
+}
+#unitActivity {
+  color: var(--dim);
+  font: 11px var(--mono);
+  white-space: nowrap;
+}
+.bypass #unitActivity::after {
+  content: attr(data-bypass);
+  margin-left: 8px;
+  color: #ffce96;
+}
+.unitOutput {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+  font-size: 12px;
+}
+#unitLevel {
+  --pct: 75%;
+  width: 88px;
+  min-width: 40px;
+  cursor: ew-resize;
+  background: linear-gradient(to right, var(--green) var(--pct), #434a55 var(--pct)) no-repeat center / 100%
+    3px;
+}
+#unitLevel::-webkit-slider-thumb {
+  background: var(--green);
+}
+#unitValue {
+  min-width: 34px;
+  text-align: right;
+  font: 12px var(--mono);
+}
+#unitMeter {
+  width: 76px;
+  display: grid;
+  grid-template-rows: 4px 4px;
+  gap: 2px;
+  background: #0d0f12;
+}
+#unitMeter div {
+  height: 4px;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: var(--green);
+}
+.instrument #waveKeys button.incoming {
+  background: var(--green);
+  color: #171a1c;
+  border-color: var(--green);
+}
+.instrument #waveKeys button.incoming kbd {
+  color: #171a1c;
+}
+#dialog #dialogError {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: calc(100% - 16px);
+  text-align: left;
+  background: #462329;
+  border: 1px solid #995454;
+  color: #fff5ee;
+  padding: 12px;
+  z-index: 15;
+  white-space: normal;
+}
+@media (max-width: 920px) {
+  .instrument #dialog #waveTakes span,
+  .instrument #unitActivity,
+  .instrument #modalName span,
+  .unitOutput label {
+    display: none;
+  }
+  .instrument .studioFoot {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .instrument .unitOutput {
+    gap: 6px;
+  }
+  .instrument #dialog .dialogHead #modalName {
+    max-width: 190px;
+  }
+  #unitMeter {
+    width: 54px;
+  }
+}
+@media (max-height: 610px) {
+  .instrument #dialog:has(.studio) {
+    --head: 42px;
+  }
+  .instrument #dialog .studioFoot {
+    padding-block: 5px;
+    min-height: 44px;
+  }
+}
+
+#unitMCP {
+  display: flex;
+  gap: 6px;
+  min-width: 55px;
+  justify-content: center;
+  padding-inline: 5px;
+  font: 600 11px var(--mono);
+  letter-spacing: 0.03em;
+}
+#unitMCP span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 6px;
+  height: 6px;
+  background: #737984;
+  border-radius: 50%;
+}
+#unitMCP.linked span {
+  background: var(--green);
+}
+#unitMCP.waiting span {
+  min-width: 15px;
+  height: 15px;
+  color: #15181e;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+#unitMCP.waiting,
+#unitMCP[aria-expanded='true'] {
+  color: var(--green);
+}
+#linkMenu {
+  width: 333px;
+  right: 4px;
+  gap: 13px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 38px #0009;
+}
+#linkMenu header,
+#linkMenu footer,
+.linkActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#linkMenu header,
+#linkMenu footer {
+  background: none;
+  padding: 0;
+  border: 0;
+}
+#linkMenu header {
+  font-size: 14px;
+}
+#linkMenu #linkSwitch:not(.primary) {
+  background: transparent;
+  color: var(--dim);
+  border-color: var(--border);
+}
+#linkMenu #linkSwitch:hover {
+  color: var(--text);
+  background: var(--high);
+}
+#linkMenu #linkSwitch.primary:hover {
+  background: #ffcfb3;
+  color: #15161a;
+}
+#linkMenu #linkClose {
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+}
+#linkMenu code {
+  font: 12px var(--mono);
+  color: var(--green);
+  user-select: text;
+  cursor: text;
+}
+#linkMenu #linkCode {
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#linkMenu p {
+  color: #c6cbd3;
+  line-height: 1.55;
+  margin: 0;
+}
+#linkMenu #linkInstructions p {
+  font-size: 11.5px;
+  color: var(--dim);
+  margin-top: 4px;
+}
+#linkMenu [hidden] {
+  display: none;
+}
+#linkReview {
+  display: grid;
+  gap: 12px;
+}
+#linkVariants {
+  display: grid;
+  gap: 4px;
+}
+#linkVariants button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  height: 34px;
+  text-align: left;
+  overflow: hidden;
+}
+#linkVariants small {
+  font-size: 11px;
+  width: 62px;
+  flex-shrink: 0;
+  text-align: center;
+}
+#linkVariants span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#linkMenu footer {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  justify-content: space-between;
+}
+#linkNotice {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+#linkMenu button:focus-visible,
+#unitMCP:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+#linkMenu #linkVariants button[aria-pressed='true'] span {
+  color: var(--green);
+}
+#linkVariants [aria-pressed='true'] {
+  color: var(--green);
+  background: var(--high);
+  box-shadow: inset 2px 0 var(--green);
+}
+#linkMenu .primary:not(:disabled) {
+  background: var(--green);
+  color: #141618;
+  font-weight: 600;
+}
+
+#linkMenu {
+  max-height: calc(100dvh - 60px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#linkSetup summary {
+  cursor: pointer;
+  color: var(--text);
+  padding: 3px 0;
+}
+#linkSetup summary:focus-visible {
+  outline: 2px solid var(--green);
+}
+#linkSetup[open] {
+  padding-bottom: 8px;
+}
+#linkSetup .linkActions {
+  margin: 8px 0;
+  justify-content: space-between;
+}
+#linkSetup select {
+  flex: 1;
+  background: var(--base);
+  height: 30px;
+}
+#linkSetup button {
+  min-width: 105px;
+}
+#linkConfig {
+  margin: 0;
+  padding: 9px 10px;
+  max-height: 72px;
+  overflow: auto;
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--base);
+  font: 11.5px/1.5 var(--mono);
+  user-select: text;
+  cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}

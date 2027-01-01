@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import qaTones from './qa-tones.cjs';
 import waveMcp from './qa-wave-mcp.mjs';
+import riftMcp from './qa-rift-mcp.mjs';
 const sdk = process.env.MCP_SDK || '@modelcontextprotocol/sdk';
 const { Client } = await import(sdk + '/client/index.js');
 const { StdioClientTransport } = await import(sdk + '/client/stdio.js');
@@ -1174,6 +1175,7 @@ try {
   assert.equal(stems.files.length, 1);
   assert.ok((await stat(stems.files[0])).size > 44);
   assert.equal((await call('transport', { action: 'stop', revision: after.revision })).acknowledged, false);
+  await riftMcp(Client, StdioClientTransport, resolve(process.argv[2] || 'target/debug/edo'), join(dir,'Rift MCP'));
   await waveMcp(Client, StdioClientTransport, resolve(process.argv[2] || 'target/debug/edo'), join(dir, 'Wave MCP'));
   const reviewer = new Client({ name: 'Lada QA • Review', version: '1' }, { capabilities: {} });
   try {

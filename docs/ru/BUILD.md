@@ -29,13 +29,28 @@ scripts/package-source.sh
 
 ### Поддержка VST3 и Audio Unit на дорожках
 
-Перед сборкой укажите полный путь к [VST3 SDK](../../plugin/BUILD.md) в `VST3_SDK` и добавьте CMake в PATH. Скрипт упаковки соберёт и подпишет Universal-библиотеку `LadaTracks.dylib` в папке Frameworks. В исполняемом файле Cargo и в сборке без SDK доступны Wave и FX. Для подключения внешних инструментов используйте полную сборку приложения.
+Перед сборкой укажите полный путь к [VST3 SDK](../../plugin/BUILD.md) в `VST3_SDK` и добавьте CMake в PATH. Скрипт упаковки соберёт и подпишет Universal-библиотеку `LadaTracks.dylib` в папке Frameworks. В исполняемом файле Cargo и в сборке без SDK доступны Rift, Wave и FX. Для подключения внешних инструментов используйте полную сборку приложения.
 
 ```sh
 python3 scripts/qa-track-mac.py dist/Lada.app dls --lang ru
 ```
 
 Эта дополнительная проверка откроет Apple DLS во временном проекте, сохранит состояние плагина и проверит стерео WAV 24 бит. Для проверки установленного и активированного Omnisphere вместо `dls` используйте `vst` или `au`.
+
+## Сборка Rift и Wave
+
+Подготовьте [VST3 SDK](../../plugin/BUILD.md#build-wave-and-rift-as-instruments). В архив `dist/Lada-Instruments-macOS.zip` входят два независимых VST3 для Mac и инструкции на двух языках. В каждом есть подписанный помощник `Contents/Helpers/lada-vst-mcp`. Для [связи с окном](MCP.md#vst3-mcp) достаточно одного из них. Настольное приложение умеет запускать тот же сервер командой `edo mcp --vst`.
+
+```sh
+source scripts/env.sh
+scripts/build-instruments.sh
+scripts/test-instruments.sh headless
+LADA_LANG=ru scripts/test-instruments.sh ui
+REUSE_INSTRUMENTS=1 scripts/package-instruments.sh
+python3 -I scripts/package-rift.py dist/Lada.app/Contents/MacOS/edo dist/Lada-Rift.zip
+```
+
+Последняя команда собирает редактируемую «Радиотень» в 24 EDO по данным собранного приложения. Она получает рифф через [Rift MCP](MCP.md#rift-mcp), записывает его всеми шестью тембрами и сверяет файлы `.ladasynth` с дорожками проекта. Для работы только над тембрами в редакторе используйте `edo --workspace DIR mcp --rift --review-only`.
 
 ## Сборка выпуска из коммита
 

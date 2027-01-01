@@ -18,6 +18,7 @@ module.exports = async function waveGestures(page) {
   };
   const initial = await page.evaluate(() => revision);
   await page.uncheck('#labAuto');
+  await require('./qa-sound-drop.cjs')(page,'wave');
   for (const [width, height] of [
     [840, 500],
     [1024, 720],
@@ -152,7 +153,8 @@ module.exports = async function waveGestures(page) {
   assert.match(await page.textContent('#mcpText'), /wave_patch/);
   await page.click('#closeDialog');
   assert.equal(await page.evaluate(() => revision), initial);
-  await page.click('#waveOpen');
+  await page.click('#rackOpen');
+  await page.dblclick('[data-unit="lada-wave"]');
   await page.waitForSelector('#waveDesk');
   console.log(
     'Wave • six pages at three sizes, dial precision, morph, local history, stars and both Wave MCP modes',

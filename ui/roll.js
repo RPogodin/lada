@@ -1255,28 +1255,6 @@ function firstInputRow() {
   if (!fiveGuide) return closestIndex(baseOctave * p.edo);
   return Math.max(0, inputRows.indexOf(fiveRootStep(p.tonic) + baseOctave * p.edo));
 }
-const pianoCodes = [
-  'KeyZ',
-  'KeyX',
-  'KeyC',
-  'KeyV',
-  'KeyB',
-  'KeyN',
-  'KeyM',
-  'Comma',
-  'Period',
-  'Slash',
-  'KeyQ',
-  'KeyW',
-  'KeyE',
-  'KeyR',
-  'KeyT',
-  'KeyY',
-  'KeyU',
-  'KeyI',
-  'KeyO',
-  'KeyP',
-];
 function toggleRecord() {
   if (armed) {
     if (counting()) transport('pause');
@@ -1550,7 +1528,8 @@ function keyDown(e) {
     return;
   }
   if (code === 'KeyI' && e.shiftKey) {
-    instrumentPanel();
+    e.preventDefault();
+    rackPanel().catch(fail);
     return;
   }
   if (code === 'KeyT' && e.altKey) {

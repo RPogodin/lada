@@ -65,13 +65,50 @@ function showOfflineTracks(resume) {
   };
   return true;
 }
+async function openTrackSound() {
+  const t = current();
+  if (t.rift) return riftPanel();
+  if (t.wave) return wavePanel();
+  if (t.external?.connected) return rpc('rackShow', { track: t.id, revision });
+  if (t.external) return rackPanel();
+  return instrumentPanel();
+}
 async function rackPanel() {
-  const ctx = await studioContext(),
+  const ctx = await studioContext(false),
     { rev, t } = ctx,
     plan = await rpc('rackPlan', { revision: rev, track: t.id }),
     ext = t.external,
     live = ext?.connected;
-  const format = (id) => (id.startsWith('v3-') ? 'VST3' : 'AU');
+  if (rev !== revision || current().id !== t.id) return studioStale();
+  const local = [
+    {
+      id: 'lada-rift',
+      name: 'Lada Rift',
+      icon: 'ribbon',
+      detail: lab('Draw a sound · 100 scenes', 'Нарисовать звук · 100 сцен'),
+      open: riftPanel,
+    },
+    {
+      id: 'lada-wave',
+      name: 'Lada Wave',
+      icon: 'wave',
+      detail: lab('Wavetable synth · 208 presets', 'Табличный синтезатор · 208 пресетов'),
+      open: wavePanel,
+    },
+  ];
+  if (!window.LADA_VST)
+    local.push({
+      id: 'lada-library',
+      name: lab('Sound library', 'Банк звуков'),
+      icon: 'keys',
+      detail: lab('1,024 instruments and your own sounds', '1 024 инструмента и свои тембры'),
+      open: instrumentPanel,
+    });
+  const builtIn = (id) => local.find((u) => u.id === id);
+  const format = (id) => (builtIn(id) ? 'Lada' : id.startsWith('v3-') ? 'VST3' : 'AU');
+  const localTrack = !!(t.rift || t.wave);
+  const currentId =
+    ext?.id || (t.rift ? 'lada-rift' : t.wave ? 'lada-wave' : window.LADA_VST ? undefined : 'lada-library');
   const fallback = window.LADA_VST
     ? lab('Use main output', 'На общий выход')
     : lab('Use library sound', 'Вернуть звук из банка');
@@ -79,8 +116,8 @@ async function rackPanel() {
     ? ext.name
     : ext
       ? ext.name + '  ·  ' + lab('Offline', 'Отключён')
-      : t.wave
-        ? t.patch_name || 'Lada Wave'
+      : localTrack
+        ? (t.rift ? 'Lada Rift' : 'Lada Wave') + ' · ' + (t.patch_name || 'Init')
         : window.LADA_VST
           ? lab('Main output', 'Общий выход')
           : t.sample?.name || t.patch_name || bank[t.instrument - 1].name;
@@ -88,24 +125,25 @@ async function rackPanel() {
     lab('Track instrument', 'Инструмент дорожки') + '  ·  ' + t.name,
     `<div id="rackSheet" class="stack">
     <div class="row"><strong class="rackName">${esc(label)}</strong>
-      <button id="rackEdit" class="action" ${live ? '' : 'hidden'}>${lab('Open editor', 'Окно плагина')}</button>
-      <button id="rackBack" class="action" ${ext || (window.LADA_VST && t.wave) ? '' : 'hidden'}>${fallback}</button></div>
-    <div class="row"><input type="search" id="rackFind" placeholder="${lab('Find a synth, e.g. Omnisphere', 'Найти синтезатор, например Omnisphere')}">
-      <select id="rackType" aria-label="${lab('Format', 'Формат')}">${opt('', 'VST3 + AU')}${opt('VST3', 'VST3')}${opt('AU', 'Audio Unit')}</select>
+      <button id="rackEdit" class="action" ${live || localTrack ? '' : 'hidden'}>${lab('Open editor', 'Открыть редактор')}</button>
+      <button id="rackBack" class="action" ${ext || (window.LADA_VST && localTrack) ? '' : 'hidden'}>${fallback}</button></div>
+    <div class="row"><input type="search" id="rackFind" aria-label="${lab('Search instruments', 'Найти инструмент')}" aria-controls="rackList" placeholder="${lab('Find a synth, e.g. Omnisphere', 'Найти синтезатор, например Omnisphere')}">
+      <select id="rackType" aria-label="${lab('Format', 'Формат')}">${opt('', lab('All formats', 'Все форматы'))}${opt('Lada', lab('Built in', 'Встроенные'))}${opt('VST3', 'VST3')}${opt('AU', 'Audio Unit')}</select>
       <button id="rackScan" class="action">${lab('Rescan', 'Обновить')}</button></div>
-    <div id="rackList"></div>
-    <div class="fields">
+    <div id="rackList" role="group" aria-label="${lab('Instruments', 'Инструменты')}"></div>
+    <div id="rackMidi" class="stack"><div class="fields">
       ${num('rackBend', lab('Pitch bend ± semitones', 'Pitch Bend ± полутонов'), ext?.bend || 2, 1, 24)}
       ${num('rackChannels', lab('MIDI channels from 1', 'MIDI-каналы с первого'), ext?.channels || 1, 1, 16)}
     </div>
     <div class="row" id="rackFit" hidden><small id="rackAdvice" role="status"></small>
       <button id="rackUse" class="action">${lab('Use in Lada', 'Задать в Lada')}</button></div>
-    <small>${lab(
+    <small id="rackTip">${lab(
       'Match the pitch bend range in your synth. For independent bends, load the same patch on every receiving channel.',
       'В синтезаторе задайте тот же диапазон Pitch Bend. Для независимых изгибов назначьте один тембр на каждый принимающий канал.',
-    )}</small>
+    )}</small></div>
     <small id="rackHelp">${lab('Double-click an installed instrument to use it on this track.', 'Дважды нажмите на инструмент, чтобы подключить его к дорожке.')}</small>
-    <div class="row"><button id="rackFresh" class="action" hidden>${lab('Load without preset', 'Без пресета')}</button>
+    <div class="row"><button id="rackRouting" class="action" aria-controls="rackMidi" aria-expanded="false" hidden>${lab('MIDI routing', 'Каналы MIDI')}</button>
+      <button id="rackFresh" class="action" hidden>${lab('Load without preset', 'Без пресета')}</button>
       <div class="spacer"></div><button id="rackLink" class="primary" disabled></button></div>
   </div>`,
     640,
@@ -114,7 +152,14 @@ async function rackPanel() {
     link = $('#rackLink'),
     find = $('#rackFind'),
     list = $('#rackList'),
-    help = $('#rackHelp');
+    help = $('#rackHelp'),
+    routing = $('#rackRouting'),
+    midi = $('#rackMidi');
+  routing.onclick = () => {
+    midi.hidden = !midi.hidden;
+    routing.setAttribute('aria-expanded', String(!midi.hidden));
+    if (!midi.hidden) $('#rackBend').focus();
+  };
   const bend = $('#rackBend'),
     count = $('#rackChannels');
   function advise() {
@@ -144,23 +189,65 @@ async function rackPanel() {
   }
   bend.oninput = count.oninput = advise;
   advise();
-  let chosen = ext?.id,
-    units = [],
+  let chosen = currentId,
+    notice = '',
+    units = [...local],
     busy = false,
     loading = false;
   const choose = (id) => {
+    const changed = chosen !== id;
     chosen = id;
     $$('#rackList button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.unit === id)));
     const same = ext && chosen === ext.id;
     link.disabled = busy || !chosen || (!same && !units.some((x) => x.id === chosen));
-    link.textContent =
-      same && live
+    const builtin = builtIn(chosen);
+    const own = same && live ? ext.track_pitch : /^v3-music\.lada\.(wave|rift)\.vst3\//.test(chosen);
+    if (changed && chosen && !builtin) {
+      bend.value = same ? ext.bend : own ? Math.min(24, Math.max(2, plan.bend)) : 2;
+      count.value = same ? ext.channels : own ? 16 : 1;
+      advise();
+    }
+    $('#rackTip').hidden = !!own;
+    routing.hidden = !own;
+    if (changed || !chosen || !own || !routing.hasAttribute('data-ready')) {
+      midi.hidden = !!builtin || !chosen || (!!own && $('#rackFit').hidden);
+      routing.setAttribute('aria-expanded', String(!midi.hidden));
+      routing.dataset.ready = 'true';
+    }
+    link.textContent = builtin
+      ? lab('Open', 'Открыть')
+      : same && live
         ? lab('Save patch & routing', 'Запомнить звук и каналы')
         : same
           ? lab('Reconnect', 'Подключить снова')
           : lab('Connect & open', 'Подключить и открыть');
     $('#rackFresh').hidden = !(same && ext.stored && !live);
-    if (same && live)
+    const paired = (id, kind) => id?.startsWith('v3-music.lada.' + kind + '.vst3/');
+    if (!chosen) help.textContent = '';
+    else if (builtin && live && ext.track_pitch && paired(ext.id, chosen.slice(5))) {
+      help.textContent = lab(
+        'Start with the current VST3 sound. Apply to switch to the built-in instrument.',
+        'Откроется текущий звук VST3. Нажмите «Применить», чтобы перейти на встроенный инструмент.',
+      );
+    } else if (own && ((t.rift && paired(chosen, 'rift')) || (t.wave && paired(chosen, 'wave')))) {
+      help.textContent = lab(
+        'Open this sound in the VST3. The preview keyboard starts in the project tuning.',
+        'Перенести текущий звук в VST3. Клавиатура плагина откроется в строе проекта.',
+      );
+    } else if (builtin) {
+      help.textContent =
+        chosen === 'lada-library'
+          ? lab('Choose a factory sound or a saved preset.', 'Выберите заводской или сохранённый звук.')
+          : lab(
+              'Follows the project tuning directly. Preview a sound before applying it to the track.',
+              'Играет в строе проекта. Можно послушать звук, прежде чем применить его к дорожке.',
+            );
+    } else if (same && live && own)
+      help.textContent = lab(
+        'Lada tunes this track. Your project saves the plug-in sound with it.',
+        'Строй задаёт дорожка Lada. Звук плагина сохранится вместе с проектом.',
+      );
+    else if (same && live)
       help.textContent = lab(
         'Save after changing the patch in the plug-in editor. Saving a .lada file also captures its current state.',
         'После настройки плагина запомните его звук здесь. При сохранении в .lada состояние тоже запишется.',
@@ -175,6 +262,11 @@ async function rackPanel() {
             'There is no saved patch. The instrument will open with its defaults.',
             'В проекте нет пресета. Инструмент откроется с исходными настройками.',
           );
+    else if (own)
+      help.textContent = lab(
+        'Opens a live VST3 editor. Lada sets the tuning and routes each voice automatically.',
+        'Откроется окно VST3. Lada настроит строй и распределит голоса по каналам.',
+      );
     else
       help.textContent = lab(
         'Open an installed instrument on this track. Only load plug-ins and projects you trust.',
@@ -182,51 +274,71 @@ async function rackPanel() {
       );
   };
   function render() {
+    const focusList = list.contains(document.activeElement);
     const terms = find.value.toLowerCase().trim().split(/\s+/),
       f = $('#rackType').value;
     const matches = units.filter(
-      (x) => (!f || format(x.id) === f) && terms.every((s) => x.name.toLowerCase().includes(s)),
+      (x) =>
+        (!f || format(x.id) === f) &&
+        terms.every((s) => (x.name + ' ' + (x.detail || '') + ' ' + format(x.id)).toLowerCase().includes(s)),
     );
     list.innerHTML =
       matches
         .map(
           (u) =>
-            `<button data-unit="${esc(u.id)}"><span>${esc(u.name.replace(/ · VST3$/, ''))}</span><small>${format(u.id)}</small></button>`,
+            `<button data-unit="${esc(u.id)}" class="${u.open ? 'rackLocal' : ''}" ${u.id === currentId ? 'aria-current="true"' : ''}>
+             ${icon(u.icon || 'plug', 18)}<span>${esc(u.name.replace(/ · VST3$/, ''))}${u.detail ? '<small>' + esc(u.detail) + '</small>' : ''}</span>
+             ${u.id === currentId ? '<b>' + lab('Current', 'Сейчас') + '</b>' : ''}<small>${u.open ? lab('Built in', 'Встроенный') : format(u.id)}</small></button>`,
         )
         .join('') ||
       `<p>${
-        units.length
+        units.length > local.length || find.value || f === 'Lada'
           ? lab('No matches', 'Совпадений нет')
           : lab(
               'No instruments found. Install a 64-bit VST3 or Audio Unit instrument and rescan.',
               'Не найдены инструменты. Установите 64-битный VST3 или Audio Unit и обновите список.',
             )
       }</p>`;
+    if (notice && f !== 'Lada')
+      list.insertAdjacentHTML('beforeend', `<p class="rackNotice">${esc(notice)}</p>`);
     choose(
       matches.some((x) => x.id === chosen) || (!find.value && !f && chosen === ext?.id && ext)
         ? chosen
         : matches[0]?.id,
     );
-    $('#rackList [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+    const active = $('#rackList [aria-pressed=true]');
+    if (focusList) (active || find).focus({ preventScroll: true });
+    active?.scrollIntoView({ block: 'nearest' });
   }
   async function scan() {
     if (loading || busy) return;
     loading = true;
-    list.textContent = lab('Scanning instruments…', 'Поиск инструментов…');
+    $('#rackScan').disabled = true;
+    $('#rackScan').textContent = lab('Scanning…', 'Поиск…');
     try {
       const data = await rpc('rackList');
       if (!el.isConnected) return;
-      units = data.list.sort(
-        (a, b) => a.name.localeCompare(b.name) || format(b.id).localeCompare(format(a.id)),
+      notice = data.offline
+        ? lab(
+            'Open Lada.app or Lada Roll with VST3 support for installed instruments.',
+            'Для внешних инструментов откройте Lada.app или Lada Roll с поддержкой VST3.',
+          )
+        : '';
+      units = local.concat(
+        data.list.sort((a, b) => a.name.localeCompare(b.name) || format(b.id).localeCompare(format(a.id))),
       );
       render();
     } catch (e) {
       if (el.isConnected) {
-        list.textContent = e.message;
-        choose(ext?.id);
+        notice = e.message;
+        render();
       }
     } finally {
       loading = false;
+      if (el.isConnected) {
+        $('#rackScan').disabled = false;
+        $('#rackScan').textContent = lab('Rescan', 'Обновить');
+      }
     }
   }
   async function run(op, extra = {}) {
@@ -240,7 +352,11 @@ async function rackPanel() {
       ...extra,
     };
     if (op === 'rackStore' || op === 'rackConnect') {
-      if (!$('#rackBend').reportValidity() || !$('#rackChannels').reportValidity()) return;
+      if (!bend.checkValidity() || !count.checkValidity()) {
+        if (midi.hidden) routing.click();
+        if (bend.reportValidity()) count.reportValidity();
+        return;
+      }
     }
     busy = true;
     link.disabled = true;
@@ -272,6 +388,12 @@ async function rackPanel() {
   }
   function connect(fresh = false) {
     if (!chosen || busy) return;
+    if (revision !== rev) return studioStale();
+    const builtin = builtIn(chosen);
+    if (builtin) {
+      close();
+      return builtin.open().catch(fail);
+    }
     if (chosen === ext?.id && live && !fresh) return run('rackStore');
     return run('rackConnect', { id: chosen, show: true, fresh });
   }
@@ -280,23 +402,52 @@ async function rackPanel() {
     const b = e.target.closest('button');
     if (b) choose(b.dataset.unit);
   };
+  function openSelected() {
+    if (link.disabled) return;
+    if (chosen === ext?.id && live) run('rackShow');
+    else connect();
+  }
   list.ondblclick = (e) => {
     const b = e.target.closest('button');
     if (b) {
       choose(b.dataset.unit);
-      if (chosen === ext?.id && live) run('rackShow');
-      else connect();
+      openSelected();
     }
   };
-  find.onkeydown = (e) => {
-    if (e.key === 'Enter' && !link.disabled) connect();
+  find.onkeydown = list.onkeydown = (e) => {
+    if (busy || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const search = e.target === find;
+    if (e.key === 'Enter' || (!search && e.key === ' ')) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (!search) choose(e.target.closest('button')?.dataset.unit);
+      openSelected();
+      return;
+    }
+    const rows = $$('#rackList button');
+    if (!rows.length) return;
+    let index = rows.findIndex((b) => b.dataset.unit === chosen);
+    if (e.key === 'ArrowDown') index = Math.min(rows.length - 1, index + 1);
+    else if (e.key === 'ArrowUp') index = index < 0 ? rows.length - 1 : Math.max(index - 1, 0);
+    else if (!search && e.key === 'Home') index = 0;
+    else if (!search && e.key === 'End') index = rows.length - 1;
+    else return;
+    e.preventDefault();
+    const row = rows[index];
+    choose(row.dataset.unit);
+    if (!search) row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest' });
   };
   $('#rackBack').onclick = () => run(ext ? 'rackRemove' : 'fallback');
-  $('#rackEdit').onclick = () => run('rackShow');
+  $('#rackEdit').onclick = () => {
+    if (!localTrack) return run('rackShow');
+    close();
+    openTrackSound().catch(fail);
+  };
   $('#rackFresh').onclick = () => connect(true);
   $('#rackScan').onclick = scan;
   find.oninput = $('#rackType').onchange = render;
   find.focus();
-  choose(chosen);
+  render();
   await scan();
 }

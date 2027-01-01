@@ -83,6 +83,7 @@ async function run() {
       (req) =>
         new Promise((resolve) => {
           if (req.method === 'intervalHear') intervalAuditions.push(req.args);
+          if (req.method === 'riftFile') req.path = require('./qa-rift-sample.cjs')(dir);
           if (req.method === 'waveFile') req.path = require('./qa-studio.cjs').table(dir);
           if (req.method === 'copySetup') {
             copiedSetup = req.args.text;
@@ -110,8 +111,8 @@ async function run() {
               'registerFile',
             ].includes(req.method)
           ) {
-            req.path = path.join(dir, req.args.wave && ['save','partFile'].includes(req.method)
-              ? 'wave-sound.lada' : 'ui.' + req.args.format);
+            req.path = path.join(dir, (req.args.wave||req.args.rift) && ['save','partFile'].includes(req.method)
+              ? req.args.rift?'rift.ladasynth':'wave-sound.lada' : 'ui.' + req.args.format);
           }
           pending.set(req.id, (reply) => {
             if (reply.error) {
@@ -3318,8 +3319,9 @@ async function run() {
     await require('./qa-answers.cjs')(page);
     await require('./qa-pitch.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
     await require('./qa-octave.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);
-    // ui-stdio has no native plug-in host. Check the actionable message.
-    expectedError = 'rackList · Откройте Lada.app или Lada Roll с поддержкой VST3';
+    // Built-in instruments remain available without a native plug-in host.
+    await require('./qa-rift.cjs')(page);
+    await require('./qa-rift-review.cjs')(page,(name,args)=>sendMcp(name,args).structuredContent);
     await require('./qa-studio.cjs')(page);
     assert.equal(expectedError, null);
     await require('./qa-wave-review.cjs')(page, (name, args) => sendMcp(name, args).structuredContent);

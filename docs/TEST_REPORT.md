@@ -12,6 +12,12 @@ Run the [source checks](BUILD.md) and [VST3 host checks](../plugin/BUILD.md) bef
 | Workspace | Track previews, compact sidebar, overview pan and edge zoom, Escape, lane height and tuning comparisons without changing the score |
 | Continuum | Both languages at 840 × 500, freehand and reverse drawing, Z locking, region erasing, cuts, pen pressure samples, exact values, per-axis zoom and reduced motion |
 | Expression | Eight independent controls, sliced envelopes across notes, unison gain, a bass anchor and MIDI round trips in three formats |
+| Rift bank | Render all 100 sounds, check finite output and distinct signals. Measure a fine pitch offset in 24 EDO. Check the six-part demo and portable sound settings |
+| Rift editor | Draw a path, play and replay a timed gesture, borrow an attack or sustain, compare a fit with the original and test both WAV input methods. Drop sound files into either editor and check tuning, output, undo and rejection of mismatched instruments |
+| Rift suggestions | Rank a short, low line and sustained chords, compare each result with the individual fit and check the same options through MCP |
+| Rift MCP | Compare drafts in context and on one riff. Verify borrowing, gesture timing, recording profiles, ringing intervals, review-only access and direct application |
+| VST3 instruments | Test both sample formats, independent bends, unequal tunings, sustain and expression. Check helper discovery, host automation, preview isolation and state recall |
+| VST3 MCP | Share two real editor windows. Offer two variations from the helper, keep one by hand, dismiss the other and verify that closing the window revokes access |
 | Wave library | Round-trip a patch with two 16-frame tables through a workspace and a portable file, check score isolation, case-insensitive Cyrillic search, recall, undo and MCP permissions |
 | Wave keyboard | Check short taps in one audio block, eight voices, independent releases, Hold, scale mapping, simulated MIDI sustain, focus loss and a VST3 draft with the host stopped |
 | Wave intervals | Compare a bent voice against a fixed reference across a glide, test each unequal tuning, check VST3 at 44.1, 48 and 96 kHz and compare MCP frequencies with both modes |
@@ -37,4 +43,4 @@ python3 -I scripts/listening/build.py dist/Lada.app/Contents/MacOS/edo target/li
 python3 -I scripts/release-smoke.py
 ```
 
-The release test checks packaged projects against the editor, reopens the 23 score examples, inspects MIDI exports and verifies the example WAV measurements. FL Studio hardware and instrument results have [separate compatibility notes](ROLL-QA.md).
+The release test checks packaged projects against the editor, reopens the 24 score examples, inspects MIDI exports and verifies the example WAV measurements. FL Studio hardware and instrument results have [separate compatibility notes](ROLL-QA.md).

@@ -32,7 +32,17 @@ impl Line {
         self.low += a * (v - self.low);
         self.dc += hp * (self.low - self.dc);
         let out = self.low - self.dc;
-        if out.abs() < 1e-19 { 0. } else { out }
+        if out.abs() < 1e-19 {
+            if self.low.abs() < 1e-20 {
+                self.low = 0.;
+            }
+            if self.dc.abs() < 1e-20 {
+                self.dc = 0.;
+            }
+            0.
+        } else {
+            out
+        }
     }
     #[inline]
     fn push(&mut self, s: f32) {
@@ -74,6 +84,33 @@ impl Space {
             decay: 0.176 + 0.00155 * p.tail,
             brightness: 0.94 - p.damping * 0.0086,
         }
+    }
+    pub(crate) fn clear(&mut self) {
+        for line in self
+            .chorus
+            .iter_mut()
+            .flatten()
+            .chain(self.delay.iter_mut().flatten())
+            .chain(self.room.iter_mut().flatten())
+        {
+            line.buf.fill(0.);
+            line.write = 0;
+            line.low = 0.;
+            line.dc = 0.;
+        }
+        self.phase = 0.;
+        self.frame = 0;
+        self.modulation.fill(0.);
+        self.step.fill(0.);
+        self.echo_len = 0.;
+    }
+    /// Rift controls the room as one scene. The feedback matrix has
+    /// spectral radius sqrt(8), so even the longest setting stays below 1.
+    pub(crate) fn scene(&mut self, size: f32, pulse: f32) {
+        self.wet[2] = 0.025 + 0.535 * pulse * pulse;
+        self.repeats = 0.16 + 0.36 * size;
+        self.decay = 0.197 + 0.132 * size.sqrt();
+        self.brightness = 0.69 + 0.147 * size;
     }
     pub fn run(&mut self, mut x: Pair, rate: f32, bpm: f32) -> Pair {
         let scale = (rate / 48000.).clamp(0.25, 4.);

@@ -80,14 +80,12 @@ impl Processor {
     }
 }
 
-#[cfg(feature = "plugin")]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Smoother {
     value: Values,
     target: Values,
     left: u32,
 }
-#[cfg(feature = "plugin")]
 impl Default for Smoother {
     fn default() -> Self {
         Self {
@@ -97,7 +95,6 @@ impl Default for Smoother {
         }
     }
 }
-#[cfg(feature = "plugin")]
 impl Smoother {
     pub fn set(&mut self, values: Values, frames: u32) {
         if self.target != values || frames == 0 {

@@ -7,12 +7,12 @@ struct LRControl;
 struct LRAudio;
 struct LRClock {
     double rate, bpm, ppq;
-    int32_t playing, reset, tone, bypass;
+    int32_t playing, reset, tone, bypass, offline;
 };
 struct LRInput {
     int32_t offset, id, key, velocity;
 };
-using LRSink = void (*)(void *, uint32_t, uint8_t, uint8_t, uint8_t);
+using LRSink = void (*)(void *, uint32_t, uint8_t, uint8_t, uint8_t, uint8_t);
 LRControl *lr_new(LRAudio **, const char *);
 void lr_drop(LRControl *, LRAudio *);
 void lr_free(char *);

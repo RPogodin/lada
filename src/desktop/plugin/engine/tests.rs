@@ -47,11 +47,12 @@ fn block(
             reset: 0,
             tone: 0,
             bypass: 0,
+            offline: 0,
         },
         &mut left,
         &mut right,
         input,
-        &mut |i, status, x, y| msgs.push((i as usize, status, x, y)),
+        &mut |i, status, x, y, _| msgs.push((i as usize, status, x, y)),
     );
     assert!(msgs.iter().all(|m| m.0 < n && m.2 < 128 && m.3 < 128));
     msgs
@@ -269,11 +270,12 @@ fn edit_storm_panic_seek_and_bypass_do_not_leave_notes() {
             reset: 0,
             tone: 1,
             bypass: 1,
+            offline: 0,
         },
         &mut [0.; 512],
         &mut [0.; 512],
         &[],
-        &mut |i, s, a, b| events.push((i as usize, s, a, b)),
+        &mut |i, s, a, b, _| events.push((i as usize, s, a, b)),
     );
     assert_eq!(messages(&events, 128), [(0, 0, 74)]);
     assert!(messages(&events, 144).is_empty());
@@ -365,11 +367,12 @@ fn test_meter_reports_only_the_last_request_and_never_touches_host_state() {
                     reset: 0,
                     tone: 1,
                     bypass: 0,
+                    offline: 0,
                 },
                 &mut left,
                 &mut right,
                 &[],
-                &mut |_, _, _, _| {},
+                &mut |_, _, _, _, _| {},
             );
             e.measure(&left, &right, 48000., exclusive);
         }

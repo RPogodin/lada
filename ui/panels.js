@@ -22,8 +22,6 @@ function whenPanelCloses(stop) {
     stop();
   });
 }
-const opt = (v, text, selected = false) =>
-  `<option value="${esc(v)}" ${selected ? 'selected' : ''}>${esc(text)}</option>`;
 const num = (id, label, v, min, max, step = 1) =>
   `<label>${label}<input required type="number" step="${step}" min="${min}" max="${max}" id="${id}" value="${v}"></label>`;
 const field = (id, label, v, max = 96) =>
@@ -103,6 +101,7 @@ function projectItems(showExamples = true) {
       ? [
           null,
           ['note', uiText('Открыть пример'), '19 EDO', () => replaceProject('demo')],
+          ['wave', uiText('Радиотень') + ' · Rift', '24 EDO', () => replaceProject('demo', {rift:true})],
           ['wave', lab('Warm Current · Wave','Тёплое течение · Wave'), '19 EDO', () => replaceProject('demo', {wave:true})],
           ['wave', uiText('Акустический квартет'), '19 EDO', () => replaceProject('demo', { acoustic: true })],
           ['layers', uiText('Пока горит окно'), '12 → 31 EDO', () => replaceProject('demo', { window: true })],
@@ -469,7 +468,7 @@ async function instrumentPanel(suggested) {
   mark();
   function pick() {
     if (revision !== started) return fail(uiText('Партитура обновлена. Откройте библиотеку заново'));
-    if (!t.sample && !t.wave && !t.external && !t.patch_name && choice === t.instrument && !customTone(t.tone)) return close();
+    if (!t.sample && !t.wave && !t.rift && !t.external && !t.patch_name && choice === t.instrument && !customTone(t.tone)) return close();
     setTrack({ instrument: choice }, uiText('Тембр'), t.id);
     close();
   }
@@ -1149,6 +1148,9 @@ async function soundPanel() {
 }
 let mcpClients = [];
 function mcpAccessName(mode) {
+  if(mode==='vst')return lab('VST3 · Open instruments','VST3 · Открытые синтезаторы');
+  if(mode==='rift-review')return lab('Rift · Proposals only','Rift · Только предложения');
+  if(mode==='rift')return lab('Rift · Apply and save','Rift · Применять и сохранять');
   if (mode === 'wave-review') return lab('Wave · Proposals only', 'Wave · Только предложения');
   if (mode === 'wave') return lab('Wave · Apply and save', 'Wave · Применять и сохранять');
   return mode === 'review' ? uiText('Только предложения') : uiText('Прямое редактирование');
@@ -1188,7 +1190,7 @@ function connectMcp() {
     </div>
     <div class="stack tight">
       <div class="row"><h3>Новое подключение</h3><select id="mcpAccess" aria-label="Режим нового подключения">
-      ${['review','direct','wave-review','wave'].map(mode => opt(mode, mcpAccessName(mode))).join('')}</select></div>
+      ${['review','direct','rift-review','rift','wave-review','wave','vst'].map(mode => opt(mode, mcpAccessName(mode))).join('')}</select></div>
       <p id="mcpRights"></p>
     </div>
     <div class="stack tight">
@@ -1202,7 +1204,7 @@ function connectMcp() {
       <pre id="mcpText" tabindex="0"></pre>
       <small id="mcpHow"></small>
     </div>
-    <div class="row"><small>Клиент видит активную мелодию и следующие проекты в этой папке. Настройки уже открытых подключений сохраняются.</small>
+    <div class="row"><small id="mcpFolderNotice">Клиент видит активную мелодию и следующие проекты в этой папке. Настройки уже открытых подключений сохраняются.</small>
       <button id="mcpBack" class="big action">К заданию</button>
     </div>
   </div>`,
@@ -1218,8 +1220,11 @@ function connectMcp() {
     clearTimeout(revert);
     const review = access.value.endsWith('review');
     const wave = access.value.startsWith('wave');
-    const server = wave ? 'lada-wave' : 'lada';
-    const args = ['mcp', ...(wave ? ['--wave'] : []), ...(review ? ['--review-only'] : []), '--workspace', root];
+    const rift=access.value.startsWith('rift');
+    const vst=access.value==='vst';
+    const instrument=vst?'vst':rift?'rift':wave?'wave':'';
+    const server=instrument?'lada-'+instrument:'lada';
+    const args = vst?['mcp','--vst']:['mcp', ...(instrument ? ['--'+instrument] : []), ...(review ? ['--review-only'] : []), '--workspace', root];
     const config = { mcpServers: { [server]: { command: binary, args } } };
     const captions = {
       codex:
@@ -1232,7 +1237,7 @@ function connectMcp() {
         'codex mcp add ' + server + ' -- ' +
         shell(binary) +
         ' mcp ' +
-        (wave ? '--wave ' : '') +
+        (instrument ? '--'+instrument+' ' : '') +
         (review ? '--review-only ' : '') +
         '--workspace ' +
         shell(root),
@@ -1256,6 +1261,24 @@ function connectMcp() {
           'Агент может читать партитуру, слушать заводские и сохранённые звуки Wave и предлагать патчи. Вы выбираете звук для дорожки.')
         : lab('The agent can audition Wave patches, add copies to My sounds and replace track instruments. Notes and tuning stay intact.',
           'Агент может слушать тембры Wave, добавлять копии в «Мои звуки» и заменять инструменты дорожек. Ноты и строй сохраняются.');
+    }
+    if(rift){
+      captions.json=lab('Add lada-rift to mcpServers in your local stdio client and restart it.',
+          'Добавьте lada-rift в mcpServers локального клиента с поддержкой stdio и перезапустите его.');
+      texts.task=lab('Use lada-rift. Read score, studio and collaboration. Find a scene with rift_search. Make a clear, close version and a wider alternative using rift_patch. If the track has notes, use rift_fit and preview, otherwise compare with rift_audition. Keep the notes and tuning intact. Propose both drafts and tell me what to listen for.',
+        'Подключись к lada-rift. Прочитай score, studio и collaboration. Найди сцену через rift_search и сделай через rift_patch два варианта, близкий и объёмный. Если ноты уже есть, используй rift_fit и preview. Иначе сравни через rift_audition. Сохрани ноты и строй. Пришли оба draft_id через propose и объясни, что послушать.');
+      $('#mcpRights').textContent=review?lab('The agent can listen, draw a timbre and propose Rift sounds. You choose which one to keep.','Агент может слушать проект, рисовать тембр и предлагать звуки Rift. Вы выбираете, какой оставить.')
+        :lab('The agent can design, save and apply Rift sounds. Notes and tuning stay intact.','Агент может создавать, сохранять и применять звуки Rift. Ноты и строй сохраняются.');
+    }
+    $('#mcpFolderNotice').hidden=vst;
+    if(vst){
+      captions.json=lab('Add lada-vst to mcpServers and restart your local client. Then open MCP in a Lada instrument window.',
+        'Добавьте lada-vst в mcpServers и перезапустите локальный клиент. Затем откройте MCP в окне синтезатора Lada.');
+      texts.codex='codex mcp add lada-vst -- '+shell(binary)+' mcp --vst';
+      texts.task=lab('Use lada-vst. Find my shared window with vst_list and capture its sound with vst_capture. If several windows are shared, ask for my code. Make two versions of the sound, one close and one spacious. Compare them on the same keys using vst_audition. Send both with vst_propose for me to choose.',
+        'Используй lada-vst. Найди открытое для MCP окно через vst_list, если их несколько, спроси у меня код. Получи звук через vst_capture. Сделай две версии тембра, близкую и объёмную. Сравни их на одних клавишах через vst_audition и пришли обе через vst_propose на мой выбор.');
+      $('#mcpRights').textContent=lab('In the Lada Wave or Rift VST3 window, click MCP and share that window. The agent can read its sound and suggest variations. Only you can apply a sound. The score stays private.',
+          'В окне VST3 Lada Wave или Rift нажмите MCP и откройте доступ. Агент увидит тембр и сможет прислать варианты. Звук применяете только вы. Партитура остаётся закрытой.');
     }
     output.textContent = texts[tab];
     $('#mcpHow').textContent = captions[tab];
@@ -1458,10 +1481,11 @@ async function mcpPanel(options) {
     focusNotes(false);
     toast(accepted === null ? uiText('Запрос закрыт') : uiText('Вариант принят'));
   };
-  const wave = ready && review.takes[0]?.wave_track;
-  if (wave && !options?.notes && review.takes.every((t) => t.wave_track === wave)) {
+  const source = ready && review.takes[0]?.rift_track ? 'rift' : 'wave';
+  const soundTrack=ready && review.takes[0]?.[source+'_track'];
+  if (soundTrack && !options?.notes && review.takes.every(t=>t[source+'_track']===soundTrack)) {
     if (playing) await transport('pause');
-    const bank = await rpc('waveReview', { revision: review.revision, id: review.id, index: 0 });
+    const bank = await rpc(source+'Review', { revision: review.revision, id: review.id, index: 0 });
     if (revision !== review.revision) return studioStale();
     return waveComparison(review, bank, decide);
   }
@@ -1500,7 +1524,7 @@ async function mcpPanel(options) {
     <div class="take"><button class="action" data-listen="${i - 1}" title="Прослушать">${icon('play', 14)}</button>
     <div><h3>${esc(t.name)} · ${esc(reviewTuning(t))}</h3><small>${esc(t.description)}</small>${t.wav ? uiText`<small>WAV · ${esc(t.wav.instrument)} · ${fmt(t.wav.root_hz, 2)} Гц</small>` : ''}</div>
     <div class="row">
-      ${t.wave_track == null ? '' : `<button type="button" class="action" data-wave-review="${i - 1}" title="${lab('Play this sound in Wave before accepting', 'Сыграть на этом звуке в Wave до принятия')}">${icon('wave', 14)}Wave</button>`}
+      ${t.rift_track!=null ? `<button type="button" class="action" data-wave-review="${i-1}" title="${lab('Play this sound in Rift before accepting','Сыграть на этом звуке в Rift до принятия')}">${icon('ribbon',14)}Rift</button>` : t.wave_track == null ? '' : `<button type="button" class="action" data-wave-review="${i - 1}" title="${lab('Play this sound in Wave before accepting', 'Сыграть на этом звуке в Wave до принятия')}">${icon('wave', 14)}Wave</button>`}
       <button class="action" data-inspect="${i - 1}">${icon('chart', 14)}Карта</button>
     </div>
     ${i ? uiText`<button class="primary" data-accept="${i - 1}">Принять</button>` : ''}</div>`,

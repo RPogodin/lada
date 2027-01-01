@@ -112,18 +112,23 @@ impl State {
     }
 
     #[inline]
-    pub fn apply(&mut self, table: &[Key], age: u64, live: Option<Pair>, sample: Pair) -> Pair {
+    pub fn controls(&mut self, table: &[Key], age: u64, live: Option<Pair>) -> Option<dsp::Values> {
         let mut values = if self.cursor < self.end {
             self.read(table, age)
         } else if live.is_some() {
             dsp::UNITY
         } else {
-            return sample;
+            return None;
         };
         if let Some([p, s]) = live {
             values[0] = p;
             values[1] = s;
         }
-        self.processor.run(sample, values, 1.)
+        Some(values)
+    }
+
+    #[inline]
+    pub fn apply(&mut self, controls: Option<dsp::Values>, sample: Pair) -> Pair {
+        controls.map_or(sample, |values| self.processor.run(sample, values, 1.))
     }
 }

@@ -1,8 +1,10 @@
 // Standalone macOS check. No real device is opened or sent any events.
 // Compile only for this check, not into the application bundle.
+#import "../native/midi_output.m"
 #import "../native/window.m"
 #import <mach/mach_time.h>
 
+void lr_tracks(const LTHApi *api) { abort(); }
 char *lada_command(void *ctx,const char *command) { abort(); }
 void lada_free(char *r) { abort(); }
 void lada_audio(void *ctx,float *out,size_t count) { abort(); }

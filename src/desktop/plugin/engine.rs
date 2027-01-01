@@ -128,7 +128,7 @@ impl Plan {
             if !p.audible(t) || t.gain == 0. {
                 continue;
             }
-            let dedicated = t.wave.is_some() || t.external.is_some();
+            let dedicated = t.has_synth() || t.external.is_some();
             if !dedicated && options.routing == Routing::Tracks && i + options.first as usize > 16 {
                 missing += t.notes.len();
                 continue;
@@ -140,7 +140,7 @@ impl Plan {
                     &n.bend,
                     t.external.as_ref().map_or(options.bend, |e| e.bend),
                 );
-                clipped += usize::from(clip && t.wave.is_none());
+                clipped += usize::from(clip && !t.has_synth());
                 let gain = t.gain as f64 / 0.8 * t.automation.at(Lane::Expression, n.start);
                 if gain <= 0. && !dedicated {
                     continue;
@@ -568,8 +568,9 @@ pub struct Clock {
     pub reset: i32,
     pub tone: i32,
     pub bypass: i32,
+    pub offline: i32,
 }
-pub type Emit<'a> = dyn FnMut(u32, u8, u8, u8) + 'a;
+pub type Emit<'a> = dyn FnMut(u32, u8, u8, u8, u8) + 'a;
 struct Attack {
     src: Source,
     step: i32,
@@ -581,6 +582,7 @@ struct Attack {
 }
 struct Port<'a> {
     offset: u32,
+    bend: u8,
     rate: f64,
     send: &'a mut Emit<'a>,
 }
@@ -593,7 +595,7 @@ impl Port<'_> {
         }
     }
     fn message(&mut self, code: u8, ch: u8, a: u8, b: u8) {
-        (self.send)(self.offset, code | ch, a, b)
+        (self.send)(self.offset, code | ch, a, b, self.bend)
     }
 }
 const VOICE_LIMIT: usize = 32;
@@ -620,6 +622,7 @@ pub struct Engine {
     gate: Option<i32>,
     muted: bool,
     bypassed: bool,
+    offline: bool,
     control: u32,
     expires: u64,
     release: f32,
@@ -673,6 +676,7 @@ pub fn pair(p: Project, options: Options) -> (Editor, Engine) {
             muted: false,
             gate: None,
             bypassed: false,
+            offline: false,
             control: 0,
             expires: u64::MAX,
             release: 0.,
@@ -822,22 +826,28 @@ impl Engine {
         let ch = self.channel(track);
         // A preview can address a MIDI part without a score lane.
         let t = self.plan.p.tracks.get(track as usize);
-        let wave = t.is_some_and(|t| t.wave.is_some());
+        let wave = t.is_some_and(|t| t.has_synth());
         let external = t.and_then(|t| t.external.as_ref());
         let local = wave || external.is_some();
         let range = external.map_or(self.plan.options.bend, |u| u.bend);
         let exclusive = external.map_or(self.plan.options.routing == Routing::Voices, |u| {
             u.channels > 1
         });
-        let fx = match src {
+        // A preview or a different number of earlier notes must not change
+        // the transient when this same note plays again. Match the renderer.
+        let (fx, seed) = match src {
             Source::Score(h) => {
                 let hit = self.plan.hits[h];
-                self.plan.p.tracks[hit.track].notes[hit.note].modulation.fx
+                let note = &self.plan.p.tracks[hit.track].notes[hit.note];
+                (note.modulation.fx, note.id)
             }
-            _ => gesture
-                .as_ref()
-                .map(|g| g.modulation.fx)
-                .unwrap_or_default(),
+            _ => (
+                gesture
+                    .as_ref()
+                    .map(|g| g.modulation.fx)
+                    .unwrap_or_default(),
+                self.serial.wrapping_add(1) as u32,
+            ),
         };
         let bend = wheel(pitch, key, range);
         let (end, moving, moves_channel) = if let Source::Score(h) = src {
@@ -915,7 +925,9 @@ impl Engine {
             ..Default::default()
         };
         self.expires = self.expires.min(until);
-        self.plan.studio.start(i, &self.voices[i], step, fx, port);
+        self.plan
+            .studio
+            .start(i, &self.voices[i], step, fx, seed, port);
         self.plan
             .studio
             .message(track, port, 0xe0, ch, (bend & 127) as u8, (bend >> 7) as u8);
@@ -1001,6 +1013,9 @@ impl Engine {
     fn locate(&mut self, at: f64, port: &mut Port) {
         self.silence(port, false);
         self.time = self.wrap(at);
+        // Anchor modulation to the musical start, independent of how many
+        // blocks the host processed while the editor was open.
+        self.control = 0;
         self.limit = u32::MAX;
         self.next = self
             .plan
@@ -1330,6 +1345,8 @@ impl Engine {
     fn begin_block(&mut self, clock: Clock, n: usize, port: &mut Port, bpm: f64) {
         let mut reset = clock.reset != 0 || self.bypassed != (clock.bypass != 0);
         self.bypassed = clock.bypass != 0;
+        reset |= self.offline != (clock.offline != 0);
+        self.offline = clock.offline != 0;
         if self.retire.slots() > 0
             && let Some(next) = self.status.take()
         {
@@ -1350,6 +1367,7 @@ impl Engine {
                 routing || self.plan.studio.separate() || next.studio.separate(),
             );
             let old = std::mem::replace(&mut self.plan, next);
+            port.bend = self.plan.options.bend;
             // Single producer and slots()>0 ensure the push succeeds.
             let _ = self.retire.push(old);
             self.status.steals.store(0, Relaxed);
@@ -1367,6 +1385,7 @@ impl Engine {
         if self.plan.excerpt.is_some()
             && (follow
                 || self.bypassed
+                || self.offline
                 || self.transport_id > self.plan.transport_before
                 || self.status.cancelled_excerpt.load(Acquire) == self.plan.excerpt_id)
         {
@@ -1383,7 +1402,7 @@ impl Engine {
             if self.follows != follow || discontinuity {
                 self.muted = false;
             }
-            if follow {
+            if follow || self.offline {
                 self.local = false;
                 self.gate = None
             }
@@ -1417,7 +1436,7 @@ impl Engine {
                     continue;
                 }
             }
-            if !panic && !self.bypassed {
+            if !panic && !self.bypassed && !self.offline {
                 self.command(c, port)
             } else {
                 let owned = match c {
@@ -1460,6 +1479,7 @@ impl Engine {
             !panic
                 && !self.bypassed
                 && !self.running()
+                && !self.offline
                 && clock.playing == 0
                 && matches!(self.plan.options.run, Run::Keys | Run::Octave),
         );
@@ -1485,6 +1505,7 @@ impl Engine {
         }
         let mut port = Port {
             send: emit,
+            bend: self.plan.options.bend,
             offset: 0,
             rate: clock.rate,
         };
@@ -1574,6 +1595,7 @@ impl Engine {
                     beat,
                     self.frame as f64 - (i + 1 - first) as f64,
                     self.plan.p.master,
+                    self.offline,
                 );
             }
         }

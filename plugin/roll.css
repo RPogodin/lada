@@ -114,9 +114,16 @@
 }
 @media (max-width: 950px) {
   .vst aside .strip {
-    padding: 0 8px;
+    padding: 0 5px;
+    gap: 1px;
+  }
+  .vst aside .strip > button {
+    min-width: 29px;
+    width: 29px;
+    padding-inline: 3px;
   }
   .vst aside .strip h2 {
+    margin-left: 2px;
     font-size: 13px;
   }
   .vst #trackCount {

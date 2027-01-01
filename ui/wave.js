@@ -14,7 +14,7 @@ function waveSamePatch(a, b) {
 
 // Lada Wave. A single draft is committed when Apply is pressed.
 async function wavePanel() {
-  return waveEditor(await studioContext());
+  return waveEditor(await synthContext('wave'));
 }
 
 async function waveEditor(ctx) {
@@ -42,8 +42,7 @@ async function waveEditor(ctx) {
   const stars = new Set(await rpc('waveFavorites'));
   if (revision !== ctx.rev || (!ctx.proposals && current().id !== t.id)) return studioStale();
   if (ctx.proposals && (!dialog.open || !$('#agentBody'))) return;
-  const button = (id, glyph, hint) =>
-    `<button type="button" class="icon" id="${id}" aria-label="${hint}" title="${hint}">${icon(glyph, 16)}</button>`;
+  const button = waveButton;
   const drawNames = [
     'Синус',
     'Треугольник',
@@ -75,35 +74,11 @@ async function waveEditor(ctx) {
     'Lada Wave  ·  ' + t.name,
     `<div id="waveDesk" class="studio" tabindex="-1">
     <div class="waveTools">
-      <div id="waveTakes" role="group" aria-label="${lab('Compare two draft sounds', 'Сравнить два черновика звука')}">
-        <span>${lab('Compare', 'Сравнить')}</span>
-        <button type="button" aria-keyshortcuts="1">1</button>
-        <button type="button" aria-keyshortcuts="2">2</button>
-      </div>
-      ${button('waveUndo', 'undo', lab('Undo sound edit · ⌘Z', 'Отменить правку · ⌘Z'))}
-      ${button('waveRedo', 'redo', lab('Redo sound edit · ⇧⌘Z', 'Вернуть правку · ⇧⌘Z'))}
-      ${waveSaveControls()}
+      ${waveCompare(button)}
+      ${ctx.device?'':waveSaveControls()}
       <button id="waveInit" title="${lab('Start from a sine wave', 'Начать с синуса')}">${lab('Init', 'Сброс')}</button>
     </div>
-    <div class="waveBody"><section class="waveBank" aria-label="${lab('Sound library', 'Библиотека звуков')}">
-      ${waveLibraryTabs(ctx.proposals)}
-      <div class="waveLookup">${icon('search', 16)}
-        <input id="waveFind" type="search" autocomplete="off" spellcheck="false" aria-label="${lab('Search presets', 'Поиск пресетов')}" placeholder="${lab('Search sounds', 'Поиск звука')}">
-      </div>
-      <div class="waveFilters" id="waveFilters">
-        <select id="waveGroup" aria-label="${lab('Category', 'Категория')}">${opt('', lab('All sounds', 'Все звуки'))}${Object.entries(
-          groups,
-        )
-          .map(([v, n]) => opt(v, n))
-          .join('')}</select>
-        ${button('waveStars', 'star', lab('Favorites only', 'Только избранное'))}
-      </div>
-      <div id="wavePersonalTools" hidden><button type="button" class="action" id="waveOpenSound"></button>
-        ${button('waveVault', 'archive', lab('Archived sounds', 'Архив звуков'))}
-      </div>
-      <div class="waveBankCaption"><span id="waveCaption">${lab('Presets', 'Пресеты')}</span><output id="waveCount"></output></div>
-      <div id="waveResults"></div>
-    </section>
+    <div class="waveBody">${waveBankMarkup(ctx, groups, button)}
     <section class="waveMain">
       <div class="waveTitle">
         ${button('wavePrev', 'left', lab('Previous preset · ↑', 'Предыдущий пресет · ↑'))}
@@ -117,12 +92,7 @@ async function waveEditor(ctx) {
       <div class="wavePair"><div>${shapesMenu('a')}</div><div>${shapesMenu('b')}</div></div>
       <div class="studioTabs" id="waveTabs" role="group" aria-label="${lab('Sound controls', 'Настройки звука')}">${titles.map((title, i) => `<button data-tab="${i}" aria-controls="wavePage">${title}</button>`).join('')}</div>
       <div id="wavePage"></div>
-      <div class="waveManual">
-        ${button('waveLower', 'minus', lab('Down one octave', 'На октаву вниз'))}
-        <div id="waveKeys" role="group" aria-label="${esc(gridName())}"></div>
-        ${button('waveHigher', 'plus', lab('Up one octave', 'На октаву вверх'))}
-        <div class="waveReadout"><span id="waveNote"></span><output id="wavePitch"></output></div>
-      </div>
+      ${waveManual(button)}
     </section></div>
     ${studioFooter(ctx, waveKeyControls())}
   </div>`,
@@ -131,9 +101,7 @@ async function waveEditor(ctx) {
   $('#modalName').innerHTML =
     `${icon('wave', 20)}Lada Wave<span>${esc(t.name)}</span><small>${esc(gridName())}</small>`;
   const root = $('#waveDesk'),
-    name = $('#waveName'),
-    list = $('#waveResults'),
-    find = $('#waveFind');
+    name = $('#waveName');
   root.focus({ preventScroll: true });
   let voice,
     tab = 0,
@@ -175,6 +143,7 @@ async function waveEditor(ctx) {
     () => patch,
     (key, fine) => updateInterval?.(key, fine),
   );
+  ctx.keyboard=keyboard;
   const colors = ['#86edc1', '#96bfff'];
   function graphs() {
     if (!root.isConnected) return;
@@ -219,6 +188,8 @@ async function waveEditor(ctx) {
     name.classList.toggle('modified', modified);
   }
   name.onchange = () => {
+    name.value = name.value.trim() || 'Lada Wave';
+    ctx.changed?.(patch, name.value, true);
     mark();
     save();
   };
@@ -236,6 +207,7 @@ async function waveEditor(ctx) {
       if (key === 'cutoff' || key === 'res') $('#waveFilter')?.paintFilter?.();
       else envelope();
     }
+    ctx.changed?.(patch, name.value, done);
     const playing = keyboard.sweep(key);
     if (done) {
       mark();
@@ -657,14 +629,14 @@ async function waveEditor(ctx) {
       waveFilter($('#waveFilter'), patch, updateRight, change);
     }
   }
-  function loadVoice(v, play = true, restoring = false) {
+  function loadVoice(v, play = true, restoring = false, fromHost = false) {
     // Rebuilding controls during a take switch must not strand keyboard
     // focus on the document, which would swallow the next shortcut.
     const focused = document.activeElement;
     library.cancel();
     voice = library.original(v.id) ?? { id: v.id, name: v.name, patch: v.patch };
     const incoming = studioCopy(v.patch);
-    if (keepInterval && patch && typeof v.id === 'number' && !restoring) {
+    if (keepInterval && patch && typeof v.id === 'number' && !restoring && !fromHost) {
       incoming.tune = patch.tune;
       if (patch.snap_b) incoming.snap_b = true;
       else delete incoming.snap_b;
@@ -692,7 +664,7 @@ async function waveEditor(ctx) {
       init,
       change,
     );
-    library.highlight(voice.id);
+    library.highlight(voice.id??null);
     page(tab);
     if (focused && !focused.isConnected) {
       const replacement = focused.id && document.getElementById(focused.id);
@@ -703,59 +675,13 @@ async function waveEditor(ctx) {
     const drawing = refreshPlots();
     keyboard.show();
     if (!restoring) save();
+    if (!fromHost) ctx.changed?.(patch, name.value, true);
     if (play) keyboard.audition(35);
     return drawing;
   }
   const library = waveLibrary(ctx, groups, drawNames, stars, () => ({ name: name.value, patch }), loadVoice);
-  root.onkeydown = (e) => {
-    if (e.isComposing || e.defaultPrevented || $('#waveSaveAs').open) return;
-    if (e.key === 'Escape' && e.target === find && find.value) {
-      e.preventDefault();
-      find.value = '';
-      library.search();
-      return;
-    }
-    const editing = e.target.matches('input:not([type=range],[type=checkbox])');
-    if (e.metaKey || e.ctrlKey) {
-      if (e.code === 'KeyS' && !window.LADA_VST) {
-        e.preventDefault();
-        if (!e.repeat) $('#waveSave').click();
-      } else if (e.code === 'KeyF') {
-        e.preventDefault();
-        find.focus();
-        find.select();
-      } else if (!editing && (e.code === 'KeyZ' || e.code === 'KeyY')) {
-        e.preventDefault();
-        $(e.shiftKey || e.code === 'KeyY' ? '#waveRedo' : '#waveUndo').click();
-      }
-      return;
-    }
-    if (e.altKey || e.target.closest('select')) return;
-    if (!editing && !e.shiftKey && (e.key === '1' || e.key === '2')) {
-      e.preventDefault();
-      if (!e.repeat) pick(Number(e.key) - 1);
-      return;
-    }
-    if (e.target.closest('input:not([type=search])')) return;
-    if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
-      e.preventDefault();
-      library.next(e.key === 'ArrowDown' ? 1 : -1);
-    }
-    if (e.target === find && e.key === 'Enter' && list.querySelector('[data-voice]')) {
-      e.preventDefault();
-      const selected = list.querySelector('.on') || list.querySelector('[data-voice]');
-      selected.click();
-      selected.focus();
-    }
-    if (!editing && e.code === 'KeyF' && voice?.id && !e.repeat) {
-      e.preventDefault();
-      library.favorite(voice.id);
-    }
-    if (e.key === ' ' && !editing && (!e.target.closest('button') || e.target.closest('[data-voice]'))) {
-      e.preventDefault();
-      if (!e.repeat) ses.hear(false, true);
-    }
-  };
+  waveDrops(root,library);
+  waveShortcuts(root, library, ses, pick, () => voice);
   $('#waveInit').onclick = () =>
     loadVoice({
       name: 'Init',
@@ -781,10 +707,29 @@ async function waveEditor(ctx) {
     if (button) page(+button.dataset.tab);
   };
   const fitted = presets.find((v) => v.name === t.patch_name && waveSamePatch(v.patch, t.wave));
+  ctx.retuned = () => {
+    if (tab === 5) updateInterval?.(keyboard.step() ?? initialPitch(), 0);
+    graphs();
+  };
+  ctx.sync = (incoming, label, automation) => {
+    if (automation && name.value === label) {
+      for (const [k,v] of Object.entries(incoming)) {
+        if(typeof v!=='number' || patch[k]===v)continue;
+        patch[k]=v;
+        $('#lab_'+k)?.refreshValue?.();
+      }
+      mark();
+      graphs();
+      if(tab===5)updateInterval?.(keyboard.step()??initialPitch(),0);
+    }else{
+      const preset=presets.find(v=>v.name===label&&waveSamePatch(v.patch,incoming));
+      return loadVoice({...preset,name:label,patch:incoming},false,false,true);
+    }
+  };
   await library.start();
   await loadVoice(
     ctx.chosen ?? (t.wave ? { ...fitted, name: t.patch_name || 'Lada Wave', patch: t.wave } : presets[0]),
-    false,
+    false, false, true,
   );
   const observer = new ResizeObserver(graphs);
   observer.observe($('#shape_a'));

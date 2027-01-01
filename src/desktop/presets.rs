@@ -36,8 +36,13 @@ impl Desktop {
         let w = &self.workspace;
         let rev: u64 = parse(&a["revision"])?;
         self.doc.check(rev)?;
-        if method == "waveLibrary" {
-            return presets::wave_list(
+        if matches!(method, "waveLibrary" | "riftLibrary") {
+            let list = if method == "riftLibrary" {
+                presets::rift_list
+            } else {
+                presets::wave_list
+            };
+            return list(
                 w,
                 a["query"].as_str().unwrap_or_default(),
                 parse::<Option<usize>>(&a["offset"])?.unwrap_or_default(),
@@ -49,10 +54,18 @@ impl Desktop {
             let (name, patch) = presets::wave_sound(w, a["id"].as_str().unwrap_or_default())?;
             return Ok(json!({"name":name,"patch":patch}));
         }
-        if method == "waveStore" {
+        if method == "riftRecall" {
+            let (name, patch) = presets::rift_sound(w, a["id"].as_str().unwrap_or_default())?;
+            return Ok(json!({"name":name,"patch":patch}));
+        }
+        if matches!(method, "waveStore" | "riftStore") {
             let name = a["name"].as_str().unwrap_or_default();
             let tags = a["tags"].as_str().unwrap_or_default();
-            let item = Preset::from_wave(name, parse(&a["patch"])?);
+            let item = if method == "riftStore" {
+                Preset::from_rift(name, parse(&a["patch"])?)
+            } else {
+                Preset::from_wave(name, parse(&a["patch"])?)
+            };
             let id = presets::store(w, rev, item, name, tags, None)?;
             return Ok(json!({"saved_id":id}));
         }
@@ -166,6 +179,26 @@ mod tests {
             .command(&json!({"method":"partFile","path":out,"args":{"wave":true,"revision":rev}}))
             .unwrap();
         assert_eq!(opened["sounds"][0]["patch"], json!(patch));
+        assert!(desk.archive.is_none());
+        let sound = path.join("Ёж.ladasynth");
+        desk.command(
+            &json!({"method":"save","path":sound,"args":{"format":"ladasynth","title":name,
+            "wave":patch,"revision":rev}}),
+        )
+        .unwrap();
+        let data = std::fs::read(&sound).unwrap();
+        let decoded = crate::device::Program::decode(&data).unwrap();
+        assert_eq!(decoded.wave.as_deref(), Some(&patch));
+        assert_eq!(decoded.name, name);
+        assert!(desk.workspace.inspect(&sound).is_err());
+        let opened = desk
+            .command(&json!({"method":"partFile","path":sound,"args":{"wave":true,"revision":rev}}))
+            .unwrap();
+        assert_eq!(opened["sounds"][0]["patch"], json!(patch));
+        let other = desk
+            .command(&json!({"method":"partFile","path":sound,"args":{"rift":true,"revision":rev}}))
+            .unwrap();
+        assert_eq!(other["sounds"], json!([]));
         assert!(desk.archive.is_none());
         let mut stale = args;
         stale["revision"] = json!(rev + 1);

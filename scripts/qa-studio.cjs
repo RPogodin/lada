@@ -17,7 +17,8 @@ module.exports = async function checkStudio(page, shot) {
     focusNotes(true);
   });
   const rev = await page.evaluate(() => revision);
-  await page.click('#waveOpen');
+  await page.click('#rackOpen');
+  await page.dblclick('[data-unit="lada-wave"]');
   await page.waitForSelector('#waveDesk');
   await page.waitForFunction(
     () => $('#shape_a').width > 20 && $('#shape_a').getContext('2d').getImageData(1, 1, 1, 1).data[3],
@@ -168,11 +169,37 @@ module.exports = async function checkStudio(page, shot) {
     .locator('#rackList')
     .getByText(/Lada\.app.*VST3/)
     .waitFor();
+  await page.selectOption('#rackType', 'VST3');
+  assert(!(await page.isVisible('#rackMidi')), 'Hide MIDI settings when no plug-in matches');
+  // The headless CLI cannot enumerate system plug-ins. Rescan against a
+  // single discovery result, leaving the real routing plan and UI intact.
+  await page.evaluate(() => {
+    const saved = rpc;
+    rpc = (method, args) => {
+      if (method !== 'rackList') return saved(method, args);
+      rpc = saved;
+      return Promise.resolve({list:[
+        {id:'v3-fixture',name:'Test VST3'},
+        {id:'v3-music.lada.rift.vst3/Lada Rift',name:'VST3 Rift'},
+      ]});
+    };
+  });
+  await page.click('#rackScan');
+  await page.waitForSelector('[data-unit="v3-fixture"]');
   assert(await page.isVisible('#rackFit'));
   await page.click('#rackUse');
   assert.equal(await page.inputValue('#rackBend'), '4');
   assert(+(await page.inputValue('#rackChannels')) >= 2);
   assert(!(await page.isVisible('#rackFit')));
+  await page.click('[data-unit="v3-music.lada.rift.vst3/Lada Rift"]');
+  assert(!(await page.isVisible('#rackMidi')), 'Lada track sync needs no manual routing');
+  assert.equal(await page.inputValue('#rackBend'),'4');
+  assert.equal(await page.inputValue('#rackChannels'),'16');
+  await page.click('#rackRouting');
+  assert(await page.isVisible('#rackMidi'));
+  assert(!(await page.isVisible('#rackTip')));
+  await page.click('[data-unit="v3-fixture"]');
+  assert(await page.isVisible('#rackTip'));
   await page.click('#closeDialog');
   await page.evaluate(async () => {
     await newProject();

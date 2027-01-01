@@ -16,6 +16,12 @@ use std::sync::{
 const PREVIEWS: usize = 24;
 /// Independent Wave draft keys. Keep them out of the MIDI, MPE and dialog ranges.
 pub(crate) const WAVE_KEYS: std::ops::Range<u32> = 9300..9308;
+// A performance on the Rift surface has its own monitor voice. The
+// on-screen keyboard and MIDI notes keep their original trajectory.
+pub(crate) const RIFT_PAD: u32 = WAVE_KEYS.end;
+fn studio_voice(token: u32) -> bool {
+    WAVE_KEYS.contains(&token) || token == RIFT_PAD
+}
 const FADE: u32 = 240;
 const DECLICK: u32 = 144;
 
@@ -78,7 +84,7 @@ enum Command {
     Preview(Play),
     Off(u32),
     EndWaveKeys,
-    WaveSweep(crate::wave::Sweep),
+    WaveSweep(crate::instrument::Sweep, bool),
     Faders(Controls),
     Wheel(std::ops::Range<u32>, f64),
     Glides {
@@ -123,6 +129,7 @@ pub struct Mixer {
     residual: Residual,
     last_deck: [f32; 2],
     previews: Vec<Play>,
+    charge: crate::rift::Charge,
     status: Arc<Status>,
 }
 pub fn pair() -> (Player, Mixer) {
@@ -146,6 +153,7 @@ pub fn pair() -> (Player, Mixer) {
         residual: Residual::default(),
         last_deck: [0.; 2],
         previews: Vec::with_capacity(PREVIEWS),
+        charge: Default::default(),
         status,
     };
     (p, m)
@@ -212,14 +220,14 @@ impl Player {
             tap: Some(tap),
         }))
     }
-    pub(crate) fn wave_sweep(&mut self, values: crate::wave::Sweep) -> Result<()> {
+    pub(crate) fn wave_sweep(&mut self, values: crate::instrument::Sweep, pad: bool) -> Result<()> {
         // Some hosts suspend the audio callback as soon as transport stops.
         // Leave space for key releases and panel dismissal even under a
         // continuous stream of knob gestures.
         if self.send.slots() < 12 {
             return Ok(());
         }
-        self.push(Command::WaveSweep(values))
+        self.push(Command::WaveSweep(values, pad))
     }
     pub(crate) fn end_wave_keys(&mut self) -> Result<()> {
         self.push(Command::EndWaveKeys)
@@ -311,6 +319,28 @@ impl Player {
     }
 }
 impl Mixer {
+    // The Roll monitor is for editor auditions only. A host may switch
+    // directly to a bounce with held keys, commands or reverb still pending.
+    #[cfg(feature = "plugin")]
+    pub(crate) fn clear_monitor(&mut self) {
+        self.control();
+        self.retire_listener();
+        self.retire_sound();
+        while let Some(p) = self.previews.pop() {
+            self.retire(p);
+        }
+        if let Some(p) = self.active.take() {
+            self.retire(p);
+        }
+        if let Some(p) = self.fading.take() {
+            self.retire(p);
+        }
+        self.fade = 0;
+        self.residual = Default::default();
+        self.charge = Default::default();
+        self.status.playing.store(false, Relaxed);
+        self.status.mixing.store(false, Relaxed);
+    }
     fn retire(&mut self, p: Play) {
         if let Some(tap) = &p.tap {
             tap.cancel();
@@ -388,18 +418,24 @@ impl Mixer {
                     self.sound = Some(audio);
                 }
                 Command::Stop => self.switch(None),
-                Command::WaveSweep(values) => {
+                Command::WaveSweep(values, pad) => {
                     for p in &mut self.previews {
-                        if WAVE_KEYS.contains(&p.token) && !p.render.in_tail() {
+                        let target = if pad {
+                            p.token == RIFT_PAD
+                        } else {
+                            WAVE_KEYS.contains(&p.token)
+                        };
+                        if target && !p.render.in_tail() {
                             p.render.wave_sweep(values);
                         }
                     }
                 }
                 Command::EndWaveKeys => {
+                    self.charge = Default::default();
                     // A panel can close during the release tail of a long pad.
                     // Leave the transport and other preview sources alone.
                     for p in &mut self.previews {
-                        if WAVE_KEYS.contains(&p.token) {
+                        if studio_voice(p.token) {
                             p.render.dismiss();
                         }
                     }
@@ -410,7 +446,7 @@ impl Mixer {
                             if let Some(tap) = &p.tap {
                                 tap.cancel();
                             }
-                            if WAVE_KEYS.contains(&token) {
+                            if studio_voice(token) {
                                 p.render.release_key();
                             } else if token >= 9800 {
                                 p.render.dismiss();
@@ -452,6 +488,7 @@ impl Mixer {
                     }
                 }
                 Command::Silence => {
+                    self.charge = Default::default();
                     self.retire_listener();
                     self.switch(None);
                     while let Some(p) = self.previews.pop() {
@@ -459,13 +496,16 @@ impl Mixer {
                     }
                 }
                 Command::Preview(mut play) => {
+                    if WAVE_KEYS.contains(&play.token) {
+                        play.render.rift_key(&mut self.charge);
+                    }
                     // A preview may replace an older preview on the same
                     // instrument. Transport always retains its live instance.
                     if let Some(song) = &self.active {
                         play.render.hand_off_to(&song.render);
                     }
                     for old in self.previews.iter_mut().chain(&mut self.fading) {
-                        if WAVE_KEYS.contains(&play.token) && old.token == play.token {
+                        if studio_voice(play.token) && old.token == play.token {
                             // Revoice a held key after an edit without stacking attacks.
                             old.render.dismiss();
                         }
@@ -507,6 +547,7 @@ impl Mixer {
         }
         let mut peaks = [0f32; 2];
         for frame in buffer.as_chunks_mut::<2>().0 {
+            self.charge.tick();
             if let Some(audio) = &mut self.sound
                 && audio.needs_stamp()
             {
@@ -626,6 +667,56 @@ mod tests {
             .map(|i| (std::f32::consts::TAU * i as f32 / 480.).sin() * volume)
             .collect::<Vec<_>>();
         Render::reference(tone.into(), 0, 4800).unwrap()
+    }
+
+    #[test]
+    fn separate_keyboard_renders_share_charge_until_the_editor_closes() {
+        let (mut player, mut mixer) = pair();
+        let mut p = Project::blank();
+        p.next_note = 2;
+        p.tracks[0].rift = Some(crate::rift::Patch::default());
+        p.tracks[0].notes.push(Note {
+            modulation: Default::default(),
+            id: 1,
+            start: 0,
+            step: 0,
+            duration: PPQ,
+            velocity: 113,
+            fine: 0.,
+            bend: vec![],
+        });
+        let mut cache = Cache::default();
+        let mut key =
+            || Render::new(&p, Region::default(), &mut cache, &|_| unreachable!()).unwrap();
+        let mut block = [0.; 9600];
+        player.preview(key(), WAVE_KEYS.start).unwrap();
+        mixer.fill(&mut block);
+        assert!(block.iter().any(|x| x.abs() > 0.001));
+        assert_eq!(mixer.charge.meter(48000.), 0.);
+        player.preview(key(), RIFT_PAD).unwrap();
+        mixer.fill(&mut block);
+        assert_eq!(mixer.charge.meter(48000.), 0.);
+        player.preview(key(), WAVE_KEYS.start + 1).unwrap();
+        mixer.fill(&mut block);
+        assert!(mixer.charge.meter(48000.) > 0.12);
+        player.end_wave_keys().unwrap();
+        mixer.fill(&mut block);
+        assert_eq!(mixer.charge.meter(48000.), 0.);
+    }
+
+    #[cfg(feature = "plugin")]
+    #[test]
+    fn offline_monitor_drops_live_tails_and_unread_commands() {
+        let (mut player, mut mixer) = pair();
+        player.preview(test_tone(1.), WAVE_KEYS.start).unwrap();
+        mixer.fill(&mut [0.; 1024]);
+        player.play(test_tone(1.)).unwrap();
+        player.preview(test_tone(1.), RIFT_PAD).unwrap();
+        mixer.clear_monitor();
+        let mut block = [1.; 4096];
+        mixer.fill(&mut block);
+        assert!(block.iter().all(|x| *x == 0.));
+        assert!(!player.playing());
     }
 
     #[test]

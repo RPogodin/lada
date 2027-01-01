@@ -18,16 +18,16 @@ pub(crate) struct Event {
     pub status: u8,
     pub key: u8,
     pub value: u8,
-    reserved: u8,
+    bend: u8,
 }
 impl Event {
-    pub fn new(offset: u32, status: u8, key: u8, value: u8) -> Self {
+    pub fn new(offset: u32, status: u8, key: u8, value: u8, bend: u8) -> Self {
         Self {
             offset,
             status,
             key,
             value,
-            reserved: 0,
+            bend,
         }
     }
 }
@@ -49,6 +49,7 @@ struct Api {
         *mut f32,
         u32,
         f64,
+        u8,
     ) -> i32,
 }
 static API: OnceLock<Api> = OnceLock::new();
@@ -84,10 +85,13 @@ fn send(slot: &mut *mut c_void, params: Value) -> Result<Value> {
     Ok(parsed)
 }
 pub(crate) fn list() -> Result<Value> {
+    if API.get().is_none() {
+        return Ok(json!({"list":[],"offline":true}));
+    }
     send(&mut std::ptr::null_mut(), json!({"op":"list"}))
 }
 #[derive(Debug)]
-struct Slot(*mut c_void);
+struct Slot(*mut c_void, bool);
 // Objective-C++ owns this allocation until the last editor/plan reference
 // goes away. Only render is callable on the audio thread. The native slot
 // serializes control operations with a non-blocking audio-side guard.
@@ -113,20 +117,36 @@ pub(crate) struct Clock {
     pub bpm: f64,
     pub beat: f64,
     pub sample: f64,
+    pub offline: bool,
     pub rate: f64,
 }
 impl Instance {
     pub fn connect(ext: &External, rate: f64) -> Result<(Self, Value)> {
+        Self::connect_seeded(ext, rate, None)
+    }
+    pub fn connect_seeded(
+        ext: &External,
+        rate: f64,
+        seed: Option<&crate::device::Program>,
+    ) -> Result<(Self, Value)> {
         ext.check()?;
         let mut ptr = std::ptr::null_mut();
-        let data = send(
-            &mut ptr,
-            json!({"op":"connect","id":ext.id,"rate":rate,"data":ext.data}),
-        )?;
+        let mut request = json!({"op":"connect","id":ext.id,"rate":rate,"data":ext.data});
+        if let Some(program) = seed
+            && ext.data.is_empty()
+            && crate::device::Kind::hosted(&ext.id) == Some(program.check()?)
+        {
+            request["seed"] =
+                Value::String(serde_json::to_string(program).map_err(|e| e.to_string())?);
+        }
+        let data = send(&mut ptr, request)?;
         if ptr.is_null() {
             return Err("Не удалось открыть инструмент".into());
         }
-        Ok((Self(Arc::new(Slot(ptr))), data))
+        Ok((Self(Arc::new(Slot(ptr, data["track_pitch"] == true))), data))
+    }
+    pub fn track_pitch(&self) -> bool {
+        self.0.1
     }
     pub fn call(&self, args: Value) -> Result<Value> {
         let mut ptr = self.0.0;
@@ -156,6 +176,7 @@ impl Instance {
                 right.as_mut_ptr(),
                 left.len() as u32,
                 clock.rate,
+                u8::from(clock.offline),
             )
         }
     }

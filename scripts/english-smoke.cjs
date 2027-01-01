@@ -55,7 +55,9 @@ async function check() {
       'editorRequest',
       (req) =>
         new Promise((resolve) => {
-          if (req.args?.wave && ['save', 'partFile'].includes(req.method)) req.path = path.join(work, 'wave-sound.lada');
+          if ((req.args?.wave||req.args?.rift) && ['save', 'partFile'].includes(req.method))
+            req.path = path.join(work,req.args.rift?'rift.ladasynth':'wave-sound.lada');
+          if (req.method === 'riftFile') req.path = require('./qa-rift-sample.cjs')(work);
           if (req.method === 'waveFile') req.path = require('./qa-studio.cjs').table(work);
           if (req.method === 'setLanguage') {
             nextLanguage = req.args.language;
@@ -310,6 +312,8 @@ async function check() {
     await require('./qa-answers.cjs')(page);
     await require('./qa-pitch.cjs')(page, mcp);
     await require('./qa-octave.cjs')(page, mcp);
+    await require('./qa-rift.cjs')(page);
+    await require('./qa-rift-review.cjs')(page,mcp);
     await require('./qa-studio.cjs')(page);
     await require('./qa-wave-review.cjs')(page, mcp);
     await require('./qa-continuum.cjs')(page);

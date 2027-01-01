@@ -124,7 +124,7 @@ function routedAxis() {
     window.LADA_VST &&
     typeof vstUnit !== 'undefined' &&
     vstUnit?.depth?.length &&
-    ink.axis==='level' && !current().external && !current().wave &&
+    ink.axis==='level' && !current().external && !current().wave && !current().rift &&
     /^(au|v3)-/.test(vstUnit.id)
   );
 }

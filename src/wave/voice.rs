@@ -43,6 +43,15 @@ pub(crate) struct Instrument {
     gain: f32,
 }
 impl Instrument {
+    pub(crate) fn set_live(&mut self, id: usize, plain: f32) {
+        self.p.set_live(id, plain);
+        match id {
+            11 => self.a.position = plain * 0.01,
+            12 => self.b.position = plain * 0.01,
+            25 => self.gain = 10f32.powf(plain / 20.),
+            _ => {}
+        }
+    }
     pub fn release(&self) -> f32 {
         self.p.release * 0.001
     }
@@ -246,7 +255,6 @@ impl Voice {
             ..Default::default()
         }
     }
-    #[cfg(feature = "plugin")]
     pub fn quiet(&self) -> bool {
         self.env < 0.0004
     }

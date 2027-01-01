@@ -1,5 +1,6 @@
 // Keep this TU separate. The SDK single-component base renames controller state accessors.
 #include "Instrument.hpp"
+#include "TrackPitch.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -134,6 +135,7 @@ struct Vst final : Hosted {
     Module::Ptr module;
     Controller handler;
     IPtr<IComponent> component;
+    IPtr<ITrackPitch> track;
     IPtr<IEditController> controller;
     IPtr<IAudioProcessor> processor;
     IPtr<IConnectionPoint> sender, receiver;
@@ -167,6 +169,7 @@ struct Vst final : Hosted {
             controller->terminate();
         controller = nullptr;
         processor = nullptr;
+        track = nullptr;
         if (componentReady)
             component->terminate();
         component = nullptr;
@@ -266,6 +269,39 @@ struct Vst final : Hosted {
             return nil;
         return [NSData dataWithBytes:stream.getData() length:stream.getSize()];
     }
+    // Copy the timbre when the user selects the other edition of this
+    // instrument. Keep third-party state opaque, including on readback.
+    bool supportsProgram() const {
+        return initialized && trackPitch && !separate &&
+               (classID == "9CA66ACCE3454174991AE3535DC214F8" ||
+                classID == "8CB524638619426B9665ABD20372D159");
+    }
+    NSString *trackProgram() const override {
+        if (!supportsProgram())
+            return nil;
+        NSData *p = save(component.get());
+        ProgramHeader header;
+        if (p.length < sizeof(header))
+            return nil;
+        [p getBytes:&header length:sizeof(header)];
+        if (!header.valid() || p.length != sizeof(header) + header.size)
+            return nil;
+        return [[NSString alloc] initWithBytes:static_cast<const uint8_t *>(p.bytes) + sizeof(header)
+                                       length:header.size encoding:NSUTF8StringEncoding];
+    }
+    bool seedProgram(NSString *text) override {
+        if (!supportsProgram() || !text.length || text.length > ProgramHeader::limit)
+            return false;
+        NSData *bytes = [text dataUsingEncoding:NSUTF8StringEncoding];
+        if (!bytes.length || bytes.length > ProgramHeader::limit)
+            return false;
+        ProgramHeader header;
+        header.size = uint32(bytes.length);
+        NSMutableData *copy = [NSMutableData dataWithBytes:&header length:sizeof(header)];
+        [copy appendData:bytes];
+        MemoryStream stream(copy.mutableBytes, copy.length);
+        return component->setState(&stream) == kResultOk;
+    }
     NSDictionary *state() const override {
         if (!initialized)
             return pending;
@@ -318,6 +354,8 @@ struct Vst final : Hosted {
         if (component->initialize(&host()) != kResultOk)
             return LadaLabel(@"VST3 failed to start.", @"VST3 не запустился.");
         componentReady = true;
+        track = FUnknownPtr<ITrackPitch>(component.get());
+        trackPitch = track && track->followTrackPitch() == kResultOk;
         processor = FUnknownPtr<IAudioProcessor>(component.get());
         if (!processor || processor->canProcessSampleSize(kSample32) != kResultTrue)
             return LadaLabel(@"Requires a VST3 with 32-bit float support.", @"Нужен VST3 с поддержкой 32-bit float.");
@@ -504,7 +542,7 @@ struct Vst final : Hosted {
         if (!q || q->getPointCount() >= maxPoints || q->addPoint(at, value, i) != kResultOk)
             error = -1003;
     }
-    void midi(uint32_t frame, uint8_t status, uint8_t x, uint8_t y) override {
+    void midi(uint32_t frame, uint8_t status, uint8_t x, uint8_t y, uint8_t range = 0) override {
         if (!initialized)
             return;
         const int16 ch = status & 15;
@@ -532,7 +570,12 @@ struct Vst final : Hosted {
                 if (duplicates[ch])
                     shared = true;
             }
-            queue(id, frame, bend / 16384.);
+            // The producer can change the range while reusing the same slot,
+            // including on undo. Keep it with the event that produced the wheel.
+            double amount = (bend - 8192) / 16384.;
+            if (trackPitch && range >= 1 && range <= 24)
+                amount *= range / 24.;
+            queue(id, frame, .5 + amount);
         } else if ((status & 240) == 0xd0)
             queue(mapping[ch][1], frame, x / 127.);
         else if ((status & 240) == 0xb0 && x == 74)
@@ -589,6 +632,8 @@ struct Vst final : Hosted {
         d.processContext = &context;
         d.inputEvents = &events;
         d.inputParameterChanges = &params;
+        if (trackPitch)
+            track->beginTrackBlock(trackOffline, changed.load());
         auto result = processor->process(d);
         events.clear();
         params.clearQueue();

@@ -4,6 +4,7 @@
 pub mod assembly;
 use crate::{
     Result, bridge,
+    device::{Kind, Program},
     edit::Edit,
     music::*,
     workspace::{self, Workspace},
@@ -42,6 +43,8 @@ pub struct Summary {
     /// Present only when this entire take is one Wave source change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wave_track: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rift_track: Option<u32>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -242,6 +245,7 @@ pub(crate) fn propose_if(w: &Workspace, a: Propose, require_open: bool) -> Resul
         if p == d.project || projects.contains(&p) {
             return Err("Пустой или повторный вариант".into());
         }
+        let source = instrument_only(&d.project, &p);
         r.takes.push(Summary {
             name: variation.name,
             description: variation.description,
@@ -249,7 +253,8 @@ pub(crate) fn propose_if(w: &Workspace, a: Propose, require_open: bool) -> Resul
             tracks: p.tracks.len(),
             edo: p.edo,
             temperament: p.temperament,
-            wave_track: wave_only(&d.project, &p),
+            wave_track: source.and_then(|(id, k)| (k == Kind::Wave).then_some(id)),
+            rift_track: source.and_then(|(id, k)| (k == Kind::Rift).then_some(id)),
             wav,
         });
         projects.push(p);
@@ -270,32 +275,27 @@ pub(crate) fn propose_if(w: &Workspace, a: Propose, require_open: bool) -> Resul
     Ok(r)
 }
 // A proposal can include arbitrary score edits. Offer the instrument view
-// only if replaying one Wave change reproduces the *entire* candidate.
-fn wave_only(base: &Project, candidate: &Project) -> Option<u32> {
+// only if replaying one instrument change reproduces the *entire* candidate.
+fn instrument_only(base: &Project, candidate: &Project) -> Option<(u32, Kind)> {
     let mut changed = candidate
         .tracks
         .iter()
         .zip(&base.tracks)
         .filter_map(|(a, b)| (a != b).then_some(a));
     let t = changed.next()?;
-    if changed.next().is_some() || t.wave.is_none() {
+    if changed.next().is_some() {
         return None;
     }
+    let voice = Program::from_track(t).ok()?;
+    let kind = voice.check().ok()?;
     let mut next = base.clone();
-    crate::wave::Change {
-        track: t.id,
-        preset: None,
-        name: t.patch_name.clone(),
-        patch: t.wave.clone(),
-    }
-    .apply(&mut next)
-    .ok()?;
-    (&next == candidate).then_some(t.id)
+    voice.apply(next.track_mut(t.id).ok()?).ok()?;
+    (&next == candidate).then_some((t.id, kind))
 }
 
 /// Read-only keyboard audition. Return the patch data, never whole project
 /// state, notes or external instruments. Recheck the stored take on read.
-pub(crate) fn wave_sounds(
+pub(crate) fn instrument_sounds(
     w: &Workspace,
     revision: u64,
     id: &str,
@@ -311,23 +311,32 @@ pub(crate) fn wave_sounds(
     let track = r
         .takes
         .get(index)
-        .and_then(|t| t.wave_track)
+        .and_then(|t| t.wave_track.or(t.rift_track))
         .ok_or("Нет такого варианта")?;
+    let kind = if r.takes[index].wave_track.is_some() {
+        Kind::Wave
+    } else {
+        Kind::Rift
+    };
     let mut sounds = Vec::new();
     for (i, take) in r.takes.iter().enumerate() {
-        if take.wave_track != Some(track) {
+        if match kind {
+            Kind::Wave => take.wave_track,
+            Kind::Rift => take.rift_track,
+        } != Some(track)
+        {
             continue;
         }
         let p = workspace::load_project(&w.root.join(name(id, i)?))?;
-        if wave_only(&d.project, &p) != Some(track) {
+        if instrument_only(&d.project, &p) != Some((track, kind)) {
             return Err("Запрос изменился".into());
         }
         let t = p.track(track)?;
         sounds.push(serde_json::json!({"id":format!("take-{i}"), "index":i,
-            "take":take.name,"name":t.patch_name,"patch":t.wave}));
+            "take":take.name,"name":t.patch_name,"patch":match kind{ Kind::Wave=>serde_json::json!(t.wave),Kind::Rift=>serde_json::json!(t.rift)}}));
     }
     w.read()?.check(revision)?;
-    Ok(serde_json::json!({"track": track,"sounds":sounds}))
+    Ok(serde_json::json!({"kind":kind,"track": track,"sounds":sounds}))
 }
 
 pub fn take(w: &Workspace, id: &str, index: Option<usize>) -> Result<(Project, u32, u32)> {
@@ -405,27 +414,27 @@ mod tests {
             [Some(1), Some(1), Some(2), None]
         );
         let id = &proposed.id;
-        let bank = wave_sounds(&w, 1, id, 1).unwrap();
+        let bank = instrument_sounds(&w, 1, id, 1).unwrap();
         assert_eq!(bank["track"], 1);
         assert_eq!(bank["sounds"].as_array().unwrap().len(), 2);
         assert_eq!(bank["sounds"][0]["patch"]["snap_b"], true);
         assert_eq!(bank["sounds"][1]["name"], "Half Moon");
         assert_eq!(
-            wave_sounds(&w, 1, id, 2).unwrap()["sounds"]
+            instrument_sounds(&w, 1, id, 2).unwrap()["sounds"]
                 .as_array()
                 .unwrap()
                 .len(),
             1
         );
-        assert!(wave_sounds(&w, 1, id, 3).is_err());
-        assert!(wave_sounds(&w, 2, id, 0).is_err());
-        assert!(wave_sounds(&w, 1, "other", 0).is_err());
+        assert!(instrument_sounds(&w, 1, id, 3).is_err());
+        assert!(instrument_sounds(&w, 2, id, 0).is_err());
+        assert!(instrument_sounds(&w, 1, "other", 0).is_err());
         assert_eq!(w.read().unwrap().project, base.project);
         // A stored summary alone cannot turn a changed score into a Wave audition.
         let mut mixed = proposed.clone();
         mixed.takes[3].wave_track = Some(2);
         store(&w, &mixed).unwrap();
-        assert!(wave_sounds(&w, 1, id, 3).is_err());
+        assert!(instrument_sounds(&w, 1, id, 3).is_err());
         store(&w, &proposed).unwrap();
         decide(
             &w,
@@ -437,7 +446,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(wave_sounds(&w, 1, id, 1).is_err());
+        assert!(instrument_sounds(&w, 1, id, 1).is_err());
         assert_eq!(
             w.read()
                 .unwrap()

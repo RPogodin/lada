@@ -17,64 +17,25 @@
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
-static void check(bool yes, const char *op) {
-    if (!yes) {
-        fprintf(stderr, "FAIL %s\n", op);
-        exit(2);
-    }
-}
-static NSString *output;
-static void spin(double dt) {
-    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:dt];
-    do {
-        @autoreleasepool {
-            NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny
-                                                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.005]
-                                                   inMode:NSDefaultRunLoopMode
-                                                  dequeue:YES];
-            if (event)
-                [NSApp sendEvent:event];
+#include "host-ui.h"
+// The outer instrument is Lada Roll. These tests also address its
+// installed child via the editor that the real VST3 exposes to a host.
+static WKWebView *childInstrument(NSString *prefix) {
+    for(int attempt=0;attempt<120;++attempt) {
+        for(NSWindow *window in NSApp.windows) {
+            if(!window.visible || ![window.title hasPrefix:prefix] ||
+               ![window.contentView isKindOfClass:NSScrollView.class]) continue;
+            NSView *body=[(NSScrollView *)window.contentView documentView];
+            for(NSView *view in body.subviews) {
+                if(![view isKindOfClass:WKWebView.class])continue;
+                WKWebView *web=(WKWebView *)view;
+                if(!web.isLoading && [js(web,@"return !!document.body?.dataset.ready;") boolValue])return web;
+            }
         }
-    } while ([until timeIntervalSinceNow] > 0);
-}
-static id js(WKWebView *web, NSString *expr) {
-    __block id answer = nil;
-    __block bool done = false;
-    [web callAsyncJavaScript:expr
-        arguments:@{}
-        inFrame:nil
-        inContentWorld:WKContentWorld.pageWorld
-        completionHandler:^(id obj, NSError *error) {
-            if (error)
-                fprintf(stderr, "JS: %s\n", error.description.UTF8String);
-            answer = obj;
-            done = true;
-        }];
-    for (int i = 0; i < 600 && !done; i++)
-        spin(.04);
-    if (!done) fprintf(stderr, "Timed out on JS: %.160s\n", expr.UTF8String);
-    check(done, "JS timeout");
-    return answer;
-}
-static void capture(WKWebView *web, NSString *name, CGRect region = CGRectNull) {
-    spin(0.3);
-    __block BOOL done = NO;
-    WKSnapshotConfiguration *config = [WKSnapshotConfiguration new];
-    config.rect = region;
-    [web takeSnapshotWithConfiguration:config
-                     completionHandler:^(NSImage *image, NSError *error) {
-                         check(image != nil, "snapshot");
-                         NSData *bytes = [[[NSBitmapImageRep alloc] initWithData:image.TIFFRepresentation]
-                             representationUsingType:NSBitmapImageFileTypePNG
-                                          properties:@{}];
-                         check([bytes writeToFile:[output stringByAppendingPathComponent:name]
-                                       atomically:YES],
-                               "write snapshot");
-                         done = YES;
-                     }];
-    for (int i = 0; i < 240 && !done; i++)
-        spin(.04);
-    check(done, "snapshot timeout");
+        spin(.09);
+    }
+    check(false,"nested instrument editor");
+    return nil;
 }
 static HostApplication *host;
 static IPluginFactory *factory;
@@ -87,7 +48,7 @@ struct Instance {
     NSWindow *window = nil;
     WKWebView *web = nil;
     double rate = 48000, tempo = 120;
-    bool active = false;
+    bool active = false, offline = false;
     Instance() {
         check(factory->createInstance(info.cid, IComponent::iid, (void **)&component) == kResultOk, "create");
         check(component->initialize(host) == kResultOk, "init");
@@ -99,6 +60,12 @@ struct Instance {
         component->activateBus(kEvent, kOutput, 0, true);
         ProcessSetup s{kRealtime, kSample32, 1024, rate};
         check(dsp->setupProcessing(s) == kResultOk, "setup");
+    }
+    void bounce() {
+        stop();
+        ProcessSetup s{kOffline,kSample32,1024,rate};
+        check(dsp->setupProcessing(s)==kResultOk,"prepare bounce");
+        offline=true;
     }
     void start() {
         if (active)
@@ -192,7 +159,7 @@ struct Instance {
         context.timeSigNumerator = 4;
         context.timeSigDenominator = 4;
         ProcessData data{};
-        data.processMode = kRealtime;
+        data.processMode = offline ? kOffline : kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numOutputs = 1;
         data.outputs = &buffer;
@@ -218,7 +185,8 @@ struct Instance {
         double power = 0, peak = 0;
         NSMutableData *audio = [NSMutableData data];
         const bool duet = [label hasPrefix:@"track-duet"];
-        NSMutableData *right = ([label hasPrefix:@"meter-"] || duet) ? [NSMutableData data] : nil;
+        NSMutableData *right = ([label hasPrefix:@"meter-"] || duet || [label hasPrefix:@"track-rift"] ||
+                               [label hasPrefix:@"track-wave"]) ? [NSMutableData data] : nil;
         for (int i = 0; i < 97000;) {
             if (fiveKey && i == 64 * 257) {
                 check([js(web, @"dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));"
@@ -474,7 +442,7 @@ struct Instance {
         clock.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
                       (running ? ProcessContext::kPlaying : 0);
         ProcessData data{};
-        data.processMode = kRealtime;
+        data.processMode = offline ? kOffline : kRealtime;
         data.symbolicSampleSize = kSample32;
         data.numSamples = 128;
         data.numOutputs = 1;
@@ -631,8 +599,28 @@ static void test(NSString *which) {
         b.show();
         b.resize(840, 500);
         const bool wave = [which isEqual:@"track-wave"];
-        if (wave) {
-            check([js(b.web, @"await wavePanel();$('#labAuto').checked=false;"
+        NSString *nested = [which isEqual:@"track-rift-vst"] ? @"Lada Rift QA" :
+            [which isEqual:@"track-wave-vst"] ? @"Lada Wave QA" : nil;
+        if ([which isEqual:@"track-rift"]) {
+            check([js(b.web, @"await rackPanel();$('[data-unit=\"lada-rift\"]').click();"
+                              "await $('#rackLink').onclick();$('#labAuto').checked=false;"
+                              "$('[data-voice=\"3\"]').click();"
+                              "$('#rift_arrival').value='choir';$('#rift_arrival').onchange();"
+                              "const stage=$('#riftStage');const b=stage.getBoundingClientRect();"
+                              "return b.width>430&&b.height>95&&!current().rift&&$('#dialogError').hidden;") boolValue],
+                  "Rift draft through the track picker");
+            spin(.3);
+            capture(b.web,@"track-rift-scan.png");
+            check([js(b.web,@"$('#waveHold').click();dialog.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ'}));"
+                             "await rpc('vstInfo');return !!$('#waveKeys .pressed')&&!current().rift;") boolValue],
+                  "monitor Rift without changing the saved sound");
+            b.play(@"rift-draft",false,true,true);
+            check([js(b.web,@"$('#waveHold').click();await $('#labApply').onclick();await queue;"
+                             "return current().rift?.arrival==='choir'&&!current().wave;") boolValue],
+                  "Rift on dedicated track");
+        } else if (wave) {
+            check([js(b.web, @"await rackPanel();$('[data-unit=\"lada-wave\"]').click();"
+                              "await $('#rackLink').onclick();$('#labAuto').checked=false;"
                               "$('[data-voice=\"1\"]').click();"
                               "for(const i of [1,2,3,4,5,0]){"
                               "$('#waveTabs').children[i].click();"
@@ -688,14 +676,22 @@ static void test(NSString *which) {
         } else {
             const bool omni = [which containsString:@"omni"];
             const bool vst = [which hasSuffix:@"vst"];
+            NSString *term = nested ?: (omni ? @"Omnisphere" : @"DLS");
+            if (nested) {
+                NSString *kind = [nested containsString:@"Rift"] ? @"rift" : @"wave";
+                NSString *seed = [NSString stringWithFormat:
+                    @"const op='%@';await edit('Sound',[{op,track:current().id,preset:op==='rift'?99:14,"
+                     "name:'Transfer · Звук'}]);await queue;return current().patch_name==='Transfer · Звук';",kind];
+                check([js(b.web, seed) boolValue], "custom sound before switching editions");
+            }
             NSString *setup = [NSString
                 stringWithFormat:
                     @"await rackPanel();$('#rackFind').value='%@';$('#rackType').value='%@';$('#rackFind').oninput();"
                      "return [$('#rackList button')?.textContent||$('#rackList').textContent,$('#rackLink').disabled];",
-                    omni ? @"Omnisphere" : @"DLS", vst ? @"VST3" : @"AU"];
+                    term, vst ? @"VST3" : @"AU"];
             id list = js(b.web, setup);
             printf("Track catalog %s\n", [list description].UTF8String);
-            check([list[0] containsString:omni ? @"Omnisphere" : @"DLS"] && ![list[1] boolValue],
+            check([list[0] containsString:term] && ![list[1] boolValue],
                   "track scan");
             capture(b.web, [which stringByAppendingString:@"-scan.png"]);
             id result = js(b.web, @"await $('#rackLink').onclick();await queue;"
@@ -704,6 +700,34 @@ static void test(NSString *which) {
             printf("Track connection %s\n", [result description].UTF8String);
             check([result[0] boolValue] && [result[2] boolValue], "connected and saved");
             spin(2.);
+            if (nested) {
+                WKWebView *child=childInstrument(nested);
+                check([js(b.web,@"const x=current().external;return x.track_pitch && x.channels===16 && x.bend>=2;") boolValue],
+                      "independent channels in the Lada instrument");
+                id transferred = js(child,@"const state=await unitRequest('state');"
+                                          "return [state.name,state.edo,state.rift?.ringing?.[0]?.[0]?.[0] ?? -1];");
+                check([transferred[0] isEqual:@"Transfer · Звук"] &&
+                      [transferred[1] intValue] == [js(b.web,@"return p.edo;") intValue] &&
+                      (int)[transferred[2] intValue] == ([nested containsString:@"Rift"] ? 2400 : -1),
+                      "built-in sound, object profile and project tuning arrive in the VST3");
+                check([js(child,@"$('[data-voice=\"3\"]').click();await writing;"
+                                 "const name=$('#riftName,#waveName');name.value='New · Черновик';"
+                                 "name.onchange();await writing;"
+                                 "const v=$('#unitLevel');v.value='61.2';v.oninput();v.onchange();await writing;"
+                                 "$('#unitLower').click();await writing;"
+                                 "const state=await unitRequest('state');"
+                                 "return unit.trackInput && $('#unit_bend').closest('label').hidden &&"
+                                 "state.transpose===-state.edo && state.name==='New · Черновик' && Math.abs(state.output-61.2)<.01;")boolValue],
+                      "nested instrument receives a sound, output level and independent preview tuning");
+                check([js(b.web,@"const rev=revision,kind=current().external.id.includes('.rift.')?'rift':'wave';"
+                                 "await rackPanel();$('[data-unit=\"lada-'+kind+'\"]').click();"
+                                 "await $('#rackLink').onclick();"
+                                 "if($('#'+kind+'Name').value!=='New · Черновик')return false;"
+                                 "dialog.close();return current().external.connected && rev===revision;") boolValue],
+                      "cancel built-in copy of the unsaved VST3 keeps the live track");
+                spin(.25);
+                capture(child,[which stringByAppendingString:@"-child.png"]);
+            }
             check([js(b.web, @"const before=current().external.preset;await rackPanel();"
                               "await $('#rackLink').onclick();await queue;"
                               "return current().external.connected && current().external.preset!==before;")
@@ -717,21 +741,78 @@ static void test(NSString *which) {
                  "{op:'depth',track:1,ids:[1],axis:'pan',points:[[0,64],[750,90]]}]);"
                  "toggleContinuum();select([]);focusNotes(true);chooseDepth('pan');"
                  "await new Promise(r=>setTimeout(r,450));"
-                 "return (current().external?.connected||!!current().wave)&&ink.axis==='pan'&&ink.shapes.length===4;")
+                 "return (current().external?.connected||!!current().wave||!!current().rift)&&ink.axis==='pan'&&ink.shapes.length===4;")
                 boolValue],
             "track survives edits");
         capture(b.web, [which stringByAppendingString:@"-pan.png"]);
+        const bool instrument = wave || [which isEqual:@"track-rift"] || nested;
+        if (nested) {
+            check([js(childInstrument(nested),
+                      @"await unitRequest('key',{key:85,id:20,velocity:.94});return true;") boolValue],
+                  "queue an editor key just before export");
+        }
+        if (instrument)
+            b.bounce();
         b.play(which);
         MemoryStream doc;
         b.save(doc);
+        // Keep the first instrument alive for a real instance-to-instance
+        // restore, but address only the new child through NSApp.windows.
+        if (nested) [childInstrument(nested).window orderOut:nil];
         b.hide();
         a.load(doc);
         spin(1.7);
         a.play([which stringByAppendingString:@"-loaded"]);
+        if (instrument) {
+            for (NSString *suffix in @[@".f32", @"-right.f32"]) {
+                NSData *before = [NSData dataWithContentsOfFile:[output stringByAppendingPathComponent:
+                                  [which stringByAppendingString:suffix]]];
+                NSData *after = [NSData dataWithContentsOfFile:[output stringByAppendingPathComponent:
+                                 [NSString stringWithFormat:@"%@-loaded%@",which,suffix]]];
+                check(before.length==97000*sizeof(float) && [before isEqualToData:after],
+                      "offline bounce with editor auditions matches restored live score");
+            }
+        }
         a.show();
-        check([js(a.web, @"const t=current();return (!!t.wave||t.external?.connected)&&"
+        check([js(a.web, @"const t=current();return (!!t.wave||!!t.rift||t.external?.connected)&&"
                           "t.notes[0].modulation.fx.mid===3&&t.fx.high===2&&p.fx.width===88;") boolValue],
               "restore the dedicated instrument with all three inserts");
+        if(nested) {
+            check([js(a.web,@"await rackPanel();await $('#rackEdit').onclick();return $('#dialogError').hidden;") boolValue],
+                "reopen connected VST3");
+            auto *child=childInstrument(nested);
+            check([js(child,@"const state=await unitRequest('state');"
+                             "return unit.trackInput&&state.transpose===-state.edo&&Math.abs(state.output-61.2)<.01;")boolValue],
+                  "nested instrument restored inside Roll");
+            check([js(child, @"$('[data-voice=\"4\"]').click();await writing;"
+                             "const name=$('#riftName,#waveName');name.value='Fresh · Новый';"
+                             "name.onchange();await writing;"
+                             "return (await unitRequest('state')).name===name.value;") boolValue],
+                  "change the nested sound without storing a track preset");
+            id copy = js(a.web,@"const kind=current().external.id.includes('.rift.')?'rift':'wave',rev=revision;"
+                            "const before=await rpc('rackSound',{kind,revision,track:current().id});"
+                            "if(!$('#rackList'))await rackPanel();"
+                            "$('[data-unit=\"lada-'+kind+'\"]').click();await $('#rackLink').onclick();"
+                            "await $('#labApply').onclick();await queue;"
+                            "return [!current().external,revision-rev,current().patch_name||'',"
+                            "current()[kind]||{},before.patch,$('#dialogError').textContent];");
+            bool exact = copy && [copy[0] boolValue] && [copy[1] intValue] == 1 &&
+                         [copy[2] isEqual:@"Fresh · Новый"] && [copy[3] isEqual:copy[4]];
+            if (!exact) fprintf(stderr, "Transfer: %s\n", [copy description].UTF8String);
+            check(exact,
+                  "apply the VST3 timbre as a built-in patch in one change");
+            id undo = js(a.web, @"const track=current().id,kind=current().wave?'wave':'rift';"
+                                "await historyStep(false);await queue;"
+                                "if(!current().external)return null;"
+                                "applyState((await rpc('rackResume',{track,revision})).state);"
+                                "const back=await rpc('rackSound',{kind,revision,track});"
+                                "await historyStep(true);await queue;"
+                                "return [back.name,back.patch,current()[kind]||{}];");
+            bool restored = undo && [undo[0] isEqual:copy[2]] && [undo[1] isEqual:copy[3]] &&
+                            [undo[2] isEqual:copy[3]];
+            if (!restored && undo) fprintf(stderr, "Undo restored: %s\n", [undo[0] description].UTF8String);
+            check(restored, "undo recovers live VST3 changes, redo keeps the built-in timbre");
+        }
         a.hide();
         return;
     }
@@ -741,16 +822,21 @@ static void test(NSString *which) {
             ink.load(midi);
             ink.show();
             ink.resize(840,500);
-            check([js(ink.web,
-                      @"resizeRoll();const oldWidth=W, rev=revision, track=trackID;"
-                       "const fits=()=>['header','.toolbar','aside .strip','#lrBar','#tuning b','footer']"
-                       ".every(s=>$(s).scrollWidth<=$(s).clientWidth+1);"
-                       "if(!fits())return false;"
+            id rail=js(ink.web,
+                      @"resizeRoll();const rev=revision, track=trackID;"
+                       "const checkWidth=()=>['header','.toolbar','aside .strip','#lrBar','#tuning b','footer']"
+                       ".flatMap(s=>$(s).scrollWidth<=$(s).clientWidth+1?[]:[s+' '+$(s).scrollWidth+'/'+$(s).clientWidth]);"
+                       "const oldWidth=W, issues=checkWidth();"
                        "$('#sideToggle').click();"
-                       "const wide=W>oldWidth && $('.track.chosen .partPreview').clientWidth>0 && fits();"
-                       "$('#sideToggle').click();"
-                       "return wide && W===oldWidth && revision===rev && trackID===track && fits();")
-                   boolValue], "track rail preserves the score and frees space at 840x500");
+                       "const more=W, preview=$('.track.chosen .partPreview').clientWidth;"
+                       "issues.push(...checkWidth());$('#sideToggle').click();issues.push(...checkWidth());"
+                       "return [more>oldWidth&&preview>0&&W===oldWidth&&revision===rev&&trackID===track&&!issues.length,"
+                       "oldWidth,more,W,preview,issues];");
+            if (![rail[0] boolValue]) {
+                fprintf(stderr,"Track rail: %s\n",[rail description].UTF8String);
+                capture(ink.web, @"compact-rail.png");
+            }
+            check([rail[0] boolValue], "track rail preserves the score and frees space at 840x500");
             check([js(ink.web,
                       @"await edit('Brush',[{op:'stroke',track:1,replace:1,points:[[0,-50],[200,0],[800,75]]},"
                        "{op:'depth',track:1,ids:[1],axis:'level',points:[[0,5],[799,105]]},"

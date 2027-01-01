@@ -20,14 +20,20 @@ impl Desktop {
             } else {
                 w.child("versions", a["name"].as_str().unwrap_or_default(), "lada")?
             };
-            let src = w.inspect(&path)?;
+            let src = if method == "partFile"
+                && (a["wave"] == true || a["rift"] == true || a["sound"] == true)
+            {
+                w.inspect_sound(&path)?
+            } else {
+                w.inspect(&path)?
+            };
             let p = &src.project;
             // Opening a sound file must not replace the score, retain a file
             // handle, install samples or connect any third-party instruments.
-            if method == "partFile" && a["wave"] == true {
+            if method == "partFile" && (a["wave"] == true || a["rift"] == true) {
                 self.doc.check(parse(&a["revision"])?)?;
                 let sounds: Vec<_> = p.tracks.iter().filter_map(|t| {
-                    let patch = t.wave.as_ref()?;
+                    let patch = if a["rift"]==true {json!(t.rift?)} else {json!(t.wave.as_ref()?)};
                     Some(json!({"track":t.name,"name":t.patch_name.as_ref().unwrap_or(&t.name),"patch":patch}))
                 }).collect();
                 return Ok(json!({"sounds":sounds}));

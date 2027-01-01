@@ -4,19 +4,17 @@
 #import "../plugin/TrackHost.h"
 #import <dlfcn.h>
 
-bool lada_in_english(void) {
-    @autoreleasepool { return LadaEnglish(); }
-}
 #import <WebKit/WebKit.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
-#import "midi_output.h"
+#import <stdatomic.h>
 #import "midi_input.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 extern char *lada_command(void *,const char *);
 extern void lada_free(char *);
 extern void lada_audio(void *,float *,size_t);
+extern MIDIEndpointRef lada_midi_active_output(void);
 
 // Only explicit Copy buttons in the connection panel and guide call this.
 // The web view has no command to read the user's clipboard.
@@ -189,7 +187,7 @@ void lada_test_end(void *handle) {
         ItemCount count=MIDIGetNumberOfSources();
         for(ItemCount i=0;i<count;i++){
             MIDIEndpointRef source=MIDIGetSource(i);
-            if(source==atomic_load(&lada_active_output))continue;
+            if(source==lada_midi_active_output())continue;
             if(!source)continue;
             if(requested==source)found=YES;
             CFStringRef name=NULL;
@@ -246,7 +244,7 @@ void lada_test_end(void *handle) {
     [self submenu:LadaLabel(@"Melody", @"Мелодия") in:bar commands:@[
         @[LadaLabel(@"Type a Phrase…", @"Набрать фразу…"),@"typing"],@[LadaLabel(@"Compare Tunings by Ear…", @"Сравнить строи на слух…"),@"listen"],
         @[LadaLabel(@"Sections and Tracks…", @"Разделы и дорожки…"),@"arrange"],@[LadaLabel(@"Tempo Map…", @"Карта темпа…"),@"tempoMap"],
-        @[LadaLabel(@"Tuning…", @"Строй…"),@"tuning"],@[LadaLabel(@"Scale and Root…", @"Лад и тоника…"),@"scale"],@[LadaLabel(@"Scala Scale…", @"Шкала Scala…"),@"scalaImport"],@[LadaLabel(@"Instruments…", @"Инструменты…"),@"instruments"],
+        @[LadaLabel(@"Tuning…", @"Строй…"),@"tuning"],@[LadaLabel(@"Scale and Root…", @"Лад и тоника…"),@"scale"],@[LadaLabel(@"Scala Scale…", @"Шкала Scala…"),@"scalaImport"],@[LadaLabel(@"Instruments…", @"Инструменты…"),@"rack"],@[LadaLabel(@"Sound Library…", @"Банк звуков…"),@"instruments"],
         @[LadaLabel(@"Morph Between Tunings…", @"Переход между строями…"),@"morph"],@[LadaLabel(@"Instrument Tone…", @"Звучание инструмента…"),@"timbre"],@[LadaLabel(@"Grid and Keys…", @"Сетка и клавиши…"),@"piano"],@[LadaLabel(@"Performance keyboard", @"Игровая клавиатура"),@"keyboard"],
         @[LadaLabel(@"Pitch, Pressure and Brightness…", @"Высота, давление и яркость…"),@"bend"],@[LadaLabel(@"Harmony…", @"Созвучия…"),@"harmony"],@[LadaLabel(@"Motif Variations…", @"Варианты мотива…"),@"motif"],@[LadaLabel(@"Second Voice…", @"Второй голос…"),@"counterline"],@[LadaLabel(@"Chord Tuning…", @"Интонация аккорда…"),@"intonation"],
         @[LadaLabel(@"Phrase Tuning…", @"Интонация фразы…"),@"balance"],@[LadaLabel(@"Phrasing…", @"Фразировка…"),@"shape"],@[LadaLabel(@"Expression and Pan…", @"Динамика и панорама…"),@"automation"],@[LadaLabel(@"Analysis…", @"Анализ…"),@"analyze"],@[],@[LadaLabel(@"Recording and Metronome…", @"Запись и метроном…"),@"monitor"],@[LadaLabel(@"MIDI Keyboard…", @"MIDI-клавиатура…"),@"midi"],@[LadaLabel(@"MPE Output to DAW…", @"Выход MPE в DAW…"),@"daw"],
@@ -335,7 +333,7 @@ void lada_test_end(void *handle) {
     BOOL saving=[message[@"method"] isEqualToString:@"save"];
     NSString *ext=message[@"args"][@"format"]?:@"lada";
     if([ext isEqualToString:@"mid1"])ext=@"mid";
-    if(![@[@"wav",@"mid",@"tun",@"scl",@"kbm",@"scala",@"lada",@"stems",@"midstems",@"mpe"] containsObject:ext])return;
+    if(![@[@"wav",@"mid",@"tun",@"scl",@"kbm",@"scala",@"lada",@"ladasynth",@"stems",@"midstems",@"mpe"] containsObject:ext])return;
     BOOL mpeFolder=[ext isEqualToString:@"mpe"];
     BOOL midiFolder=mpeFolder||[ext isEqualToString:@"midstems"];
     BOOL scalaFolder=[ext isEqualToString:@"scala"];
@@ -343,6 +341,10 @@ void lada_test_end(void *handle) {
     NSSavePanel *panel=saving&&!folder?[NSSavePanel savePanel]:[NSOpenPanel openPanel];
     UTType *type=folder?nil:[UTType typeWithFilenameExtension:ext];
     if(type)panel.allowedContentTypes=@[type];
+    if([message[@"method"] isEqual:@"partFile"] && ([message[@"args"][@"wave"] boolValue] || [message[@"args"][@"rift"] boolValue] || [message[@"args"][@"sound"] boolValue])){
+        UTType *sound=[UTType typeWithFilenameExtension:@"ladasynth"];
+        if(type && sound)panel.allowedContentTypes=@[type,sound];
+    }
     panel.canCreateDirectories=YES;
     if(folder){
         NSOpenPanel *dir=(NSOpenPanel *)panel;
@@ -419,7 +421,7 @@ void lada_test_end(void *handle) {
     }
     if([method isEqualToString:@"midiDevices"]||[method isEqualToString:@"midiConnect"]){[self handleMidi:m];return;}
     if([method isEqualToString:@"ready"]){self.ready=YES;[self openPendingFile];}
-    if([@[@"open",@"save",@"sample",@"midiImport",@"readPhrase",@"scaleFile",@"partFile",@"registerFile",@"waveFile"] containsObject:method]){[self fileDialog:m];return;}
+    if([@[@"open",@"save",@"sample",@"midiImport",@"readPhrase",@"scaleFile",@"partFile",@"registerFile",@"waveFile",@"riftFile"] containsObject:method]){[self fileDialog:m];return;}
     if([method isEqualToString:@"ready"]&&getenv("LADA_SMOKE_PNG")){
         NSPasteboard *test=[NSPasteboard pasteboardWithUniqueName];
         NSString *example=@"Lada Студия — mcp --review-only";
@@ -464,12 +466,17 @@ void lada_test_end(void *handle) {
     }
     NSString *unit=@(getenv("LADA_SMOKE_TRACK"));
     NSString *test=@"if(revision!==1||!current().wave)throw Error('Fresh session expected');"
-        "await rackPanel();$('#rackFind').value=mode==='dls'?'DLS':'Omnisphere';"
-        "$('#rackType').value=mode==='vst'?'VST3':'AU';$('#rackFind').oninput();"
+        "const original=current().wave;"
+        "await rackPanel();const own={rift:'Lada Rift QA',wave:'Lada Wave QA'}[mode];"
+        "$('#rackFind').value=own||(mode==='dls'?'DLS':'Omnisphere');"
+        "$('#rackType').value=own||mode==='vst'?'VST3':'AU';$('#rackFind').oninput();"
         "if(!$('#rackList button'))throw Error($('#rackList').textContent);"
         "await new Promise(r=>setTimeout(r,460));"
         "await $('#rackLink').onclick();await queue;"
         "if(!current().external?.connected)throw Error($('#dialogError').textContent);"
+        "if(own&&!current().external.track_pitch)throw Error('Missing track pitch negotiation');"
+        "if(mode==='wave'){const sound=await rpc('rackSound',{kind:mode,revision,track:current().id});"
+        "if(!waveSamePatch(sound.patch,original))throw Error('Wave sound changed');}"
         "await new Promise(r=>setTimeout(r,1900));"
         "await setTrack({solo:true});await queue;"
         "await transport('play');await new Promise(r=>setTimeout(r,1050));"
@@ -524,7 +531,7 @@ void lada_test_end(void *handle) {
 -(void)checkPrivateOutput{
     NSString *begin=@"await dawPanel(); await $('#dawOpen').onclick(); return $('#dawLink').textContent;";
     [self.view callAsyncJavaScript:begin arguments:@{} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id reply,NSError *error){
-        MIDIEndpointRef source=atomic_load(&lada_active_output);
+        MIDIEndpointRef source=lada_midi_active_output();
         SInt32 hidden=0;
         if(error||!source||MIDIObjectGetIntegerProperty(source,kMIDIPropertyPrivate,&hidden)||hidden!=1||
            [self configureMidi]||MIDIPortConnectSource(self.midiPort,source,(void *)(uintptr_t)source)){
@@ -543,7 +550,7 @@ void lada_test_end(void *handle) {
             fprintf(stderr,"Lada private MPE loopback %s\n",[(report?:problem) description].UTF8String);
             if(self.source){MIDIPortDisconnectSource(self.midiPort,self.source);self.source=0;}
             [self.view callAsyncJavaScript:@"await $('#dawOpen').onclick();dialog.close();" arguments:@{} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id done,NSError *issue){
-                fprintf(stderr,"Lada private MPE released %s\n",!issue&&!atomic_load(&lada_active_output)?"ok":"failed");
+                fprintf(stderr,"Lada private MPE released %s\n",!issue&&!lada_midi_active_output()?"ok":"failed");
                 [NSApp terminate:nil];
             }];
         }];

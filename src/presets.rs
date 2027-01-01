@@ -19,11 +19,19 @@ pub(crate) struct Preset {
     tone: Tone,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wave: Option<crate::wave::Patch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rift: Option<crate::rift::Patch>,
     sample: Option<Sample>,
     zones: Vec<Sample>,
 }
 
 impl Preset {
+    pub(crate) fn from_rift(name: &str, patch: crate::rift::Patch) -> Self {
+        let mut t = Track::new(1, name.to_owned(), 1);
+        t.patch_name = Some(name.trim().to_owned());
+        t.rift = Some(patch);
+        Self::from_track(&t)
+    }
     pub(crate) fn from_wave(name: &str, patch: crate::wave::Patch) -> Self {
         let mut t = Track::new(1, name.to_owned(), 1);
         t.patch_name = Some(name.trim().to_owned());
@@ -48,6 +56,7 @@ impl Preset {
             instrument: t.instrument,
             tone: t.tone,
             wave: t.wave.clone(),
+            rift: t.rift,
             sample: t.sample.clone(),
             zones: t.zones.clone(),
         }
@@ -57,13 +66,14 @@ impl Preset {
         t.tone = self.tone;
         t.external = None;
         t.wave = self.wave.clone();
+        t.rift = self.rift;
         t.sample = self.sample.clone();
         t.zones = self.zones.clone();
         t.patch_name = Some(self.name.clone());
     }
     pub fn describe(&self) -> Value {
         let base = bank::instrument(self.instrument);
-        let count = if self.wave.is_some() {
+        let count = if self.wave.is_some() || self.rift.is_some() {
             0
         } else if self.sample.is_some() {
             1 + self.zones.len()
@@ -78,7 +88,9 @@ impl Preset {
             .chain(&self.zones)
             .map(|s| s.root_hz)
             .collect::<Vec<_>>();
-        let source = if self.wave.is_some() {
+        let source = if self.rift.is_some() {
+            "rift"
+        } else if self.wave.is_some() {
             "wave"
         } else if self.sample.is_some() {
             "wav"
@@ -89,7 +101,7 @@ impl Preset {
         } else {
             "synth"
         };
-        json!({"name":self.name,"tags":self.tags,"source":source,"instrument":self.instrument,"base":if self.wave.is_some(){"Lada Wave".to_owned()}else{base.name},
+        json!({"name":self.name,"tags":self.tags,"source":source,"instrument":self.instrument,"base":if self.rift.is_some(){"Lada Rift".to_owned()}else if self.wave.is_some(){"Lada Wave".to_owned()}else{base.name},
             "tone":self.tone,"registers":count,"roots_hz":roots})
     }
     pub fn project(&self) -> Result<Project> {
@@ -160,6 +172,40 @@ pub(crate) fn load(w: &Workspace, id: &str) -> Result<Preset> {
 pub(crate) fn wave_sound(w: &Workspace, id: &str) -> Result<(String, crate::wave::Patch)> {
     let item = read(w, id, false)?;
     Ok((item.name, item.wave.ok_or("Нет такого пресета Lada Wave")?))
+}
+
+pub(crate) fn rift_sound(w: &Workspace, id: &str) -> Result<(String, crate::rift::Patch)> {
+    let item = read(w, id, false)?;
+    Ok((item.name, item.rift.ok_or("Нет такого пресета Lada Rift")?))
+}
+
+pub(crate) fn rift_list(
+    w: &Workspace,
+    query: &str,
+    offset: usize,
+    limit: usize,
+    hidden: bool,
+) -> Result<Value> {
+    let query = query.to_lowercase();
+    let mut total = 0;
+    let mut instruments = vec![];
+    for id in w.files(DIR, suffix(hidden))?.into_iter().rev() {
+        let Ok(item) = read(w, &id, hidden) else {
+            continue;
+        };
+        let Some(patch) = item.rift else { continue };
+        let text = format!("{} {} {:?}", item.name, item.tags, patch.family).to_lowercase();
+        if !query.split_whitespace().all(|word| text.contains(word)) {
+            continue;
+        }
+        total += 1;
+        if total > offset && instruments.len() < limit {
+            instruments.push(
+                json!({"saved_id":id,"name":item.name,"tags":item.tags,"family":patch.family}),
+            );
+        }
+    }
+    Ok(json!({"source":"saved","total":total,"instruments":instruments}))
 }
 
 /// A summary keeps even two imported tables out of the list response.

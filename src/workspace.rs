@@ -20,6 +20,18 @@ const LIMIT: u64 = 24 * 1024 * 1024;
 const PORTABLE_LIMIT: u64 = LIMIT + 176 * 1024 * 1024;
 const HISTORY: usize = 80;
 static SEQ: AtomicU64 = AtomicU64::new(0);
+pub fn home() -> Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("LADA_HOME") {
+        return Ok(dir.into());
+    }
+    let root = PathBuf::from(std::env::var_os("HOME").ok_or("Задайте LADA_HOME или --workspace")?);
+    Ok(if cfg!(target_os = "macos") {
+        root.join("Library/Application Support/Lada")
+    } else {
+        root.join(".local/share/lada")
+    })
+}
+
 pub fn unique() -> String {
     let t = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -313,8 +325,16 @@ impl Workspace {
         self.root.join("history").join(format!("{revision}.json"))
     }
     pub fn edit(&self, args: EditArgs, author: &str) -> Result<Document> {
+        self.edit_from(args, author, None)
+    }
+    pub(crate) fn edit_from(
+        &self,
+        args: EditArgs,
+        author: &str,
+        live: Option<&Document>,
+    ) -> Result<Document> {
         let label = args.label.as_deref().unwrap_or("Правка");
-        self.update(args.revision, author, label, args.dry_run, |p| {
+        self.update_from(args.revision, author, label, args.dry_run, live, |p| {
             self.drafts
                 .candidate(args.revision, p, args.draft_id.as_deref(), args.edits)
         })
@@ -325,6 +345,17 @@ impl Workspace {
         author: &str,
         label: &str,
         dry_run: bool,
+        change: impl FnOnce(&Project) -> Result<Project>,
+    ) -> Result<Document> {
+        self.update_from(revision, author, label, dry_run, None, change)
+    }
+    pub(crate) fn update_from(
+        &self,
+        revision: u64,
+        author: &str,
+        label: &str,
+        dry_run: bool,
+        live: Option<&Document>,
         change: impl FnOnce(&Project) -> Result<Project>,
     ) -> Result<Document> {
         let _guard = self.lock()?;
@@ -345,13 +376,22 @@ impl Workspace {
         if d.undo.len() > HISTORY {
             discard.push(d.undo.remove(0));
         }
-        self.commit(&mut d, next, author, label)?;
+        self.commit(&mut d, next, author, label, live)?;
         for rev in discard {
             let _ = fs::remove_file(self.history(rev));
         }
         Ok(d)
     }
     pub fn undo(&self, revision: u64, author: &str, redo: bool) -> Result<Document> {
+        self.undo_from(revision, author, redo, None)
+    }
+    pub(crate) fn undo_from(
+        &self,
+        revision: u64,
+        author: &str,
+        redo: bool,
+        live: Option<&Document>,
+    ) -> Result<Document> {
         let _guard = self.lock()?;
         let mut d = self.read()?;
         d.check(revision)?;
@@ -362,13 +402,33 @@ impl Workspace {
         } else {
             d.redo.push(d.revision);
         }
-        self.commit(&mut d, next, author, if redo { "Повтор" } else { "Отмена" })?;
+        self.commit(
+            &mut d,
+            next,
+            author,
+            if redo { "Повтор" } else { "Отмена" },
+            live,
+        )?;
         let _ = fs::remove_file(self.history(target));
         Ok(d)
     }
-    fn commit(&self, d: &mut Document, next: Project, author: &str, label: &str) -> Result<()> {
+    fn commit(
+        &self,
+        d: &mut Document,
+        next: Project,
+        author: &str,
+        label: &str,
+        live: Option<&Document>,
+    ) -> Result<()> {
         if !valid_name(label) {
             return Err("Название операции должно содержать 1–96 символов".into());
+        }
+        // The disk document is authoritative. Only the outgoing undo/redo
+        // snapshot needs the unsaved state of an open instrument editor.
+        if let Some(active) = live
+            && active.revision == d.revision
+        {
+            crate::rack::capture_departing(&mut d.project, &active.project, &next)?;
         }
         save(&self.history(d.revision), &d.project)?;
         d.project = next;
@@ -484,6 +544,27 @@ impl Workspace {
         let archive = self.inspect(path)?;
         archive.install(self, &archive.project)?;
         Ok(archive.project)
+    }
+    /// Treat a standalone VST3 sound as a read-only one-instrument library.
+    /// This route is never used for opening a project or restoring a version.
+    pub(crate) fn inspect_sound(&self, path: &Path) -> Result<Archive> {
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("ladasynth"))
+        {
+            return self.inspect(path);
+        }
+        let sound = crate::device::Program::decode(&read_limit(path, 512 * 1024)?)?;
+        let mut project = Project::blank();
+        project.title = sound.name.clone();
+        project.tracks[0].name = sound.name.clone();
+        sound.apply(&mut project.tracks[0])?;
+        project.validate()?;
+        Ok(Archive {
+            id: unique(),
+            project,
+            samples: BTreeMap::new(),
+        })
     }
     pub(crate) fn inspect(&self, path: &Path) -> Result<Archive> {
         self.decode_bundle(&read_limit(path, PORTABLE_LIMIT)?)

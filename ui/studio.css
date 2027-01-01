@@ -1,6 +1,6 @@
 #sources {
   display: grid;
-  grid-template-columns: 1fr 1.32fr 0.62fr;
+  grid-template-columns: 1fr 0.38fr;
   gap: 5px;
 }
 #sources button {
@@ -345,4 +345,42 @@
   .labFader {
     min-height: 30px;
   }
+}
+
+/* One instrument list, with the current source visible across formats. */
+#rackList button {
+  align-items: center;
+  gap: 12px;
+  min-height: 39px;
+  padding: 6px 12px;
+}
+#rackList button > span {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+#rackList button > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#rackList button.rackLocal {min-height: 54px;}
+#rackList button.rackLocal > svg {color: var(--green);}
+#rackList button[data-unit='lada-rift'] > svg {color: #ffa178;}
+#rackList button small {font-size: 11.5px; font-weight: 400; color: var(--muted);}
+#rackList button > span small {display: block; margin-top: 1px;}
+#rackList button b {font-weight: 550; color: var(--green); font-size: 11px;}
+#rackList button[aria-pressed='true'] small {color: #c1d9d3;}
+#rackList p {color: var(--dim); margin: 10px 12px; font-size: 12px;}
+#rackRouting[aria-expanded='true'] {color: var(--green);}
+#rackSheet #rackList:not(:has(button:nth-child(4))) {height:auto;}
+#rackSheet:has(#rackMidi[hidden]) #rackList {
+  height: auto;
+  max-height: clamp(180px, calc(90dvh - 295px), 346px);
+}
+#rackList button:focus-visible {outline-offset: -2px;}
+#rackSheet #rackHelp {min-height: 32px;}
+#rackSheet #rackMidi {gap: 8px;}
+#rackOpen.withText {justify-content: center; gap: 7px;}
+@media (max-width: 950px) {
+  #rackOpen.withText i {display:none;}
 }

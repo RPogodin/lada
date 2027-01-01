@@ -5,7 +5,8 @@ source scripts/env.sh
 lada_release_paths
 # Use stable English filenames on every build machine.
 export LADA_LANG=en
-mkdir -p dist target
+dest="${LADA_DIST_DIR:-$PWD/dist}"
+mkdir -p "$dest" target
 build=$(mktemp -d "$PWD/target/lada-bundle.XXXXXX")
 app="$build/Lada.app"
 contents="$app/Contents"
@@ -43,11 +44,11 @@ codesign --verify --strict --verbose=2 "$app"
 if [ "${LADA_ONLY_APP:-0}" = 1 ]; then
     ditto -c -k --norsrc --keepParent "$app" "$build/Lada-macOS.zip"
     for item in Lada.app Lada-macOS.zip Lada-guide.html; do
-        if [ -e "dist/$item" ]; then mv "dist/$item" "$build/previous-$item"; fi
-        mv "$build/$item" "dist/$item"
+        if [ -e "$dest/$item" ]; then mv "$dest/$item" "$build/previous-$item"; fi
+        mv "$build/$item" "$dest/$item"
     done
-    codesign --verify --strict dist/Lada.app
-    echo "Ready: $PWD/dist/Lada.app"
+    codesign --verify --strict "$dest"/Lada.app
+    echo "Ready: $dest/Lada.app"
     exit 0
 fi
 "$contents/MacOS/edo" --workspace "$build/demo" examples "$build/Lada Examples"
@@ -57,31 +58,34 @@ fi
 "$contents/MacOS/edo" --workspace "$build/demo" render "$build/Lada Examples/While the Window Glows.lada" "$build/Lada-31EDO-master.wav" --lufs -14 --peak -1 --limit-db 0 > "$build/Lada-31EDO-levels.json"
 ditto -c -k --norsrc --keepParent "$build/Lada Examples" "$build/Lada-examples.zip"
 ditto -c -k --norsrc --keepParent "$app" "$build/Lada-macOS.zip"
-if [ -e dist/Lada.app ]; then mv dist/Lada.app "$build/previous.app"; fi
-mv "$app" dist/Lada.app
-mv "$build/Lada-macOS.zip" dist/Lada-macOS.zip
-mv "$build/Lada-examples.zip" dist/Lada-examples.zip
-mv "$build/Lada-guide.html" dist/Lada-guide.html
-mv "$build/Lada-19EDO.wav" dist/Lada-19EDO.wav
-mv "$build/Lada-Acoustic.wav" dist/Lada-Acoustic.wav
-mv "$build/Lada-31EDO.wav" dist/Lada-31EDO.wav
-mv "$build/Lada-31EDO-master.wav" dist/Lada-31EDO-master.wav
-mv "$build/Lada-31EDO-levels.json" dist/Lada-31EDO-levels.json
-cp "$build/Lada Examples/While the Window Glows.lada" dist/Lada-31EDO.lada
-cp docs/START.md dist/Lada-Start.md
-cp docs/TEST_REPORT.md dist/Lada-QA.md
-codesign --verify --strict dist/Lada.app
+if [ -e "$dest"/Lada.app ]; then mv "$dest"/Lada.app "$build/previous.app"; fi
+mv "$app" "$dest"/Lada.app
+mv "$build/Lada-macOS.zip" "$dest"/Lada-macOS.zip
+mv "$build/Lada-examples.zip" "$dest"/Lada-examples.zip
+mv "$build/Lada-guide.html" "$dest"/Lada-guide.html
+mv "$build/Lada-19EDO.wav" "$dest"/Lada-19EDO.wav
+mv "$build/Lada-Acoustic.wav" "$dest"/Lada-Acoustic.wav
+mv "$build/Lada-31EDO.wav" "$dest"/Lada-31EDO.wav
+mv "$build/Lada-31EDO-master.wav" "$dest"/Lada-31EDO-master.wav
+mv "$build/Lada-31EDO-levels.json" "$dest"/Lada-31EDO-levels.json
+cp "$build/Lada Examples/While the Window Glows.lada" "$dest"/Lada-31EDO.lada
+cp docs/START.md "$dest"/Lada-Start.md
+cp docs/TEST_REPORT.md "$dest"/Lada-QA.md
+codesign --verify --strict "$dest"/Lada.app
 python3 -I -c 'from pathlib import Path
-import json
-p = Path("dist").resolve()
+import json, sys
+p = Path(sys.argv[1]).resolve()
 entry = {"command": str(p/"Lada.app/Contents/MacOS/edo"), "args": ["mcp"]}
 for name,args in [
     ("lada.mcp.json", ["mcp"]),
     ("lada-review.mcp.json", ["mcp", "--review-only"]),
     ("lada-wave.mcp.json", ["mcp", "--wave"]),
     ("lada-wave-review.mcp.json", ["mcp", "--wave", "--review-only"]),
+    ("lada-rift.mcp.json", ["mcp", "--rift"]),
+    ("lada-rift-review.mcp.json", ["mcp", "--rift", "--review-only"]),
+    ("lada-vst.mcp.json", ["mcp", "--vst"]),
 ]:
     entry["args"]=args
-    key = "lada-wave" if "--wave" in args else "lada"
-    (p/name).write_text(json.dumps({"mcpServers": {key: entry}},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")'
-echo "Ready: $PWD/dist/Lada.app"
+    key = next(("lada-" + k for k in ("wave", "rift", "vst") if "--" + k in args), "lada")
+    (p/name).write_text(json.dumps({"mcpServers": {key: entry}},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")' "$dest"
+echo "Ready: $dest/Lada.app"

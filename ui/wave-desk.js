@@ -155,6 +155,8 @@ function waveKnobs(root, defs, patch, init, update) {
     arc.className = 'waveDial';
     x.before(arc);
     arc.append(x);
+    const refresh = x.refreshValue;
+    x.refreshValue = () => {refresh();paint(k);};
     paint(k);
     x.title = lab(
       'Drag up or down · Shift for fine adjustment · Double-click to reset',
@@ -318,7 +320,7 @@ function waveHistory(read, restore, reviewing) {
       b.classList.toggle('empty', !t);
       b.title = note + ' · ' + (i + 1);
     });
-    if (!reviewing)
+    if (!reviewing && $('#labApply'))
       $('#labApply').title = lab(
         'Use take ' + (selected + 1) + '. Save the other sound first to keep both.',
         'Применить вариант ' +

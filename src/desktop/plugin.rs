@@ -170,7 +170,7 @@ impl Control {
             .position(|t| t.id == id)
             .ok_or_else(|| format!("Нет дорожки #{id}"))?;
         let t = &self.desk.doc.project.tracks[index];
-        if t.wave.is_none() && t.external.is_none() {
+        if !t.has_synth() && t.external.is_none() {
             comparisons::check_channel(self.options, index)?;
         }
         Ok(index as u8)
@@ -597,7 +597,7 @@ unsafe extern "C" fn lr_save(c: *mut Control) -> *mut c_char {
 unsafe extern "C" fn lr_load(c: *mut Control, state: *const u8, len: usize) -> bool {
     guarded(|| unsafe { (*c).restore(std::slice::from_raw_parts(state, len)).is_ok() })
 }
-type Sink = extern "C" fn(*mut c_void, u32, u8, u8, u8);
+type Sink = extern "C" fn(*mut c_void, u32, u8, u8, u8, u8);
 #[unsafe(no_mangle)]
 unsafe extern "C" fn lr_rate(c: *mut Control, rate: f64) {
     guarded(|| unsafe {
@@ -669,12 +669,17 @@ unsafe extern "C" fn lr_process(
         let input = std::slice::from_raw_parts(events, count);
         a.post.start(fx, clock.reset != 0 || clock.bypass != 0);
         a.engine
-            .process(clock, left, right, input, &mut |i, status, x, y| {
+            .process(clock, left, right, input, &mut |i, status, x, y, bend| {
                 if !a.post.capture(i, status, x, y) {
-                    sink(context, i, status, x, y)
+                    sink(context, i, status, x, y, bend)
                 }
             });
-        if clock.bypass == 0 {
+        if clock.offline != 0 {
+            a.mixer.clear_monitor();
+            a.phase = 0.;
+            a.delay = [0.; 2];
+            a.cursor = a.source.len();
+        } else if clock.bypass == 0 {
             a.monitor(clock.rate, left, right)
         }
         true

@@ -4,8 +4,6 @@ use super::*;
 
 fn key_project(p: &Project, a: &Value, host: Option<f64>) -> Result<Project> {
     let source = p.track(parse(&a["track"])?)?;
-    let patch: crate::wave::Patch = parse(&a["patch"])?;
-    patch.check()?;
     // Start from a short empty score. Cloning the open session would also
     // copy unrelated audio references, connected plug-ins and automation.
     let mut keys = Project::blank();
@@ -21,7 +19,15 @@ fn key_project(p: &Project, a: &Value, host: Option<f64>) -> Result<Project> {
     let duration = (keys.bpm * PPQ as f64 / 2.).round() as u32; // 30 s safety timeout
     keys.bars = keys.bars.max(duration.div_ceil(PPQ * keys.beats_per_bar));
     let t = &mut keys.tracks[0];
-    t.wave = Some(patch);
+    if let Some(r) = a.get("rift") {
+        let patch: crate::rift::Patch = parse(r)?;
+        patch.check()?;
+        t.rift = Some(patch);
+    } else {
+        let patch: crate::wave::Patch = parse(&a["patch"])?;
+        patch.check()?;
+        t.wave = Some(patch);
+    }
     t.gain = source.gain;
     t.pan = source.pan;
     t.fx = source.fx;
@@ -54,18 +60,33 @@ impl Desktop {
             self.player.wave_glides(&values)?;
         } else if method == "waveSweep" {
             self.doc.check(parse(&a["revision"])?)?;
-            let patch: crate::wave::Patch = parse(&a["values"])?;
-            patch.check()?;
+            let sweep = if let Some(r) = a.get("rift") {
+                let patch: crate::rift::Patch = parse(r)?;
+                patch.check()?;
+                crate::instrument::Sweep::Rift(patch)
+            } else {
+                let patch: crate::wave::Patch = parse(&a["values"])?;
+                patch.check()?;
+                crate::instrument::Sweep::Wave(crate::wave::Sweep::new(
+                    &patch,
+                    self.doc.project.grid(),
+                ))
+            };
             self.player
-                .wave_sweep(crate::wave::Sweep::new(&patch, self.doc.project.grid()))?;
+                .wave_sweep(sweep, a["pad"] == true && a.get("rift").is_some())?;
         } else if method == "waveQuiet" {
             self.player.end_wave_keys()?;
         } else {
-            let slot: u8 = parse(&a["slot"])?;
-            let token = realtime::WAVE_KEYS.start + u32::from(slot);
-            if !realtime::WAVE_KEYS.contains(&token) {
-                return Err("Lada Wave · 1–8".into());
-            }
+            let token = if a["pad"] == true && (method == "waveKeyUp" || a.get("rift").is_some()) {
+                realtime::RIFT_PAD
+            } else {
+                let slot: u8 = parse(&a["slot"])?;
+                let token = realtime::WAVE_KEYS.start + u32::from(slot);
+                if !realtime::WAVE_KEYS.contains(&token) {
+                    return Err("Lada Wave · 1–8".into());
+                }
+                token
+            };
             if method == "waveKeyUp" {
                 self.player.off(token)?;
             } else {

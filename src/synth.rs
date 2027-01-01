@@ -54,7 +54,7 @@ impl Cache {
     }
 }
 enum Source {
-    Wave(Box<crate::wave::Instrument>),
+    Instrument(crate::instrument::Instrument),
     Return,
     Synth(Arc<Tables>),
     Sample {
@@ -233,7 +233,7 @@ fn prepare_bend(
 
 struct Voice {
     tone: touch::State,
-    wave: crate::wave::Voice,
+    wave: crate::instrument::Voice,
     effect: crate::effects::Processor,
     channel: usize,
     level: f32,
@@ -275,12 +275,12 @@ impl Voice {
         bpm: f32,
     ) -> Self {
         let (patch, sample_scale) = match &ch.source {
-            Source::Wave(_) | Source::Return => (None, 0.),
+            Source::Instrument(_) | Source::Return => (None, 0.),
             Source::Synth(w) => (Some(&w.patch), 0.),
             Source::Sample { root, .. } => (None, RATE as f64 / root),
         };
         let [attack, decay, sustain, release] = match &ch.source {
-            Source::Wave(w) => [0.001, 1., 1., w.release()],
+            Source::Instrument(w) => [0.001, 1., 1., w.release()],
             Source::Return => [0.001, 1., 1., 0.001],
             Source::Synth(w) => {
                 let p = &w.patch;
@@ -310,8 +310,8 @@ impl Voice {
         Self {
             tone: touch::State::new(e.controls, controls, age),
             effect: e.effect.map(|i| effects[i]).unwrap_or_default(),
-            wave: if let Source::Wave(w) = &ch.source {
-                crate::wave::Voice::new(w, SR, bpm, e.seed, e.volume, e.step, (age, cycles))
+            wave: if let Source::Instrument(w) = &ch.source {
+                crate::instrument::Voice::new(w, SR, bpm, e.seed, e.volume, e.step, (age, cycles))
             } else {
                 Default::default()
             },
@@ -389,12 +389,18 @@ impl Voice {
         } else {
             self.release_level *= self.release_mul;
         }
+        let mut depth = self
+            .tone
+            .controls(controls, self.age.min(self.duration), gesture);
         let (v, side) = match &ch.source {
             Source::Return => (0., 0.),
-            Source::Wave(w) => {
-                let [m, s] = self
-                    .wave
-                    .frame(w, self.inc * live, self.age >= self.duration);
+            Source::Instrument(w) => {
+                let [m, s] = self.wave.frame(
+                    w,
+                    self.inc * live,
+                    self.age >= self.duration,
+                    depth.as_mut(),
+                );
                 (m, s)
             }
             Source::Synth(table) => self.synth(table, live),
@@ -420,11 +426,9 @@ impl Voice {
         if self.age < self.duration {
             self.inc *= self.inc_mul;
         }
-        let [v, side] = self
-            .tone
-            .apply(controls, self.age.min(self.duration), gesture, [v, side]);
+        let [v, side] = self.tone.apply(depth, [v, side]);
         self.age += 1;
-        let mut gain = if matches!(ch.source, Source::Wave(_)) {
+        let mut gain = if matches!(ch.source, Source::Instrument(_)) {
             self.level
         } else {
             self.amp * self.release_level * self.level
@@ -654,12 +658,12 @@ pub struct Render {
     effects: Vec<crate::effects::Processor>,
     buses: Vec<(usize, crate::effects::Processor)>,
     hosted: Vec<crate::rack::part::Part>,
-    ambience: Vec<(usize, crate::wave::Space)>,
+    ambience: Vec<(usize, crate::instrument::Ambience)>,
     bpm: f32,
     gesture: Option<touch::Live>,
     wheel: f64,
     wheel_target: f64,
-    wave_sweep: Option<crate::wave::Sweep>,
+    wave_sweep: Option<crate::instrument::Sweep>,
     cursor: u64,
     start: u64,
     stop: u64,
@@ -758,17 +762,16 @@ impl Render {
             }
             // Choose one register at the onset. A bend must never jump to
             // a new recording midway. Read only zones used in this region.
-            if let Some(patch) = &t.wave
-                && (patch.room + patch.delay + patch.chorus) > 0.
-                && !t.notes.is_empty()
+            if !t.notes.is_empty()
+                && let Some(space) = crate::instrument::Ambience::from_track(t)
             {
-                ambience.push((slot, crate::wave::Space::new(patch)));
+                ambience.push((slot, space));
             }
             if t.fx.active() {
                 buses.push((slot, crate::effects::Processor::new(t.fx, SR)));
             }
             let recorded =
-                if t.sample.is_none() && !t.tone.pure && t.wave.is_none() && t.external.is_none() {
+                if t.sample.is_none() && !t.tone.pure && !t.has_synth() && t.external.is_none() {
                     crate::acoustic::program(t.instrument)
                 } else {
                     None
@@ -830,26 +833,27 @@ impl Render {
                 let channel = if let Some(index) = lanes[zone] {
                     index
                 } else {
-                    let source = if let Some(patch) = &t.wave {
-                        Source::Wave(Box::new(crate::wave::Instrument::new(patch, p.grid())))
-                    } else if let Some(s) = zones.get(zone) {
-                        let audio = if let Some(ins) = recorded {
-                            cache.sample(s, &|sample| ins.audio(sample))?
+                    let source =
+                        if let Some(w) = crate::instrument::Instrument::from_track(t, p.grid()) {
+                            Source::Instrument(w)
+                        } else if let Some(s) = zones.get(zone) {
+                            let audio = if let Some(ins) = recorded {
+                                cache.sample(s, &|sample| ins.audio(sample))?
+                            } else {
+                                cache.sample(s, load)?
+                            };
+                            if audio.len() != s.frames as usize {
+                                return Err(format!("Повреждён сэмпл {}", s.name));
+                            }
+                            Source::Sample {
+                                audio,
+                                root: s.root_hz,
+                                looped: s.looped,
+                                envelope: recorded.map(|ins| ins.envelope(t.tone)),
+                            }
                         } else {
-                            cache.sample(s, load)?
+                            Source::Synth(cache.get(t.instrument, t.tone, p.edo))
                         };
-                        if audio.len() != s.frames as usize {
-                            return Err(format!("Повреждён сэмпл {}", s.name));
-                        }
-                        Source::Sample {
-                            audio,
-                            root: s.root_hz,
-                            looped: s.looped,
-                            envelope: recorded.map(|ins| ins.envelope(t.tone)),
-                        }
-                    } else {
-                        Source::Synth(cache.get(t.instrument, t.tone, p.edo))
-                    };
                     let index = channels.len();
                     channels.push(Channel {
                         source,
@@ -973,6 +977,14 @@ impl Render {
         if age > 0 && self.elapsed > 0 {
             voice.crossfade = CROSSFADE;
         }
+        if let crate::instrument::Voice::Rift(key) = &mut voice.wave
+            && let Some((_, crate::instrument::Ambience::Rift(field))) = self
+                .ambience
+                .iter_mut()
+                .find(|(slot, _)| *slot == self.channels[ev.channel].slot)
+        {
+            key.charge = field.strike((voice.inc * self.wheel) as f32 * SR, SR, voice.level);
+        }
         self.active.push(voice);
     }
     pub fn frames(&self) -> u64 {
@@ -1031,9 +1043,20 @@ impl Render {
         self.release();
         self.tail = self.tail.min(self.cursor - self.stop + 1200);
     }
-    // Only the single-voice render created by the Wave keyboard receives
+    /// Each studio key has an isolated renderer. Hand the next renderer
+    /// the attack history of the keyboard before its first sample.
+    pub(crate) fn rift_key(&mut self, memory: &mut crate::rift::Charge) {
+        if let Some((_, crate::instrument::Ambience::Rift(field))) = self.ambience.first_mut()
+            && let Some(e) = self.events.first()
+        {
+            field.charge = *memory;
+            memory.strike(SR, e.volume);
+        }
+    }
+
+    // Only the single-voice render created by the instrument keyboard receives
     // these changes. Never edit a full arrangement or its release tails.
-    pub(crate) fn wave_sweep(&mut self, values: crate::wave::Sweep) {
+    pub(crate) fn wave_sweep(&mut self, values: crate::instrument::Sweep) {
         if self.events.len() == 1 && self.channels.len() == 1 && !self.in_tail() {
             self.wave_sweep = Some(values);
         }
@@ -1087,8 +1110,13 @@ impl Render {
         }
         if let Some(values) = &mut self.wave_sweep
             && let Some(v) = self.active.first_mut()
-            && let Source::Wave(w) = &mut self.channels[0].source
-            && values.advance(w, &mut v.wave, self.events[0].step)
+            && let Source::Instrument(w) = &mut self.channels[0].source
+            && values.advance(
+                w,
+                &mut v.wave,
+                self.events[0].step,
+                self.ambience.first_mut().map(|(_, f)| f),
+            )
         {
             self.wave_sweep = None;
         }
@@ -1357,6 +1385,7 @@ pub(crate) fn audition_notes(
     let mut t = Track::new(1, track.name.clone(), track.instrument);
     t.tone = track.tone;
     t.wave = track.wave.clone();
+    t.rift = track.rift;
     t.external = track.external.clone();
     t.fx = track.fx;
     t.pan = track.pan;

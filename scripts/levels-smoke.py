@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix="lada-levels-") as directory:
     examples = work / "scores"
     subprocess.run(editor + ["examples", examples], check=True, stdout=subprocess.DEVNULL)
     projects = sorted(examples.glob("*.lada"))
-    assert len(projects) == 23
+    assert len(projects) == 24
     for i, project in enumerate(projects):
         wav = work / f"{i}.wav"
         stats = json.loads(subprocess.check_output(editor + ["levels", project]))
@@ -28,4 +28,4 @@ with tempfile.TemporaryDirectory(prefix="lada-levels-") as directory:
             error = abs(ref[k] - stats[k])
             worst[k] = max(error, worst[k])
             assert error < tol, (project, k, error, ref[k], stats[k])
-    print("23 projects, maximum discrepancies", {k: round(v, 7) for k, v in worst.items()})
+    print("24 projects, maximum discrepancies", {k: round(v, 7) for k, v in worst.items()})

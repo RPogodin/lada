@@ -2,6 +2,9 @@
 //! make it possible to inspect retuning, accents and ghost tracks on first open.
 use crate::music::{Note, PPQ, Project, Track};
 
+mod radio;
+pub use radio::radio;
+
 /// The same opening study, voiced with editable instruments for first launch.
 pub fn wave() -> Project {
     let mut p = study();

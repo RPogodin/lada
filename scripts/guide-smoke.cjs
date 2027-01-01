@@ -49,7 +49,7 @@ async function check() {
       docs[0].click();
       return result;
     });
-    assert.equal(examples.images, 34);
+    assert.equal(examples.images, 36);
     assert.ok(examples.code >= 10 && examples.links >= 4);
     assert.equal(examples.commands, 0);
     assert.deepEqual(examples.errors, []);
@@ -57,6 +57,8 @@ async function check() {
     await page.screenshot({ path: 'output/playwright/guide-offline.png' });
     for (const [query, title] of [
       [english ? 'Lada Wave unison' : 'Lada Wave унисон', /^Lada Wave$/],
+      [english ? 'Rift ribbon' : 'Rift лента', /^Lada Rift$/],
+      ['Lada Wave VST3 DAW', /^Lada Wave VST3$/],
       [english ? 'FX equalizer compressor' : 'FX эквалайзер компрессор', english ? /^Effects$/ : /^Обработка$/],
       [english ? 'brush depth' : 'кисть глубина', /^Continuum Roll$/],
       [english ? 'piano QWERTY' : 'пианино QWERTY', english ? /piano shape/i : /Пианино/],

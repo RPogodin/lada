@@ -83,6 +83,8 @@ pub enum Edit {
     },
     /// Wavetable patch. Choose a preset ID or supply patch fields.
     Wave(crate::wave::Change),
+    /// A Lada Rift scene or a complete timbre trajectory.
+    Rift(crate::rift::Change),
     /// Omit track for master. Add ids to process notes instead of the track.
     Effects(crate::effects::Effects),
     RemoveTrack {
@@ -537,6 +539,7 @@ impl Edit {
                 set!(t, name, instrument, tone, mute, solo, gain, pan, color);
             }
             Self::Wave(change) => change.apply(p)?,
+            Self::Rift(change) => change.apply(p)?,
             Self::Effects(change) => change.apply(p)?,
             Self::RemoveTrack { track } => {
                 p.track(track)?;
